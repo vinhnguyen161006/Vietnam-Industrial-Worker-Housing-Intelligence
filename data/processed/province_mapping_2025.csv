@@ -1,0 +1,64 @@
+new_code,new_name,unit_type,former_name_vi,former_population_thousand,former_density_per_km2,former_area_km2_derived
+01,Hà Nội,city,Hà Nội,8857.5,2636,3360.2
+08,Tuyên Quang,province,Hà Giang,921.4,116,7943.1
+08,Tuyên Quang,province,Tuyên Quang,826.9,141,5864.54
+15,Lào Cai,province,Yên Bái,874.2,127,6883.46
+15,Lào Cai,province,Lào Cai,801.5,126,6361.11
+19,Thái Nguyên,province,Bắc Kạn,331.5,68,4875.0
+19,Thái Nguyên,province,Thái Nguyên,1380.1,392,3520.66
+25,Phú Thọ,province,Vĩnh Phúc,1238.8,1002,1236.33
+25,Phú Thọ,province,Hòa Bình,903.4,197,4585.79
+25,Phú Thọ,province,Phú Thọ,1559.3,441,3535.83
+24,Bắc Ninh,province,Bắc Giang,1997.9,513,3894.54
+24,Bắc Ninh,province,Bắc Ninh,1574.4,1914,822.57
+33,Hưng Yên,province,Thái Bình,1901.7,1200,1584.75
+33,Hưng Yên,province,Hưng Yên,1333.4,1433,930.5
+31,Hải Phòng,city,Hải Phòng,2152.2,1410,1526.38
+31,Hải Phòng,city,Hải Dương,1997.7,1197,1668.92
+37,Ninh Bình,province,Hà Nam,903.2,1048,861.83
+37,Ninh Bình,province,Nam Định,1898.0,1137,1669.31
+37,Ninh Bình,province,Ninh Bình,1042.6,738,1412.74
+44,Quảng Trị,province,Quảng Bình,931.9,117,7964.96
+44,Quảng Trị,province,Quảng Trị,662.2,141,4696.45
+48,Đà Nẵng,city,Đà Nẵng,1304.7,1016,1284.15
+48,Đà Nẵng,city,Quảng Nam,1551.7,147,10555.78
+51,Quảng Ngãi,province,Kon Tum,612.5,63,9722.22
+51,Quảng Ngãi,province,Quảng Ngãi,1268.7,246,5157.32
+52,Gia Lai,province,Bình Định,1527.8,252,6062.7
+52,Gia Lai,province,Gia Lai,1654.9,107,15466.36
+56,Khánh Hòa,province,Ninh Thuận,619.4,185,3348.11
+56,Khánh Hòa,province,Khánh Hòa,1279.1,246,5199.59
+68,Lâm Đồng,province,Đắk Nông,704.7,108,6525.0
+68,Lâm Đồng,province,Bình Thuận,1274.3,160,7964.38
+68,Lâm Đồng,province,Lâm Đồng,1377.4,141,9768.79
+66,Đắk Lắk,province,Phú Yên,887.7,177,5015.25
+66,Đắk Lắk,province,Đắk Lắk,1961.5,150,13076.67
+79,TP. Hồ Chí Minh,city,TP. Hồ Chí Minh,9690.8,4625,2095.31
+79,TP. Hồ Chí Minh,city,Bà Rịa - Vũng Tàu,1202.6,607,1981.22
+79,TP. Hồ Chí Minh,city,Bình Dương,2910.3,1080,2694.72
+75,Đồng Nai,province,Bình Phước,1077.7,157,6864.33
+75,Đồng Nai,province,Đồng Nai,3416.0,583,5859.35
+80,Tây Ninh,province,Long An,1769.3,394,4490.61
+80,Tây Ninh,province,Tây Ninh,1211.0,300,4036.67
+92,Cần Thơ,city,Cần Thơ,1285.7,893,1439.75
+92,Cần Thơ,city,Sóc Trăng,1226.6,372,3297.31
+92,Cần Thơ,city,Hậu Giang,712.6,439,1623.23
+86,Vĩnh Long,province,Bến Tre,1310.2,551,2377.86
+86,Vĩnh Long,province,Trà Vinh,1027.0,430,2388.37
+86,Vĩnh Long,province,Vĩnh Long,1042.5,683,1526.35
+82,Đồng Tháp,province,Tiền Giang,1801.5,705,2555.32
+82,Đồng Tháp,province,Đồng Tháp,1602.3,474,3380.38
+96,Cà Mau,province,Bạc Liêu,932.4,349,2671.63
+96,Cà Mau,province,Cà Mau,1218.0,231,5272.73
+91,An Giang,province,Kiên Giang,1780.1,280,6357.5
+91,An Giang,province,An Giang,1914.5,541,3538.82
+04,Cao Bằng,province,Cao Bằng,562.9,84,6701.19
+11,Điện Biên,province,Điện Biên,667.4,70,9534.29
+42,Hà Tĩnh,province,Hà Tĩnh,1335.1,223,5987.0
+12,Lai Châu,province,Lai Châu,501.2,55,9112.73
+20,Lạng Sơn,province,Lạng Sơn,820.6,99,8288.89
+40,Nghệ An,province,Nghệ An,3497.8,212,16499.06
+22,Quảng Ninh,province,Quảng Ninh,1411.6,227,6218.5
+38,Thanh Hóa,province,Thanh Hóa,3771.8,339,11126.25
+14,Sơn La,province,Sơn La,1341.2,95,14117.89
+46,Huế,city,Huế,1190.3,241,4939.0

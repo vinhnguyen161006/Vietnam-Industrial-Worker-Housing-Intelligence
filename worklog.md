@@ -5,7 +5,7 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 | Task | Branch | Status |
 |------|--------|--------|
 | 1. Environment and project initialization | `feature/phase-1-project-init` | Done |
-| 2. Database and data | `feature/phase-2-database-data` | Not started |
+| 2. Database and data | `feature/phase-2-database-data` | Done |
 | 3. Interactive map | `feature/phase-3-interactive-map` | Not started |
 | 4. Dashboard and data explorer | `feature/phase-4-dashboard-explorer` | Not started |
 | 5. Decision support | `feature/phase-5-decision-support` | Not started |
@@ -34,18 +34,18 @@ Task 2. Database and data
 
 Branch: `feature/phase-2-database-data`
 
-- [ ] Choose and document the coordinate reference system in `docs/database.md`.
-- [ ] Write SQLAlchemy models for `provinces`, `population_statistics`, `data_sources`.
-- [ ] Add primary keys, foreign keys, unique constraints, and indexes (including a spatial index on province geometry).
-- [ ] Create the Alembic initial migration and an equivalent SQL script.
-- [ ] Find official sources for 2025 province boundaries (34 units) and population statistics and record them in `docs/data_sources.md`.
-- [ ] Download raw data into `data/raw/` and document source, URL, year, administrative version, format, fields, and limitations.
-- [ ] Write cleaning and validation scripts with Pandas and GeoPandas that output to `data/processed/` and `data/geojson/`.
-- [ ] Handle any old-to-new administrative mapping explicitly and document the method and its limits.
-- [ ] If official data is missing, create a clearly labeled MOCK DATA set kept separate from production data.
-- [ ] Write an idempotent import script with no duplicate records.
-- [ ] Compute population density from population and area, and document the unit.
-- [ ] Test database queries against the imported data.
+- [x] Choose and document the coordinate reference system in `docs/database.md`.
+- [x] Write SQLAlchemy models for `provinces`, `population_statistics`, `data_sources`.
+- [x] Add primary keys, foreign keys, unique constraints, and indexes (including a spatial index on province geometry).
+- [x] Create the Alembic initial migration and an equivalent SQL script.
+- [x] Find official sources for 2025 province boundaries (34 units) and population statistics and record them in `docs/data_sources.md`.
+- [x] Download raw data into `data/raw/` and document source, URL, year, administrative version, format, fields, and limitations.
+- [x] Write cleaning and validation scripts with Pandas and GeoPandas that output to `data/processed/` and `data/geojson/`.
+- [x] Handle any old-to-new administrative mapping explicitly and document the method and its limits.
+- [x] If official data is missing, create a clearly labeled MOCK DATA set kept separate from production data. Not needed: real data was found for every table (boundaries repackaged, population from NSO).
+- [x] Write an idempotent import script with no duplicate records.
+- [x] Compute population density from population and area, and document the unit.
+- [x] Test database queries against the imported data.
 
 Exit criteria: the database holds valid boundaries and population statistics, or labeled mock data, every record links to a data source, and repeated imports create no duplicates.
 
