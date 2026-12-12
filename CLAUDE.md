@@ -58,7 +58,17 @@ npm run dev
 npm run build
 ```
 
-The API is served under `/api/v1` on port 8000, Swagger is at `/docs`, and the frontend dev server runs on port 5173. PostgreSQL with PostGIS is not installed on this machine yet, so `/api/v1/health` reports `degraded` until it is configured.
+The API is served under `/api/v1` on port 8000, Swagger is at `/docs`, and the frontend dev server runs on port 5173. 
+
+Database runs in Docker (PostGIS 3.5 on PostgreSQL 17) from the repo root, mapped to host port 5433 so it does not clash with the local PostgreSQL 18 service:
+
+```
+docker compose up -d
+docker compose down
+docker exec viwhi-db psql -U viwhi -d viwhi
+```
+
+`/api/v1/health` reports `degraded` when the container is not running.
 
 ## Architecture
 
