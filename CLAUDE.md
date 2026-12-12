@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-VIWHI (Vietnam Industrial Worker Housing Intelligence) is a GIS-based market intelligence and decision support platform for foreign investors screening worker housing locations in Vietnam. It is a university final-term project. Tasks 1 to 5 are done: the frontend and backend scaffolds, a health endpoint, the PostGIS schema (Alembic `0001_initial_schema`, `0002_unaccent_extension`), the imported 34-province boundaries and 2025 population data, the interactive map backed by the `/provinces`, `/geojson/provinces` and `/data-sources` endpoints, the dashboard, population analytics, data explorer and province detail pages backed by `/population`, `/population/rankings`, `/population/statistics` and `/dashboard/overview`, and the decision support page backed by `/decision-support/rankings` and `POST /decision-support/compare`. Everything beyond that describes the planned Basic MVP. Verify what exists on disk before assuming a file or command is present. Progress is tracked in `worklog.md`.
+VIWHI (Vietnam Industrial Worker Housing Intelligence) is a GIS-based market intelligence and decision support platform for foreign investors screening worker housing locations in Vietnam. It is a university final-term project. Tasks 1 to 6 are done: the frontend and backend scaffolds, a health endpoint, the PostGIS schema (Alembic `0001_initial_schema`, `0002_unaccent_extension`), the imported 34-province boundaries and 2025 population data, the interactive map, the dashboard, population analytics, data explorer and province detail pages, the decision support page, backend contract and geography tests, Playwright end-to-end tests, and the API and architecture docs (`docs/api.md`, `docs/architecture.md`). Communes, industrial parks, enterprises, housing projects and extra scoring indicators are not built. Verify what exists on disk before assuming a file or command is present. Progress is tracked in `worklog.md`.
 
 Build the Basic MVP first and expand only after the foundation is stable. Work one phase at a time, keep the app runnable after every milestone, and do not claim a feature works without testing it.
 
@@ -18,21 +18,23 @@ Build the Basic MVP first and expand only after the foundation is stable. Work o
 - Do not overwrite existing files without reading them first.
 - Configuration and credentials come from environment variables. Commit only `.env.example`.
 
-## Planned stack
+## Stack
 
-- Frontend: React, TypeScript, Vite, Tailwind CSS, Leaflet / React Leaflet, Apache ECharts, React Router, Axios.
+- Frontend: React, TypeScript, Vite, Tailwind CSS, Leaflet / React Leaflet, Apache ECharts, React Router, Axios, Playwright (e2e).
 - Backend: Python, FastAPI, SQLAlchemy, Pydantic, GeoPandas, Pandas, Alembic.
 - Database: PostgreSQL with PostGIS.
 - Modular monolith only. No microservices, Kubernetes, Kafka, Airflow, or AI features. Do not add dependencies without a clear need.
 
-## Planned layout
+## Layout
 
 ```
-frontend/src/{components/{common,dashboard,map,charts,tables},layouts,pages,services,hooks,types,utils}
-backend/app/{api/v1,core,database,models,schemas,services,gis}
+frontend/src/{components/{common,dashboard,map,charts,tables,province},layouts,pages,services,hooks,types,utils}
+frontend/e2e
+backend/app/{api/v1,core,database,models,schemas,services,gis,etl}
 backend/alembic
+backend/sql
 data/{raw,processed,geojson}
-docs/{architecture.md,database.md,data_sources.md}
+docs/{architecture.md,api.md,database.md,data_sources.md}
 ```
 
 Keep these layers separate: API routes, business logic, DB models, Pydantic schemas, GIS services, data processing on the backend; components, pages, and API client services on the frontend.
@@ -60,7 +62,7 @@ Data pipeline (run from `backend/`, database must be up; see `data/README.md`):
 .venv/Scripts/python -m app.etl all
 ```
 
-Tests: `pytest tests/test_etl_population.py` and `pytest tests/test_scoring.py` run without a database. `tests/test_db_schema.py`, `tests/test_api_provinces.py`, `tests/test_api_population.py` and `tests/test_api_decision_support.py` need the container running and the import done (the API tests skip their database checks otherwise). Single test: `.venv/Scripts/python -m pytest tests/test_etl_population.py::test_aggregation_sums_population_and_area_and_derives_density`.
+Tests: `pytest tests/test_etl_population.py` and `pytest tests/test_scoring.py` run without a database. `tests/test_db_schema.py`, `tests/test_geography.py`, `tests/test_api_contract.py`, `tests/test_api_provinces.py`, `tests/test_api_population.py` and `tests/test_api_decision_support.py` need the container running and the import done. They skip when the database is not reachable (the `database_engine` fixture in `tests/conftest.py`). Single test: `.venv/Scripts/python -m pytest tests/test_etl_population.py::test_aggregation_sums_population_and_area_and_derives_density`.
 
 Frontend (run from `frontend/`, config from `frontend/.env` copied from `.env.example`):
 
@@ -68,7 +70,12 @@ Frontend (run from `frontend/`, config from `frontend/.env` copied from `.env.ex
 npm install
 npm run dev
 npm run build
+npm run test:e2e
+npx playwright test e2e/decision.spec.ts
+npx playwright test --project=mobile
 ```
+
+E2E tests (Playwright, `frontend/playwright.config.ts`, specs in `frontend/e2e/`) start the Vite dev server on port 5173 themselves. They need the API on port 8000 running with the import done. Projects: `desktop` (1440x900, all specs except `layout.spec.ts`) and `mobile` (390x844, `layout.spec.ts` only). First run on a machine: `npx playwright install chromium`.
 
 The API is served under `/api/v1` on port 8000, Swagger is at `/docs`, and the frontend dev server runs on port 5173. 
 
@@ -88,7 +95,7 @@ Data flow: raw datasets in `data/raw` go through Pandas/GeoPandas cleaning and v
 
 Core tables: `provinces` (geometry, `province_code`, `administrative_version`), `population_statistics` (per `province_code` and `statistical_year`, with `source_id`), `data_sources`. Document the chosen CRS. Later tables (communes, industrial_parks, enterprises, factories, housing_projects, housing_demand, candidate_sites, investment_scores) are not built in the MVP, but the design must leave room for them.
 
-Planned endpoints: `/provinces`, `/provinces/{province_code}`, `/population`, `/population/rankings`, `/population/statistics`, `/dashboard/overview`, `/decision-support/rankings`, `POST /decision-support/compare`, `/geojson/provinces`. Use Pydantic schemas, a consistent response shape, pagination, request validation, and CORS.
+Endpoints (documented with curl examples in `docs/api.md`): `/health`, `/data-sources`, `/provinces`, `/provinces/{province_code}`, `/population`, `/population/rankings`, `/population/statistics`, `/dashboard/overview`, `/decision-support/rankings`, `POST /decision-support/compare`, `/geojson/provinces`. Use Pydantic schemas, a consistent response shape, pagination, request validation, and CORS.
 
 Frontend pages: Overview Dashboard, Interactive Map, Population Analytics, Data Explorer, Decision Support, plus a province detail page or panel. Layout is a dark navy sidebar, a topbar with search and data-update info, and a light content area with blue/teal accents. Every visible button must work. Include loading, empty, and error states.
 
