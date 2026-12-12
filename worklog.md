@@ -4,7 +4,7 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 
 | Task | Branch | Status |
 |------|--------|--------|
-| 1. Environment and project initialization | `feature/phase-1-project-init` | In progress |
+| 1. Environment and project initialization | `feature/phase-1-project-init` | Done |
 | 2. Database and data | `feature/phase-2-database-data` | Not started |
 | 3. Interactive map | `feature/phase-3-interactive-map` | Not started |
 | 4. Dashboard and data explorer | `feature/phase-4-dashboard-explorer` | Not started |
@@ -18,15 +18,15 @@ Task 1. Environment and project initialization
 Branch: `feature/phase-1-project-init`
 
 - [x] Inspect the workspace and list installed runtimes (Node.js, npm, Python, pip, PostgreSQL, PostGIS, Git).
-- [ ] Identify and install missing dependencies.
+- [x] Identify and install missing dependencies.
 - [x] Create the folder structure: `frontend/`, `backend/`, `data/`, `docs/`.
 - [x] Initialize the frontend with Vite, React, TypeScript, Tailwind CSS, React Router, Axios, Leaflet, React Leaflet, ECharts.
 - [x] Initialize the backend with FastAPI, SQLAlchemy, Pydantic, GeoPandas, Pandas, Alembic, `requirements.txt`.
 - [x] Add `.env.example` for backend and frontend and a root `.gitignore`.
-- [ ] Configure PostgreSQL with the PostGIS extension and a development database.
+- [x] Configure PostgreSQL with the PostGIS extension and a development database.
 - [x] Add a health endpoint that checks the database connection.
 - [x] Configure CORS for the frontend origin.
-- [ ] Show backend health status on a frontend page through the API client.
+- [x] Show backend health status on a frontend page through the API client.
 
 Exit criteria: frontend and backend start, the frontend reads the health endpoint, and the backend reports a working database connection.
 

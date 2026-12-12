@@ -8,7 +8,7 @@ class Settings(BaseSettings):
 
     app_name: str = "VIWHI API"
     api_v1_prefix: str = "/api/v1"
-    database_url: str = "postgresql+psycopg://viwhi:viwhi@localhost:5432/viwhi"
+    database_url: str = "postgresql+psycopg://viwhi:viwhi@localhost:5433/viwhi"
     cors_origins: str = "http://localhost:5173"
 
     @property
