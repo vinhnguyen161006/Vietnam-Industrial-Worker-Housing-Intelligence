@@ -34,7 +34,19 @@ Known limitations:
 
 - The dataset repackages government data. Treat it as `derived` and verify it against an official source before publication.
 - The repository has since been updated for later changes. The current file names and unit types in the source are for 2026 changes, not 2025. Under Resolution 39/2026/QH16 (effective 20 September 2026), Bắc Ninh, Quảng Ninh, Đồng Nai and Huế are described as "Thành phố". This project keeps the 2025 unit types from the mapping file. Re-check this when the next task updates the administrative version.
-- The GIS area (`areaKm2`) differs from the statistical area by less than 1% for most units. The two agree within the 2% tolerance used in validation.
+- The GIS area (`areaKm2`) differs from the statistical area by less than 1% for 25 units, and by 1–2% for two more (Hưng Yên, Vĩnh Long). Seven units exceed the 2% warning tolerance used in validation. These gaps are not explained yet and must be checked before publication:
+
+  | Code | Unit | Statistical area (km²) | GIS area (km²) | Gap |
+  |---|---|---|---|---|
+  | 56 | Khánh Hòa | 8,547.7 | 12,292.1 | +43.8% |
+  | 22 | Quảng Ninh | 6,218.5 | 5,641.5 | −9.3% |
+  | 96 | Cà Mau | 7,944.4 | 7,614.3 | −4.2% |
+  | 31 | Hải Phòng | 3,195.3 | 3,087.0 | −3.4% |
+  | 37 | Ninh Bình | 3,943.9 | 3,830.1 | −2.9% |
+  | 48 | Đà Nẵng | 11,839.9 | 12,186.0 | +2.9% |
+  | 82 | Đồng Tháp | 5,935.7 | 5,814.5 | −2.0% |
+
+  The statistical areas are derived from density (see section 3), so a gap can come from either source. The cause of each gap is not verified. Check the GIS polygon extent (for example islands or sea area included in one unit and not the other) against the official unit boundaries before using these areas in any analysis. `backend/tests/test_geography.py` pins these gaps with per-unit ceilings, so a regression fails the test.
 
 Processed outputs:
 
