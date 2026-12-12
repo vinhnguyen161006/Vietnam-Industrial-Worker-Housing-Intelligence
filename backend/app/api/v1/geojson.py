@@ -1,0 +1,20 @@
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy.orm import Session
+
+from app.database.session import get_db
+from app.gis.geojson import province_feature_collection
+
+router = APIRouter(prefix="/geojson", tags=["geojson"])
+
+
+@router.get("/provinces")
+def read_province_geojson(
+    response: Response,
+    tolerance: Annotated[float, Query(ge=0, le=0.05, description="Simplification tolerance in degrees")] = 0.002,
+    precision: Annotated[int, Query(ge=3, le=7, description="Decimal digits per coordinate")] = 5,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return province_feature_collection(db, tolerance, precision)

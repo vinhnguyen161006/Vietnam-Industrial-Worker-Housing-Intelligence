@@ -1,5 +1,8 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
+import DataUpdateInfo from '../components/common/DataUpdateInfo'
+import ProvinceSearch from '../components/common/ProvinceSearch'
+
 const navItems = [
   { to: '/', label: 'Overview', title: 'Overview Dashboard' },
   { to: '/map', label: 'Interactive Map', title: 'Interactive Vietnam Map' },
@@ -34,9 +37,12 @@ export default function AppLayout() {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
-          <h1 className="text-base font-semibold text-slate-900">{current.title}</h1>
-          <span className="text-xs text-slate-500">Vietnam Industrial Worker Housing Intelligence</span>
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
+          <div className="flex flex-col">
+            <h1 className="text-base font-semibold text-slate-900">{current.title}</h1>
+            <DataUpdateInfo />
+          </div>
+          <ProvinceSearch />
         </header>
         <main className="flex-1 p-6">
           <Outlet />
