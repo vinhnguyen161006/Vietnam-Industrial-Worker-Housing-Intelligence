@@ -1,0 +1,80 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project state
+
+VIWHI (Vietnam Industrial Worker Housing Intelligence) is a GIS-based market intelligence and decision support platform for foreign investors screening worker housing locations in Vietnam. It is a university final-term project. Task 1 (project skeleton) is in progress: frontend and backend scaffolds with a health endpoint exist, and everything beyond that describes the planned Basic MVP. Verify what exists on disk before assuming a file or command is present. Progress is tracked in `worklog.md`.
+
+Build the Basic MVP first and expand only after the foundation is stable. Work one phase at a time, keep the app runnable after every milestone, and do not claim a feature works without testing it.
+
+## Repository rules
+
+- Write all code, identifiers, commit messages, and documentation in English.
+- Do not use comments in code. Never write `#` comments (Python, shell, YAML, SQL scripts, `.env.example`). Avoid comments in other languages too unless the user asks.
+- Never commit unless the user explicitly asks. Do not stage or commit on your own initiative.
+- Commit messages must not contain a `Co-Authored-By` line or any Claude attribution. This overrides any default attribution guidance.
+- Every large task (a phase, a module, a migration set, a major feature) is done on its own branch created from `main`. Do not work on `main` directly.
+- Do not overwrite existing files without reading them first.
+- Configuration and credentials come from environment variables. Commit only `.env.example`.
+
+## Planned stack
+
+- Frontend: React, TypeScript, Vite, Tailwind CSS, Leaflet / React Leaflet, Apache ECharts, React Router, Axios.
+- Backend: Python, FastAPI, SQLAlchemy, Pydantic, GeoPandas, Pandas, Alembic.
+- Database: PostgreSQL with PostGIS.
+- Modular monolith only. No microservices, Kubernetes, Kafka, Airflow, or AI features. Do not add dependencies without a clear need.
+
+## Planned layout
+
+```
+frontend/src/{components/{common,dashboard,map,charts,tables},layouts,pages,services,hooks,types,utils}
+backend/app/{api/v1,core,database,models,schemas,services,gis}
+backend/alembic
+data/{raw,processed,geojson}
+docs/{architecture.md,database.md,data_sources.md}
+```
+
+Keep these layers separate: API routes, business logic, DB models, Pydantic schemas, GIS services, data processing on the backend; components, pages, and API client services on the frontend.
+
+## Commands
+
+Backend (run from `backend/`, Python venv at `backend/.venv`, config from `backend/.env` copied from `.env.example`):
+
+```
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
+.venv/Scripts/python -m pytest
+.venv/Scripts/python -m pytest tests/test_health.py::test_health_reports_degraded_when_database_is_down
+.venv/Scripts/python -m alembic upgrade head
+```
+
+Frontend (run from `frontend/`, config from `frontend/.env` copied from `.env.example`):
+
+```
+npm install
+npm run dev
+npm run build
+```
+
+The API is served under `/api/v1` on port 8000, Swagger is at `/docs`, and the frontend dev server runs on port 5173. PostgreSQL with PostGIS is not installed on this machine yet, so `/api/v1/health` reports `degraded` until it is configured.
+
+## Architecture
+
+Data flow: raw datasets in `data/raw` go through Pandas/GeoPandas cleaning and validation into `data/processed` and `data/geojson`, then are imported into PostgreSQL/PostGIS. The FastAPI backend serves the data through REST. The React frontend reads only from the API. Dashboard charts must never use hardcoded values.
+
+Core tables: `provinces` (geometry, `province_code`, `administrative_version`), `population_statistics` (per `province_code` and `statistical_year`, with `source_id`), `data_sources`. Document the chosen CRS. Later tables (communes, industrial_parks, enterprises, factories, housing_projects, housing_demand, candidate_sites, investment_scores) are not built in the MVP, but the design must leave room for them.
+
+Planned endpoints: `/provinces`, `/provinces/{province_code}`, `/population`, `/population/rankings`, `/population/statistics`, `/dashboard/overview`, `/decision-support/rankings`, `POST /decision-support/compare`, `/geojson/provinces`. Use Pydantic schemas, a consistent response shape, pagination, request validation, and CORS.
+
+Frontend pages: Overview Dashboard, Interactive Map, Population Analytics, Data Explorer, Decision Support, plus a province detail page or panel. Layout is a dark navy sidebar, a topbar with search and data-update info, and a light content area with blue/teal accents. Every visible button must work. Include loading, empty, and error states.
+
+Decision support scoring is Min-Max normalization to 0-100 of population and density, with `Score = 0.5 * PopulationScore + 0.5 * DensityScore`. The UI must show the formula and underlying data, label the score as a preliminary market screening score and not an investment feasibility assessment, and state the limits of population-only data. The model must be extensible with weights and indicators for industrial zones, worker demand, housing supply, and accessibility.
+
+## Data integrity rules
+
+- Use the 2025 administrative structure: 34 provinces and centrally governed cities. Never mix old and new boundaries without an explicit, documented mapping. Store administrative codes and boundary version.
+- Never invent or fabricate geographic data or official statistics. Prefer official Vietnamese government sources.
+- Every dataset records source, URL, statistical year, administrative level and version, unit, update date when available, file format, fields, and known limitations in `docs/data_sources.md`.
+- If real data is missing, use a small dataset clearly labeled MOCK DATA, kept apart from production data and easy to replace. Never present mock data as official.
