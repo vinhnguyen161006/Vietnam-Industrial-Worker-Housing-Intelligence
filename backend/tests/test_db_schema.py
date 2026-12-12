@@ -1,0 +1,80 @@
+import pytest
+from sqlalchemy import create_engine, func, select, text
+from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.orm import sessionmaker
+
+from app.core.config import get_settings
+from app.models import DataSource, PopulationStatistic, Province
+
+
+@pytest.fixture(scope="module")
+def session():
+    engine = create_engine(get_settings().database_url)
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except OperationalError:
+        pytest.skip("database not reachable")
+    factory = sessionmaker(bind=engine)
+    with factory() as db:
+        yield db
+    engine.dispose()
+
+
+def test_34_provinces_imported(session):
+    assert session.scalar(select(func.count()).select_from(Province)) == 34
+
+
+def test_all_geometries_valid_and_srid_4326(session):
+    invalid = session.scalar(text("SELECT count(*) FROM provinces WHERE NOT ST_IsValid(geometry)"))
+    srids = session.scalar(text("SELECT count(DISTINCT ST_SRID(geometry)) FROM provinces WHERE ST_SRID(geometry) = 4326"))
+    assert invalid == 0
+    assert srids == 1
+
+
+def test_population_matches_national_total(session):
+    total = session.scalar(select(func.sum(PopulationStatistic.population)))
+    assert abs(total - 102_345_300) <= 1_000
+
+
+def test_every_population_row_links_to_source(session):
+    orphan = session.scalar(
+        select(func.count())
+        .select_from(PopulationStatistic)
+        .outerjoin(DataSource, DataSource.id == PopulationStatistic.source_id)
+        .where(DataSource.id.is_(None))
+    )
+    assert orphan == 0
+
+
+def test_duplicate_population_row_is_rejected(session):
+    existing = session.scalars(select(PopulationStatistic).limit(1)).one()
+    duplicate = PopulationStatistic(
+        province_code=existing.province_code,
+        statistical_year=existing.statistical_year,
+        population=existing.population,
+        area_km2=existing.area_km2,
+        population_density=existing.population_density,
+        source_id=existing.source_id,
+    )
+    session.add(duplicate)
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+
+
+def test_non_positive_population_is_rejected(session):
+    existing = session.scalars(select(PopulationStatistic).limit(1)).one()
+    session.add(
+        PopulationStatistic(
+            province_code=existing.province_code,
+            statistical_year=2099,
+            population=0,
+            area_km2=existing.area_km2,
+            population_density=0,
+            source_id=existing.source_id,
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
