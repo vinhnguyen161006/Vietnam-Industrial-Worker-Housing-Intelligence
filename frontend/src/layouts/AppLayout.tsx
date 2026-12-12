@@ -11,9 +11,13 @@ const navItems = [
   { to: '/decision-support', label: 'Decision Support', title: 'Decision Support' },
 ]
 
+const provinceDetailItem = { to: '/provinces', label: 'Province Detail', title: 'Province Detail' }
+
 export default function AppLayout() {
   const { pathname } = useLocation()
-  const current = navItems.find((item) => item.to === pathname) ?? navItems[0]
+  const current =
+    navItems.find((item) => item.to === pathname) ??
+    (pathname.startsWith('/provinces/') ? provinceDetailItem : navItems[0])
 
   return (
     <div className="flex min-h-screen">

@@ -71,6 +71,7 @@ provinces    1 --- * population_statistics   (province_code)
 ## Migrations
 
 - `backend/alembic/versions/0001_initial_schema.py` creates the PostGIS extension and the three tables.
+- `backend/alembic/versions/0002_unaccent_extension.py` enables `unaccent`, so province search ignores Vietnamese diacritics on the server (`ha noi` matches `Hà Nội`).
 - `backend/sql/001_initial_schema.sql` is the same schema as offline SQL, generated with `alembic upgrade base:head --sql`.
 - `alembic check` reports no drift between the models and the migration.
 - `alembic/env.py` filters out PostGIS and Tiger system tables. Without the filter, autogenerate tries to drop them.
@@ -80,3 +81,12 @@ provinces    1 --- * population_statistics   (province_code)
 - `GET /api/v1/geojson/provinces` builds the FeatureCollection inside PostGIS. Geometry is simplified with `ST_SimplifyPreserveTopology` (`tolerance`, degrees, default 0.002, about 200 m) and rounded to `precision` decimal digits (default 5, about 1 m). The default response is about 100 KB gzipped.
 - Each feature carries the latest population row per province (`DISTINCT ON`, ordered by `statistical_year` then `source_id`) and `label_point` from `ST_PointOnSurface`, which always lies inside the province.
 - Area is the statistical `area_km2`, not `ST_Area`. The two agree within about 0.5%.
+
+## Ranking and statistics queries
+
+- A year is always resolved to a concrete value before a query runs. Without a `year` parameter the latest imported year is used. An unknown year returns 404 `not_found`.
+- Each province contributes one row per year. If several sources exist for the same province and year, the row with the highest `source_id` is picked (`DISTINCT ON`).
+- `population_rank` and `density_rank` use `rank()` over all provinces in that year, before any search or filter. A province keeps the same rank whatever the list shows.
+- `national_density` is total population divided by total area. It is not the mean of province densities.
+- Median uses `percentile_cont(0.5)`. Min, max and mean use plain aggregates.
+- Null values sort last in every direction.
