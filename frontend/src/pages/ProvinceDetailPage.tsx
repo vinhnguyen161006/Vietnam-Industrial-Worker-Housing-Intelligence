@@ -7,6 +7,7 @@ import BoundaryLayer from '../components/map/BoundaryLayer'
 import ProvinceMap from '../components/map/ProvinceMap'
 import ChartCard from '../components/dashboard/ChartCard'
 import KpiCard from '../components/dashboard/KpiCard'
+import StatusPanel from '../components/common/StatusPanel'
 import PlannedSections from '../components/province/PlannedSections'
 import { useAsync } from '../hooks/useAsync'
 import { fetchPopulation } from '../services/populationService'
@@ -25,6 +26,10 @@ function styleFor(_properties: object, selected: boolean) {
 
 export default function ProvinceDetailPage() {
   const { provinceCode = '' } = useParams()
+  return <ProvinceDetailContent key={provinceCode} provinceCode={provinceCode} />
+}
+
+function ProvinceDetailContent({ provinceCode }: { provinceCode: string }) {
   const navigate = useNavigate()
   const detail = useAsync(() => fetchProvince(provinceCode), [provinceCode])
   const population = useAsync(() => fetchPopulation({ page_size: 100, sort_by: 'province_code' }), [])
@@ -38,7 +43,19 @@ export default function ProvinceDetailPage() {
         </Link>
       </nav>
 
-      <AsyncBlock state={detail} loadingText="Loading province..." emptyText="Province not found.">
+      <AsyncBlock
+        state={detail}
+        loadingText="Loading province..."
+        emptyText="Province not found."
+        notFound={
+          <StatusPanel compact>
+            Province {provinceCode} was not found.{' '}
+            <Link to="/explorer" className="font-medium text-accent-600 hover:underline">
+              Open Data Explorer
+            </Link>
+          </StatusPanel>
+        }
+      >
         {(province) => (
           <>
             <section className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

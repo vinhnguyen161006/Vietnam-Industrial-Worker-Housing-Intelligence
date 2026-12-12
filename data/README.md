@@ -9,6 +9,8 @@ Run every command from `backend/` with the virtual environment active and `backe
 .venv/Scripts/python -m app.etl all
 ```
 
+`all` runs download, transform and import in that order.
+
 | Step | Reads | Writes |
 |---|---|---|
 | download | Pinned boundary commit, NSO PDF | `data/raw/boundaries/` (GeoJSON, units JSON, `manifest.json`), `data/raw/nso_statistical_yearbook_2025.pdf` |

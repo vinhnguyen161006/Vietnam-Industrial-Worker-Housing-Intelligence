@@ -1,12 +1,15 @@
+import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 
 import AppLayout from './layouts/AppLayout'
-import DataExplorerPage from './pages/DataExplorerPage'
-import DecisionSupportPage from './pages/DecisionSupportPage'
-import MapPage from './pages/MapPage'
-import OverviewPage from './pages/OverviewPage'
-import PopulationAnalyticsPage from './pages/PopulationAnalyticsPage'
-import ProvinceDetailPage from './pages/ProvinceDetailPage'
+import NotFoundPage from './pages/NotFoundPage'
+
+const OverviewPage = lazy(() => import('./pages/OverviewPage'))
+const MapPage = lazy(() => import('./pages/MapPage'))
+const PopulationAnalyticsPage = lazy(() => import('./pages/PopulationAnalyticsPage'))
+const DataExplorerPage = lazy(() => import('./pages/DataExplorerPage'))
+const ProvinceDetailPage = lazy(() => import('./pages/ProvinceDetailPage'))
+const DecisionSupportPage = lazy(() => import('./pages/DecisionSupportPage'))
 
 export default function App() {
   return (
@@ -18,6 +21,7 @@ export default function App() {
         <Route path="explorer" element={<DataExplorerPage />} />
         <Route path="provinces/:provinceCode" element={<ProvinceDetailPage />} />
         <Route path="decision-support" element={<DecisionSupportPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   )

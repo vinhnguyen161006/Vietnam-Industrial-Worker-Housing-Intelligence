@@ -7,15 +7,27 @@ export const api = axios.create({
   timeout: 15000,
 })
 
+export class ApiError extends Error {
+  status: number | null
+
+  constructor(message: string, status: number | null) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
     if (axios.isAxiosError<ApiErrorResponse>(error)) {
       if (!error.response) {
-        return Promise.reject(new Error('Cannot reach the API server'))
+        return Promise.reject(new ApiError('Cannot reach the API server', null))
       }
-      return Promise.reject(new Error(error.response.data?.error?.message ?? error.message))
+      return Promise.reject(
+        new ApiError(error.response.data?.error?.message ?? error.message, error.response.status),
+      )
     }
-    return Promise.reject(error instanceof Error ? error : new Error('Unexpected error'))
+    return Promise.reject(error instanceof Error ? error : new ApiError('Unexpected error', null))
   },
 )

@@ -78,3 +78,53 @@ def test_non_positive_population_is_rejected(session):
     with pytest.raises(IntegrityError):
         session.commit()
     session.rollback()
+
+
+def test_unknown_data_status_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE data_sources SET data_status = 'unknown' WHERE id = (SELECT min(id) FROM data_sources)"))
+        session.commit()
+    session.rollback()
+
+
+def test_unknown_unit_type_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE provinces SET unit_type = 'district' WHERE province_code = '01'"))
+        session.commit()
+    session.rollback()
+
+
+def test_duplicate_province_code_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE provinces SET province_code = '01' WHERE province_code = '79'"))
+        session.commit()
+    session.rollback()
+
+
+def test_deleting_referenced_data_source_is_restricted(session):
+    with pytest.raises(IntegrityError):
+        session.execute(
+            text(
+                "DELETE FROM data_sources WHERE id = "
+                "(SELECT geometry_source_id FROM provinces WHERE province_code = '01')"
+            )
+        )
+        session.commit()
+    session.rollback()
+
+
+def test_population_row_without_province_is_rejected(session):
+    source_id = session.scalar(text("SELECT min(id) FROM data_sources"))
+    session.add(
+        PopulationStatistic(
+            province_code="99",
+            statistical_year=2099,
+            population=1,
+            area_km2=1,
+            population_density=1,
+            source_id=source_id,
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
