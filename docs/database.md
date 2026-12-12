@@ -74,3 +74,9 @@ provinces    1 --- * population_statistics   (province_code)
 - `backend/sql/001_initial_schema.sql` is the same schema as offline SQL, generated with `alembic upgrade base:head --sql`.
 - `alembic check` reports no drift between the models and the migration.
 - `alembic/env.py` filters out PostGIS and Tiger system tables. Without the filter, autogenerate tries to drop them.
+
+## Map queries
+
+- `GET /api/v1/geojson/provinces` builds the FeatureCollection inside PostGIS. Geometry is simplified with `ST_SimplifyPreserveTopology` (`tolerance`, degrees, default 0.002, about 200 m) and rounded to `precision` decimal digits (default 5, about 1 m). The default response is about 100 KB gzipped.
+- Each feature carries the latest population row per province (`DISTINCT ON`, ordered by `statistical_year` then `source_id`) and `label_point` from `ST_PointOnSurface`, which always lies inside the province.
+- Area is the statistical `area_km2`, not `ST_Area`. The two agree within about 0.5%.
