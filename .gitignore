@@ -17,3 +17,6 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+data/raw/*.pdf
+data/raw/boundaries/
