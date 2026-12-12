@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import ProvinceBarChart from '../components/charts/ProvinceBarChart'
 import AsyncBlock from '../components/common/AsyncBlock'
 import DatasetMeta from '../components/common/DatasetMeta'
+import ProvincePicker from '../components/common/ProvincePicker'
 import StatusPanel from '../components/common/StatusPanel'
 import ChartCard from '../components/dashboard/ChartCard'
 import { useAsync } from '../hooks/useAsync'
@@ -11,9 +12,9 @@ import { fetchPopulation, fetchRankings, fetchStatistics } from '../services/pop
 import type { PopulationRecord, RankingMetric, SortOrder } from '../types/population'
 import { formatDecimal, formatInteger } from '../utils/format'
 import { METRIC_LABELS, METRIC_UNITS, formatMetric } from '../utils/metrics'
+import { parseProvinceCodes } from '../utils/params'
 
 const METRICS: RankingMetric[] = ['population', 'population_density', 'area_km2']
-const MAX_COMPARE = 5
 
 function parseMetric(value: string | null): RankingMetric {
   return METRICS.find((metric) => metric === value) ?? 'population'
@@ -23,18 +24,12 @@ function parseOrder(value: string | null): SortOrder {
   return value === 'asc' ? 'asc' : 'desc'
 }
 
-function parseCodes(value: string | null): string[] {
-  if (!value) return []
-  const codes = value.split(',').filter((code) => /^\d{2}$/.test(code))
-  return [...new Set(codes)].slice(0, MAX_COMPARE)
-}
-
 export default function PopulationAnalyticsPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const metric = parseMetric(searchParams.get('metric'))
   const order = parseOrder(searchParams.get('order'))
-  const compare = parseCodes(searchParams.get('compare'))
+  const compare = parseProvinceCodes(searchParams.get('compare'))
 
   const statistics = useAsync(fetchStatistics, [])
   const ranking = useAsync(() => fetchRankings(metric, order, 100), [metric, order])
@@ -196,51 +191,14 @@ export default function PopulationAnalyticsPage() {
         <AsyncBlock state={population} loadingText="Loading provinces..." emptyText="No provinces available.">
           {(data) => (
             <>
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedRecords.map((record) => (
-                  <span
-                    key={record.province_code}
-                    className="inline-flex items-center gap-2 rounded-full bg-accent-600/10 px-3 py-1 text-sm text-slate-800"
-                  >
-                    {record.province_name}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${record.province_name}`}
-                      onClick={() =>
-                        setParams({
-                          compare: compare.filter((code) => code !== record.province_code).join(',') || null,
-                        })
-                      }
-                      className="text-slate-500 hover:text-slate-900"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-                <label className="flex items-center gap-2 text-sm text-slate-600">
-                  <span className="sr-only">Add province to comparison</span>
-                  <select
-                    value=""
-                    disabled={compare.length >= MAX_COMPARE}
-                    onChange={(event) => {
-                      const code = event.target.value
-                      if (code) setParams({ compare: [...compare, code].join(',') })
-                    }}
-                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm disabled:opacity-50"
-                  >
-                    <option value="">
-                      {compare.length >= MAX_COMPARE ? `Maximum ${MAX_COMPARE} provinces` : 'Add a province…'}
-                    </option>
-                    {data.items
-                      .filter((record) => !compare.includes(record.province_code))
-                      .map((record) => (
-                        <option key={record.province_code} value={record.province_code}>
-                          {record.province_name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              </div>
+              <ProvincePicker
+                options={data.items.map((record) => ({
+                  province_code: record.province_code,
+                  province_name: record.province_name,
+                }))}
+                selected={compare}
+                onChange={(codes) => setParams({ compare: codes.join(',') || null })}
+              />
 
               {selectedRecords.length < 2 ? (
                 <StatusPanel compact>Select at least two provinces to compare.</StatusPanel>
