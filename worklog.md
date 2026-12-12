@@ -6,7 +6,7 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 |------|--------|--------|
 | 1. Environment and project initialization | `feature/phase-1-project-init` | Done |
 | 2. Database and data | `feature/phase-2-database-data` | Done |
-| 3. Interactive map | `feature/phase-3-interactive-map` | Not started |
+| 3. Interactive map | `feature/phase-3-interactive-map` | Done |
 | 4. Dashboard and data explorer | `feature/phase-4-dashboard-explorer` | Not started |
 | 5. Decision support | `feature/phase-5-decision-support` | Not started |
 | 6. Integration, testing, and documentation | `feature/phase-6-integration-testing` | Not started |
@@ -53,16 +53,16 @@ Task 3. Interactive map
 
 Branch: `feature/phase-3-interactive-map`
 
-- [ ] Add backend endpoints `GET /api/v1/provinces`, `GET /api/v1/provinces/{province_code}`, `GET /api/v1/geojson/provinces`.
-- [ ] Add Pydantic schemas, validation, and consistent error responses.
-- [ ] Build the app layout: dark navy sidebar, topbar with title and data update info.
-- [ ] Render the Vietnam map with Leaflet and the province boundary layer from the API.
-- [ ] Support zoom and pan.
-- [ ] Highlight the selected province on click.
-- [ ] Show a popup with basic province information.
-- [ ] Add province search that centers and selects the province.
-- [ ] Add loading, empty, and error states.
-- [ ] Keep the boundary layer design open for later commune and ward levels.
+- [x] Add backend endpoints `GET /api/v1/provinces`, `GET /api/v1/provinces/{province_code}`, `GET /api/v1/geojson/provinces`.
+- [x] Add Pydantic schemas, validation, and consistent error responses.
+- [x] Build the app layout: dark navy sidebar, topbar with title and data update info.
+- [x] Render the Vietnam map with Leaflet and the province boundary layer from the API.
+- [x] Support zoom and pan.
+- [x] Highlight the selected province on click.
+- [x] Show a popup with basic province information.
+- [x] Add province search that centers and selects the province.
+- [x] Add loading, empty, and error states.
+- [x] Keep the boundary layer design open for later commune and ward levels.
 
 Exit criteria: the map loads real backend data, click and search both select a province, and the popup values match the database.
 
