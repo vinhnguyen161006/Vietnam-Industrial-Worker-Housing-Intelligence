@@ -8,15 +8,19 @@ interface AsyncBlockProps<T> {
   loadingText: string
   emptyText: string
   isEmpty?: (data: T) => boolean
+  notFound?: ReactNode
   children: (data: T) => ReactNode
 }
 
-export default function AsyncBlock<T>({ state, loadingText, emptyText, isEmpty, children }: AsyncBlockProps<T>) {
-  if (state.loading) {
+export default function AsyncBlock<T>({ state, loadingText, emptyText, isEmpty, notFound, children }: AsyncBlockProps<T>) {
+  if (state.loading && state.data === null) {
     return <StatusPanel compact>{loadingText}</StatusPanel>
   }
 
   if (state.error) {
+    if (state.errorStatus === 404 && notFound !== undefined) {
+      return <>{notFound}</>
+    }
     return (
       <StatusPanel compact tone="error" action={{ label: 'Retry', onClick: state.reload }}>
         Could not load data: {state.error}
@@ -28,5 +32,9 @@ export default function AsyncBlock<T>({ state, loadingText, emptyText, isEmpty, 
     return <StatusPanel compact>{emptyText}</StatusPanel>
   }
 
-  return <>{children(state.data)}</>
+  return (
+    <div className="contents" aria-busy={state.loading || undefined}>
+      {children(state.data)}
+    </div>
+  )
 }

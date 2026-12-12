@@ -72,15 +72,15 @@ provinces    1 --- * population_statistics   (province_code)
 
 - `backend/alembic/versions/0001_initial_schema.py` creates the PostGIS extension and the three tables.
 - `backend/alembic/versions/0002_unaccent_extension.py` enables `unaccent`, so province search ignores Vietnamese diacritics on the server (`ha noi` matches `Hà Nội`).
-- `backend/sql/001_initial_schema.sql` is the same schema as offline SQL, generated with `alembic upgrade base:head --sql`.
-- `alembic check` reports no drift between the models and the migration.
-- `alembic/env.py` filters out PostGIS and Tiger system tables. Without the filter, autogenerate tries to drop them.
+- `backend/sql/001_initial_schema.sql` is an offline SQL script of the initial schema.
+- `alembic check` reports no drift between the models and the migrations.
+- `alembic/env.py` ignores reflected tables that are not in the models (PostGIS and Tiger system tables). Without this filter, autogenerate tries to drop them.
 
 ## Map queries
 
-- `GET /api/v1/geojson/provinces` builds the FeatureCollection inside PostGIS. Geometry is simplified with `ST_SimplifyPreserveTopology` (`tolerance`, degrees, default 0.002, about 200 m) and rounded to `precision` decimal digits (default 5, about 1 m). The default response is about 100 KB gzipped.
-- Each feature carries the latest population row per province (`DISTINCT ON`, ordered by `statistical_year` then `source_id`) and `label_point` from `ST_PointOnSurface`, which always lies inside the province.
-- Area is the statistical `area_km2`, not `ST_Area`. The two agree within about 0.5%.
+- `GET /api/v1/geojson/provinces` builds the FeatureCollection inside PostGIS. Geometry is simplified with `ST_SimplifyPreserveTopology` (`tolerance`, degrees, default 0.002, about 200 m) and rounded to `precision` decimal digits (default 5, about 1 m).
+- Each feature carries the latest population row per province (`DISTINCT ON`, ordered by `statistical_year` and then `source_id`, both descending) and `label_point` from `ST_PointOnSurface`, which always lies inside the province.
+- Area is the statistical `area_km2`. `ST_Area` is used only for checks. For seven provinces the two differ by more than 2%, and for 25 units by less than 1%. Hưng Yên and Vĩnh Long are between 1% and 2%. The cause is not verified. See `docs/data_sources.md`.
 
 ## Ranking and statistics queries
 

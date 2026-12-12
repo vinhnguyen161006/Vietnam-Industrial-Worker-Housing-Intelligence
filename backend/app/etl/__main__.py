@@ -52,6 +52,7 @@ def main() -> None:
     elif arguments.step == "import":
         load_into_database()
     else:
+        download.run()
         transform()
         load_into_database()
 
