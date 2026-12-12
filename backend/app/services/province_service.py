@@ -8,20 +8,43 @@ from app.schemas.data_source import SourceRef
 from app.schemas.province import LatLng, ProvinceDetail, ProvinceSummary
 
 
-def latest_population_subquery():
-    return (
+def latest_year(db: Session) -> int | None:
+    return db.scalar(select(func.max(PopulationStatistic.statistical_year)))
+
+
+def population_subquery(year: int | None):
+    picked = (
         select(PopulationStatistic)
+        .where(PopulationStatistic.statistical_year == year)
         .ext(distinct_on(PopulationStatistic.province_code))
-        .order_by(
-            PopulationStatistic.province_code,
-            PopulationStatistic.statistical_year.desc(),
-            PopulationStatistic.source_id.desc(),
+        .order_by(PopulationStatistic.province_code, PopulationStatistic.source_id.desc())
+        .subquery("picked_population")
+    )
+    return (
+        select(
+            picked.c.province_code,
+            picked.c.statistical_year,
+            picked.c.population,
+            picked.c.area_km2,
+            picked.c.population_density,
+            picked.c.source_id,
+            func.rank().over(order_by=picked.c.population.desc()).label("population_rank"),
+            func.rank().over(order_by=picked.c.population_density.desc()).label("density_rank"),
         )
-        .subquery("latest_population")
+        .subquery("population_year")
     )
 
 
-def _summary_statement(latest) -> Select:
+def name_matches(q: str):
+    pattern = func.unaccent(f"%{q}%")
+    return or_(
+        func.unaccent(Province.province_name).ilike(pattern),
+        func.unaccent(Province.province_name_en).ilike(pattern),
+        Province.province_code.ilike(f"%{q}%"),
+    )
+
+
+def summary_statement(stats) -> Select:
     return (
         select(
             Province.province_code,
@@ -29,17 +52,19 @@ def _summary_statement(latest) -> Select:
             Province.province_name_en,
             Province.unit_type,
             Province.administrative_version,
-            latest.c.statistical_year,
-            latest.c.population,
-            latest.c.area_km2,
-            latest.c.population_density,
+            stats.c.statistical_year,
+            stats.c.population,
+            stats.c.area_km2,
+            stats.c.population_density,
+            stats.c.population_rank,
+            stats.c.density_rank,
         )
         .select_from(Province)
-        .outerjoin(latest, latest.c.province_code == Province.province_code)
+        .outerjoin(stats, stats.c.province_code == Province.province_code)
     )
 
 
-def _to_summary(row) -> ProvinceSummary:
+def to_summary(row) -> ProvinceSummary:
     return ProvinceSummary(
         province_code=row.province_code,
         province_name=row.province_name,
@@ -54,22 +79,15 @@ def _to_summary(row) -> ProvinceSummary:
 
 
 def list_provinces(db: Session, q: str | None, page: int, page_size: int) -> Page[ProvinceSummary]:
-    statement = _summary_statement(latest_population_subquery())
+    statement = summary_statement(population_subquery(latest_year(db)))
     if q:
-        pattern = f"%{q}%"
-        statement = statement.where(
-            or_(
-                Province.province_name.ilike(pattern),
-                Province.province_name_en.ilike(pattern),
-                Province.province_code.ilike(pattern),
-            )
-        )
+        statement = statement.where(name_matches(q))
     total = db.scalar(select(func.count()).select_from(statement.subquery()))
     rows = db.execute(
         statement.order_by(Province.province_code).offset((page - 1) * page_size).limit(page_size)
     ).all()
     return Page[ProvinceSummary](
-        items=[_to_summary(row) for row in rows],
+        items=[to_summary(row) for row in rows],
         total=total,
         page=page,
         page_size=page_size,
@@ -77,15 +95,15 @@ def list_provinces(db: Session, q: str | None, page: int, page_size: int) -> Pag
 
 
 def get_province(db: Session, province_code: str) -> ProvinceDetail | None:
-    latest = latest_population_subquery()
+    stats = population_subquery(latest_year(db))
     point = func.ST_PointOnSurface(Province.geometry)
     statement = (
-        _summary_statement(latest)
+        summary_statement(stats)
         .add_columns(
             func.ST_Y(point).label("lat"),
             func.ST_X(point).label("lng"),
             Province.geometry_source_id,
-            latest.c.source_id.label("population_source_id"),
+            stats.c.source_id.label("population_source_id"),
         )
         .where(Province.province_code == province_code)
     )
@@ -95,7 +113,10 @@ def get_province(db: Session, province_code: str) -> ProvinceDetail | None:
     geometry_source = db.get(DataSource, row.geometry_source_id)
     population_source = db.get(DataSource, row.population_source_id) if row.population_source_id else None
     return ProvinceDetail(
-        **_to_summary(row).model_dump(),
+        **to_summary(row).model_dump(),
+        population_rank=row.population_rank,
+        density_rank=row.density_rank,
+        province_count=db.scalar(select(func.count()).select_from(Province)),
         label_point=LatLng(lat=row.lat, lng=row.lng),
         population_source=SourceRef.model_validate(population_source) if population_source else None,
         geometry_source=SourceRef.model_validate(geometry_source),

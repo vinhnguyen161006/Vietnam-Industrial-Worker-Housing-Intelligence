@@ -1,25 +1,26 @@
 import type { PathOptions } from 'leaflet'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
+import StatusPanel from '../components/common/StatusPanel'
 import BoundaryLayer from '../components/map/BoundaryLayer'
+import ChoroplethLegend from '../components/map/ChoroplethLegend'
+import { CHOROPLETH_CLASSES, CHOROPLETH_COLORS, NO_DATA_COLOR } from '../components/map/choropleth'
 import ProvinceMap from '../components/map/ProvinceMap'
 import ProvincePopup from '../components/map/ProvincePopup'
-import StatusPanel from '../components/common/StatusPanel'
 import { useAsync } from '../hooks/useAsync'
 import { fetchDataSources } from '../services/dataSourceService'
 import { fetchProvinceGeoJson } from '../services/provinceService'
+import type { ProvinceFeatureProperties } from '../types/province'
+import { classIndex, quantileBreaks } from '../utils/classify'
 
-const SELECTED_STYLE: PathOptions = { color: '#0f766e', weight: 2, fillColor: '#0d9488', fillOpacity: 0.55 }
-const DEFAULT_STYLE: PathOptions = { color: '#1e3a5f', weight: 1, fillColor: '#93c5fd', fillOpacity: 0.25 }
-
-function styleFor(selected: boolean): PathOptions {
-  return selected ? SELECTED_STYLE : DEFAULT_STYLE
-}
+const SELECTED_STROKE = '#0f766e'
+const BOUNDARY_STYLE: PathOptions = { color: '#1e3a5f', weight: 1, fillColor: '#93c5fd', fillOpacity: 0.25 }
 
 export default function MapPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedCode = searchParams.get('province')
+  const layer = searchParams.get('layer') === 'density' ? 'density' : 'boundaries'
   const boundaries = useAsync(fetchProvinceGeoJson, [])
   const sources = useAsync(fetchDataSources, [])
 
@@ -28,9 +29,47 @@ export default function MapPage() {
   const selectProvince = useCallback(
     (code: string) => {
       setClosedCode(null)
-      setSearchParams({ province: code })
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous)
+        next.set('province', code)
+        return next
+      })
     },
     [setSearchParams],
+  )
+
+  const setLayer = useCallback(
+    (value: 'boundaries' | 'density') => {
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous)
+        if (value === 'density') next.set('layer', 'density')
+        else next.delete('layer')
+        return next
+      })
+    },
+    [setSearchParams],
+  )
+
+  const collection = boundaries.data
+  const densities = useMemo(
+    () =>
+      (collection?.features ?? [])
+        .map((feature) => feature.properties.population_density)
+        .filter((value): value is number => value !== null),
+    [collection],
+  )
+  const breaks = useMemo(() => quantileBreaks(densities, CHOROPLETH_CLASSES), [densities])
+  const hasNoData = (collection?.features ?? []).some((feature) => feature.properties.population_density === null)
+
+  const styleFor = useCallback(
+    (properties: ProvinceFeatureProperties, selected: boolean): PathOptions => {
+      const base: PathOptions =
+        layer === 'density'
+          ? densityStyle(properties.population_density, breaks)
+          : BOUNDARY_STYLE
+      return selected ? { ...base, color: SELECTED_STROKE, weight: 3 } : base
+    },
+    [layer, breaks],
   )
 
   if (boundaries.loading) {
@@ -45,7 +84,6 @@ export default function MapPage() {
     )
   }
 
-  const collection = boundaries.data
   if (!collection || collection.features.length === 0) {
     return <StatusPanel>No boundary data. Run the data import.</StatusPanel>
   }
@@ -55,7 +93,15 @@ export default function MapPage() {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="h-[calc(100vh-12rem)] min-h-[480px]">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Map layer">
+        <LayerButton active={layer === 'boundaries'} onClick={() => setLayer('boundaries')}>
+          Boundaries
+        </LayerButton>
+        <LayerButton active={layer === 'density'} onClick={() => setLayer('density')}>
+          Population density
+        </LayerButton>
+      </div>
+      <div className="relative h-[calc(100vh-14rem)] min-h-[480px]">
         <ProvinceMap>
           <BoundaryLayer
             data={collection}
@@ -73,11 +119,39 @@ export default function MapPage() {
             />
           )}
         </ProvinceMap>
+        {layer === 'density' && <ChoroplethLegend breaks={breaks} hasNoData={hasNoData} />}
       </div>
       <p className="text-xs text-slate-500">
         CRS: EPSG:4326 (WGS84). {collection.features.length} provinces.
         {sourceNames.length > 0 && ` Sources: ${sourceNames.join('; ')}.`}
       </p>
     </section>
+  )
+}
+
+function densityStyle(value: number | null, breaks: number[]): PathOptions {
+  if (value === null) {
+    return { color: '#ffffff', weight: 1, fillColor: NO_DATA_COLOR, fillOpacity: 0.9 }
+  }
+  return {
+    color: '#ffffff',
+    weight: 1,
+    fillColor: CHOROPLETH_COLORS[classIndex(value, breaks)],
+    fillOpacity: 0.85,
+  }
+}
+
+function LayerButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+        active ? 'bg-accent-600 text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+      }`}
+    >
+      {children}
+    </button>
   )
 }
