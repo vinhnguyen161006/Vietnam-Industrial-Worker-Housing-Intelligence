@@ -8,7 +8,7 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 | 2. Database and data | `feature/phase-2-database-data` | Done |
 | 3. Interactive map | `feature/phase-3-interactive-map` | Done |
 | 4. Dashboard and data explorer | `feature/phase-4-dashboard-explorer` | Done |
-| 5. Decision support | `feature/phase-5-decision-support` | Not started |
+| 5. Decision support | `feature/phase-5-decision-support` | Done |
 | 6. Integration, testing, and documentation | `feature/phase-6-integration-testing` | Not started |
 
 Status values: Not started, In progress, Blocked, Done.
@@ -87,16 +87,16 @@ Task 5. Decision support
 
 Branch: `feature/phase-5-decision-support`
 
-- [ ] Implement Min-Max normalization to a 0-100 scale in a service module.
-- [ ] Implement the composite score `0.5 * PopulationScore + 0.5 * DensityScore` with weights as parameters.
-- [ ] Add `GET /api/v1/decision-support/rankings` and `POST /api/v1/decision-support/compare`.
-- [ ] Validate input: at least two provinces, known codes, weights in range.
-- [ ] Build the Decision Support page: province selection, comparison table, ranking, comparison chart.
-- [ ] Display the formula, normalized scores, and underlying indicators.
-- [ ] Label the result as a preliminary market screening score, not an investment feasibility assessment.
-- [ ] Explain the limits of using population data alone.
-- [ ] Design the scoring so industrial zones, worker demand, housing supply, and accessibility can be added later.
-- [ ] Write unit tests for normalization, edge cases (equal values, single value), and scoring.
+- [x] Implement Min-Max normalization to a 0-100 scale in a service module.
+- [x] Implement the composite score `0.5 * PopulationScore + 0.5 * DensityScore` with weights as parameters.
+- [x] Add `GET /api/v1/decision-support/rankings` and `POST /api/v1/decision-support/compare`.
+- [x] Validate input: at least two provinces, known codes, weights in range.
+- [x] Build the Decision Support page: province selection, comparison table, ranking, comparison chart.
+- [x] Display the formula, normalized scores, and underlying indicators.
+- [x] Label the result as a preliminary market screening score, not an investment feasibility assessment.
+- [x] Explain the limits of using population data alone.
+- [x] Design the scoring so industrial zones, worker demand, housing supply, and accessibility can be added later.
+- [x] Write unit tests for normalization, edge cases (equal values, single value), and scoring.
 
 Exit criteria: scores match hand-calculated values in the tests, and the page shows the formula, data, and disclaimer.
 
