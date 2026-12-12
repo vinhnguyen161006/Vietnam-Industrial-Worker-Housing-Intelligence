@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-VIWHI (Vietnam Industrial Worker Housing Intelligence) is a GIS-based market intelligence and decision support platform for foreign investors screening worker housing locations in Vietnam. It is a university final-term project. Tasks 1 to 3 are done: the frontend and backend scaffolds, a health endpoint, the PostGIS schema (Alembic `0001_initial_schema`), the imported 34-province boundaries and 2025 population data, and the interactive map backed by the `/provinces`, `/geojson/provinces` and `/data-sources` endpoints. Everything beyond that describes the planned Basic MVP. Verify what exists on disk before assuming a file or command is present. Progress is tracked in `worklog.md`.
+VIWHI (Vietnam Industrial Worker Housing Intelligence) is a GIS-based market intelligence and decision support platform for foreign investors screening worker housing locations in Vietnam. It is a university final-term project. Tasks 1 to 4 are done: the frontend and backend scaffolds, a health endpoint, the PostGIS schema (Alembic `0001_initial_schema`, `0002_unaccent_extension`), the imported 34-province boundaries and 2025 population data, the interactive map backed by the `/provinces`, `/geojson/provinces` and `/data-sources` endpoints, and the dashboard, population analytics, data explorer and province detail pages backed by `/population`, `/population/rankings`, `/population/statistics` and `/dashboard/overview`. Everything beyond that describes the planned Basic MVP. Verify what exists on disk before assuming a file or command is present. Progress is tracked in `worklog.md`.
 
 Build the Basic MVP first and expand only after the foundation is stable. Work one phase at a time, keep the app runnable after every milestone, and do not claim a feature works without testing it.
 
@@ -60,7 +60,7 @@ Data pipeline (run from `backend/`, database must be up; see `data/README.md`):
 .venv/Scripts/python -m app.etl all
 ```
 
-Tests: `pytest tests/test_etl_population.py` runs the unit tests without a database. `tests/test_db_schema.py` and `tests/test_api_provinces.py` need the container running and the import done (the API test skips its database checks otherwise). Single test: `.venv/Scripts/python -m pytest tests/test_etl_population.py::test_aggregation_sums_population_and_area_and_derives_density`.
+Tests: `pytest tests/test_etl_population.py` runs the unit tests without a database. `tests/test_db_schema.py`, `tests/test_api_provinces.py` and `tests/test_api_population.py` need the container running and the import done (the API tests skip their database checks otherwise). Single test: `.venv/Scripts/python -m pytest tests/test_etl_population.py::test_aggregation_sums_population_and_area_and_derives_density`.
 
 Frontend (run from `frontend/`, config from `frontend/.env` copied from `.env.example`):
 

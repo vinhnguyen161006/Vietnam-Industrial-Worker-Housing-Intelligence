@@ -8,7 +8,12 @@ interface BoundaryLayerProps<P extends object> {
   getId: (properties: P) => string
   selectedId: string | null
   onSelect: (id: string) => void
-  styleFor: (selected: boolean) => PathOptions
+  styleFor: (properties: P, selected: boolean) => PathOptions
+}
+
+interface RegisteredLayer<P> {
+  polygon: LeafletPolygon
+  properties: P
 }
 
 export default function BoundaryLayer<P extends object>({
@@ -19,7 +24,7 @@ export default function BoundaryLayer<P extends object>({
   styleFor,
 }: BoundaryLayerProps<P>) {
   const map = useMap()
-  const layers = useRef(new Map<string, LeafletPolygon>())
+  const layers = useRef(new Map<string, RegisteredLayer<P>>())
   const latest = useRef({ getId, onSelect, styleFor, selectedId })
 
   useEffect(() => {
@@ -27,22 +32,30 @@ export default function BoundaryLayer<P extends object>({
   })
 
   useEffect(() => {
-    layers.current.forEach((layer, id) => layer.setStyle(styleFor(id === selectedId)))
+    layers.current.forEach(({ polygon, properties }, id) => {
+      polygon.setStyle(styleFor(properties, id === selectedId))
+    })
     const selected = selectedId ? layers.current.get(selectedId) : undefined
     if (selected) {
-      selected.bringToFront()
-      map.fitBounds(selected.getBounds(), { padding: [40, 40], maxZoom: 8 })
+      selected.polygon.bringToFront()
+      map.fitBounds(selected.polygon.getBounds(), { padding: [40, 40], maxZoom: 8 })
     }
   }, [data, map, selectedId, styleFor])
 
   function handleFeature(feature: Feature<Geometry, P>, layer: Layer) {
-    const id = latest.current.getId(feature.properties as P)
+    const properties = feature.properties as P
+    const id = latest.current.getId(properties)
     const polygon = layer as LeafletPolygon
-    layers.current.set(id, polygon)
+    layers.current.set(id, { polygon, properties })
     polygon.on({
       click: () => latest.current.onSelect(id),
       mouseover: () => polygon.setStyle({ weight: 2.5 }),
-      mouseout: () => polygon.setStyle(latest.current.styleFor(id === latest.current.selectedId)),
+      mouseout: () => {
+        const entry = layers.current.get(id)
+        if (entry) {
+          polygon.setStyle(latest.current.styleFor(entry.properties, id === latest.current.selectedId))
+        }
+      },
     })
   }
 
