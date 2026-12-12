@@ -9,7 +9,7 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 | 3. Interactive map | `feature/phase-3-interactive-map` | Done |
 | 4. Dashboard and data explorer | `feature/phase-4-dashboard-explorer` | Done |
 | 5. Decision support | `feature/phase-5-decision-support` | Done |
-| 6. Integration, testing, and documentation | `feature/phase-6-integration-testing` | Not started |
+| 6. Integration, testing, and documentation | `feature/phase-6-integration-testing` | Done (open items listed under Task 6) |
 
 Status values: Not started, In progress, Blocked, Done.
 
@@ -104,17 +104,35 @@ Task 6. Integration, testing, and documentation
 
 Branch: `feature/phase-6-integration-testing`
 
-- [ ] Test all API endpoints (success, validation errors, not found, pagination).
-- [ ] Test database queries and constraints.
-- [ ] Check geographical accuracy: province count is 34, geometries are valid, codes match statistics.
-- [ ] Test frontend interactions: map click, search, table sort and filter, comparison.
-- [ ] Verify every visible button performs its function.
-- [ ] Check responsive layout and loading, empty, and error states.
-- [ ] Fix bugs found during testing.
-- [ ] Write `docs/architecture.md`, `docs/database.md`, `docs/data_sources.md`, `data/README.md`.
-- [ ] Update `README.md` with setup instructions for the database, backend, frontend, and data import.
-- [ ] Update `CLAUDE.md` with the real commands, including how to run a single test.
-- [ ] Add a Postman collection or documented Swagger examples for the API.
+- [x] Test all API endpoints (success, validation errors, not found, pagination). `backend/tests/test_api_contract.py` covers the shared contract; per-endpoint tests remain in `test_api_*.py`.
+- [x] Test database queries and constraints. `backend/tests/test_db_schema.py` adds CHECK, UNIQUE, and FK (RESTRICT) cases.
+- [x] Check geographical accuracy: province count is 34, geometries are valid, codes match statistics. `backend/tests/test_geography.py`. Seven province areas differ from statistical areas by more than 2%; this is pinned in the test and documented, cause not verified.
+- [x] Test frontend interactions: map click, search, table sort and filter, comparison. Playwright specs in `frontend/e2e/`.
+- [ ] Verify every visible button performs its function. Partly done: `buttons.spec.ts` clicks every button on each page and checks that the page does not crash. It does not check each button's effect.
+- [x] Check responsive layout and loading, empty, and error states. `layout.spec.ts` (mobile, horizontal overflow and menu) and `states.spec.ts` (HTTP 503 per page, Retry, empty results).
+- [x] Fix bugs found during testing (see list below).
+- [x] Write `docs/architecture.md`, `docs/database.md`, `docs/data_sources.md`, `data/README.md`.
+- [x] Update `README.md` with setup instructions for the database, backend, frontend, and data import.
+- [x] Update `CLAUDE.md` with the real commands, including how to run a single test.
+- [x] API examples: `docs/api.md` with curl commands and response examples (chosen instead of a Postman collection). Every error-status example was run against the live API.
+
+Bugs fixed in Task 6:
+
+1. Below the `md` breakpoint the sidebar was hidden with no replacement, so mobile users could not navigate. Added a Menu button and mobile navigation in `AppLayout`.
+2. No catch-all route existed. Unknown URLs showed an empty layout. Added `NotFoundPage` for `path="*"`.
+3. `/provinces/99` showed a generic error panel with Retry. The panel now shows "Province 99 was not found" with a link to the Data Explorer. The API error now carries its HTTP status (`ApiError` in `services/api.ts`).
+4. The favicon returned 404. Added `frontend/public/favicon.svg`.
+5. `AsyncBlock` hid data during every reload, so tables flickered when the weight slider or page changed. Data now stays visible while reloading, and the content is marked `aria-busy`.
+6. A single bundle of about 1 MB. Pages now load with `React.lazy`. The entry chunk is 328 KB (gzip 107 KB).
+7. Found by the dry-run clone: `python -m app.etl all` skipped the `download` step, so a fresh clone failed in `transform` (raw boundaries are git-ignored). `all` now runs `download`, `transform` and `import`.
+
+Open items (Task 6):
+
+- ECharts shared chunk is about 530 KB minified (gzip 179 KB). Vite still prints its 500 KB warning during `npm run build`.
+- Seven province areas differ from statistical areas by more than 2% (Khánh Hòa +43.8%, Quảng Ninh −9.3%, and five others). See `docs/data_sources.md`. Cause not verified.
+- The button sweep checks for crashes only (see the unchecked item above).
+- Screenshots (plan step 6): not taken. README has no screenshots.
+- Dry-run clone: done. Copy of the working tree (uncommitted Task 6 changes included, git-ignored files excluded) set up with a new venv, `alembic upgrade head`, `app.etl all` (after fix 7), API on port 8001 against a throwaway DB, `npm install` and `npm run build`. `/health` returned ok and overview total population was 102,345,200. The throwaway DB and copy were removed afterwards. Not a `git clone`: nothing is committed yet.
 
 Exit criteria: a fresh clone can be set up from the README and the full MVP can be demonstrated end to end.
 
