@@ -1,0 +1,50 @@
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+PROVINCE_FEATURE_COLLECTION_SQL = """
+WITH latest AS (
+    SELECT DISTINCT ON (province_code) province_code, population, population_density
+    FROM population_statistics
+    ORDER BY province_code, statistical_year DESC, source_id DESC
+)
+SELECT json_build_object(
+    'type', 'FeatureCollection',
+    'features', COALESCE(json_agg(features.feature ORDER BY features.code), '[]'::json)
+) AS collection
+FROM (
+    SELECT
+        p.province_code AS code,
+        json_build_object(
+            'type', 'Feature',
+            'properties', json_build_object(
+                'province_code', p.province_code,
+                'province_name', p.province_name,
+                'province_name_en', p.province_name_en,
+                'unit_type', p.unit_type,
+                'population', l.population,
+                'population_density', l.population_density,
+                'label_point', json_build_object(
+                    'lat', ST_Y(ST_PointOnSurface(p.geometry)),
+                    'lng', ST_X(ST_PointOnSurface(p.geometry))
+                )
+            ),
+            'geometry', CAST(
+                ST_AsGeoJSON(
+                    ST_SimplifyPreserveTopology(p.geometry, CAST(:tolerance AS double precision)),
+                    CAST(:precision AS integer)
+                ) AS json
+            )
+        ) AS feature
+    FROM provinces p
+    LEFT JOIN latest l ON l.province_code = p.province_code
+) AS features
+"""
+
+
+def province_feature_collection(db: Session, tolerance: float, precision: int) -> dict[str, Any]:
+    return db.execute(
+        text(PROVINCE_FEATURE_COLLECTION_SQL),
+        {"tolerance": tolerance, "precision": precision},
+    ).scalar_one()
