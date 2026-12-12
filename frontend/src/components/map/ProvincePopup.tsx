@@ -1,4 +1,5 @@
 import type { LatLngExpression } from 'leaflet'
+import { Link } from 'react-router-dom'
 import { Popup } from 'react-leaflet'
 
 import { useAsync } from '../../hooks/useAsync'
@@ -68,6 +69,12 @@ function ProvinceFacts({ province }: { province: ProvinceDetail }) {
         Boundary source: {province.geometry_source.source_name} ({province.geometry_source.data_status})
       </p>
       {isMock && <p className="mt-2 text-xs font-semibold text-amber-700">MOCK DATA: not official</p>}
+      <Link
+        to={`/provinces/${province.province_code}`}
+        className="mt-3 inline-block rounded-md bg-accent-600 px-3 py-1 text-xs font-medium text-white! no-underline hover:bg-accent-500"
+      >
+        View details
+      </Link>
     </div>
   )
 }

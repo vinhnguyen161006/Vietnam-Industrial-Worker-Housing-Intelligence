@@ -32,7 +32,12 @@ async def handle_database_unavailable(request: Request, exc: OperationalError) -
     return error_response(503, "database_unavailable", "The database is not reachable")
 
 
+async def handle_lookup_error(request: Request, exc: LookupError) -> JSONResponse:
+    return error_response(404, "not_found", str(exc))
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(OperationalError, handle_database_unavailable)
+    app.add_exception_handler(LookupError, handle_lookup_error)

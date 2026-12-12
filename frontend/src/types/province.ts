@@ -20,6 +20,9 @@ export interface ProvinceSummary {
 }
 
 export interface ProvinceDetail extends ProvinceSummary {
+  population_rank: number | null
+  density_rank: number | null
+  province_count: number
   label_point: LatLng
   population_source: SourceRef | null
   geometry_source: SourceRef

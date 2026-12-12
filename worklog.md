@@ -7,7 +7,7 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 | 1. Environment and project initialization | `feature/phase-1-project-init` | Done |
 | 2. Database and data | `feature/phase-2-database-data` | Done |
 | 3. Interactive map | `feature/phase-3-interactive-map` | Done |
-| 4. Dashboard and data explorer | `feature/phase-4-dashboard-explorer` | Not started |
+| 4. Dashboard and data explorer | `feature/phase-4-dashboard-explorer` | Done |
 | 5. Decision support | `feature/phase-5-decision-support` | Not started |
 | 6. Integration, testing, and documentation | `feature/phase-6-integration-testing` | Not started |
 
@@ -70,16 +70,16 @@ Task 4. Dashboard and data explorer
 
 Branch: `feature/phase-4-dashboard-explorer`
 
-- [ ] Add endpoints `GET /api/v1/population`, `/population/rankings`, `/population/statistics`, `/dashboard/overview` with pagination, filtering, and sorting.
-- [ ] Build the overview dashboard KPI cards: total population, number of provinces, highest population province, highest density province.
-- [ ] Build charts with ECharts: population by province, density comparison, top 10 provinces by population.
-- [ ] Add the population density choropleth to the map.
-- [ ] Build the Population Analytics page with ranking and comparison views.
-- [ ] Build the Data Explorer table: search by name, filters, sort by population and density, pagination.
-- [ ] Open the province detail view from a table row.
-- [ ] Build the province detail view: name, administrative code, population, density, statistical year, ranking, map location, charts.
-- [ ] Structure the detail view so industrial parks, enterprises, worker population, housing projects, housing demand, and investment potential can be added later.
-- [ ] Show source, statistical year, unit, and mock data labels on every dataset view.
+- [x] Add endpoints `GET /api/v1/population`, `/population/rankings`, `/population/statistics`, `/dashboard/overview` with pagination, filtering, and sorting.
+- [x] Build the overview dashboard KPI cards: total population, number of provinces, highest population province, highest density province.
+- [x] Build charts with ECharts: population by province, density comparison, top 10 provinces by population.
+- [x] Add the population density choropleth to the map.
+- [x] Build the Population Analytics page with ranking and comparison views.
+- [x] Build the Data Explorer table: search by name, filters, sort by population and density, pagination.
+- [x] Open the province detail view from a table row.
+- [x] Build the province detail view: name, administrative code, population, density, statistical year, ranking, map location, charts.
+- [x] Structure the detail view so industrial parks, enterprises, worker population, housing projects, housing demand, and investment potential can be added later.
+- [x] Show source, statistical year, unit, and mock data labels on every dataset view.
 
 Exit criteria: every chart, KPI, and table reads from the API, with no hardcoded values.
 

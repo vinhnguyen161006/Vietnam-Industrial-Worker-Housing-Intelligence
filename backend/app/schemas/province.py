@@ -21,6 +21,9 @@ class ProvinceSummary(BaseModel):
 
 
 class ProvinceDetail(ProvinceSummary):
+    population_rank: int | None
+    density_rank: int | None
+    province_count: int
     label_point: LatLng
     population_source: SourceRef | None
     geometry_source: SourceRef
