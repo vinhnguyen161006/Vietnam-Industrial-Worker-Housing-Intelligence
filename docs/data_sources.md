@@ -80,3 +80,8 @@ Known limitations:
 | Mapping 63 to 34 units (Resolution 202/2025) | 2025 | official | mapping file, population aggregation |
 | Province boundaries | 2025 | derived | `provinces.geometry` |
 | Population and density (NSO 2025) | 2025 | derived | `population_statistics` |
+
+## Map display
+
+- Basemap: OpenStreetMap standard tiles (`tile.openstreetmap.org`), attribution shown on the map. The CARTO basemap was dropped because it now requires an API key and shows a watermark.
+- Density choropleth: five classes from quantile breaks computed on the API values in the browser, so the classes adapt to the data and no thresholds are hardcoded. Colours are a single blue ramp validated as an ordinal ramp (one hue, monotone lightness, lightest step above 2:1 against the map surface). Provinces without density show a grey "No data" class.
