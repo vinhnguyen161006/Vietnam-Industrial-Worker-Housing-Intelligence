@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    container_name: viwhi-db
+    environment:
+      POSTGRES_DB: viwhi
+      POSTGRES_USER: viwhi
+      POSTGRES_PASSWORD: viwhi
+    ports:
+      - "5433:5432"
+    volumes:
+      - viwhi_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U viwhi -d viwhi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  viwhi_pgdata:
