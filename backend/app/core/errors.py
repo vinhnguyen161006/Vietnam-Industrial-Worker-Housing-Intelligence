@@ -36,8 +36,19 @@ async def handle_lookup_error(request: Request, exc: LookupError) -> JSONRespons
     return error_response(404, "not_found", str(exc))
 
 
+class InvalidRequestError(ValueError):
+    def __init__(self, message: str, details: list[dict] | None = None) -> None:
+        super().__init__(message)
+        self.details = details or []
+
+
+async def handle_invalid_request(request: Request, exc: InvalidRequestError) -> JSONResponse:
+    return error_response(422, "validation_error", str(exc), exc.details)
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(OperationalError, handle_database_unavailable)
     app.add_exception_handler(LookupError, handle_lookup_error)
+    app.add_exception_handler(InvalidRequestError, handle_invalid_request)

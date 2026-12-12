@@ -90,3 +90,15 @@ provinces    1 --- * population_statistics   (province_code)
 - `national_density` is total population divided by total area. It is not the mean of province densities.
 - Median uses `percentile_cont(0.5)`. Min, max and mean use plain aggregates.
 - Null values sort last in every direction.
+
+## Decision support scoring
+
+Scoring is computed in Python (`backend/app/services/scoring.py`) from the same year-resolved rows as the rankings. No table stores scores.
+
+- Each indicator is min-max scaled to 0–100 across all provinces of the resolved year: `(value − min) / (max − min) × 100`. The national min and max are returned with the response so the calculation can be checked by hand.
+- If all values are equal, or only one value exists, every score is 0.
+- A null indicator value gives a null score and a null composite. The province ranks last.
+- `Score = Σ weight × IndicatorScore`. Weights are `population_weight` and `density_weight`, each in [0, 1], and must sum to 1 within 1e-6. Default is 0.5 and 0.5.
+- `compare` uses the national scale, not a rescale over the selected provinces, so a province has the same score and rank in both views.
+- Ranks use competition ranking: equal scores share a rank and the next rank is skipped.
+- Adding an indicator (industrial zones, worker demand, housing supply, accessibility) means adding one entry to `INDICATORS`, one weight field in `ScoreWeights`, and one column source in the population subquery or a new table keyed by `province_code`.
