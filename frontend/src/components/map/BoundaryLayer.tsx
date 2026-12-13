@@ -9,6 +9,9 @@ interface BoundaryLayerProps<P extends object> {
   selectedId: string | null
   onSelect: (id: string) => void
   styleFor: (properties: P, selected: boolean) => PathOptions
+  tooltipFor?: (properties: P) => string
+  fitSelected?: boolean
+  raiseSelected?: boolean
 }
 
 interface RegisteredLayer<P> {
@@ -22,13 +25,16 @@ export default function BoundaryLayer<P extends object>({
   selectedId,
   onSelect,
   styleFor,
+  tooltipFor,
+  fitSelected = true,
+  raiseSelected = true,
 }: BoundaryLayerProps<P>) {
   const map = useMap()
   const layers = useRef(new Map<string, RegisteredLayer<P>>())
-  const latest = useRef({ getId, onSelect, styleFor, selectedId })
+  const latest = useRef({ getId, onSelect, styleFor, selectedId, tooltipFor })
 
   useEffect(() => {
-    latest.current = { getId, onSelect, styleFor, selectedId }
+    latest.current = { getId, onSelect, styleFor, selectedId, tooltipFor }
   })
 
   useEffect(() => {
@@ -36,17 +42,28 @@ export default function BoundaryLayer<P extends object>({
       polygon.setStyle(styleFor(properties, id === selectedId))
     })
     const selected = selectedId ? layers.current.get(selectedId) : undefined
-    if (selected) {
-      selected.polygon.bringToFront()
-      map.fitBounds(selected.polygon.getBounds(), { padding: [40, 40], maxZoom: 8 })
-    }
-  }, [data, map, selectedId, styleFor])
+    if (selected && raiseSelected) selected.polygon.bringToFront()
+  }, [data, selectedId, styleFor, raiseSelected])
+
+  useEffect(() => {
+    const selected = selectedId ? layers.current.get(selectedId) : undefined
+    if (!selected || !fitSelected) return
+    const wide = map.getSize().x >= 768
+    map.fitBounds(selected.polygon.getBounds(), {
+      paddingTopLeft: wide ? [290, 40] : [20, 140],
+      paddingBottomRight: wide ? [350, 40] : [20, 260],
+      maxZoom: 10,
+    })
+  }, [data, map, selectedId, fitSelected])
 
   function handleFeature(feature: Feature<Geometry, P>, layer: Layer) {
     const properties = feature.properties as P
     const id = latest.current.getId(properties)
     const polygon = layer as LeafletPolygon
     layers.current.set(id, { polygon, properties })
+    if (latest.current.tooltipFor) {
+      polygon.bindTooltip(() => latest.current.tooltipFor?.(properties) ?? '', { sticky: true, direction: 'top', opacity: 0.95 })
+    }
     polygon.on({
       click: () => latest.current.onSelect(id),
       mouseover: () => polygon.setStyle({ weight: 2.5 }),

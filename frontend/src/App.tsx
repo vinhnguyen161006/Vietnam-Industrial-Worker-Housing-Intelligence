@@ -1,26 +1,32 @@
 import { lazy } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 
 import AppLayout from './layouts/AppLayout'
 import NotFoundPage from './pages/NotFoundPage'
 
-const OverviewPage = lazy(() => import('./pages/OverviewPage'))
 const MapPage = lazy(() => import('./pages/MapPage'))
-const PopulationAnalyticsPage = lazy(() => import('./pages/PopulationAnalyticsPage'))
-const DataExplorerPage = lazy(() => import('./pages/DataExplorerPage'))
-const ProvinceDetailPage = lazy(() => import('./pages/ProvinceDetailPage'))
-const DecisionSupportPage = lazy(() => import('./pages/DecisionSupportPage'))
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
+const ScoringPage = lazy(() => import('./pages/ScoringPage'))
+
+function ProvinceRedirect() {
+  const { provinceCode } = useParams()
+  return <Navigate to={`/?province=${provinceCode ?? ''}`} replace />
+}
 
 export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route index element={<OverviewPage />} />
-        <Route path="map" element={<MapPage />} />
-        <Route path="population" element={<PopulationAnalyticsPage />} />
-        <Route path="explorer" element={<DataExplorerPage />} />
-        <Route path="provinces/:provinceCode" element={<ProvinceDetailPage />} />
-        <Route path="decision-support" element={<DecisionSupportPage />} />
+        <Route index element={<MapPage />} />
+        <Route path="analytics" element={<AnalyticsPage />} />
+        <Route path="scoring" element={<ScoringPage />} />
+        <Route path="map" element={<Navigate to="/" replace />} />
+        <Route path="population" element={<Navigate to="/analytics" replace />} />
+        <Route path="explorer" element={<Navigate to="/analytics" replace />} />
+        <Route path="parks" element={<Navigate to="/analytics" replace />} />
+        <Route path="housing" element={<Navigate to="/analytics" replace />} />
+        <Route path="decision-support" element={<Navigate to="/scoring" replace />} />
+        <Route path="provinces/:provinceCode" element={<ProvinceRedirect />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

@@ -1,32 +1,57 @@
-import { expect, getJson, test } from './helpers'
+import { expect, expectHeading, formatInteger, getJson, test } from './helpers'
 
-interface Ranking {
-  items: { province_name: string; province_code: string; value: number }[]
+interface Page<T> {
+  items: T[]
+  total: number
 }
 
-test('metric and order toggles change the ranking to match the API', async ({ page, request, watch }) => {
-  const byDensity = await getJson<Ranking>(request, '/population/rankings?metric=population_density&order=desc&limit=1')
-  const byDensityAsc = await getJson<Ranking>(request, '/population/rankings?metric=population_density&order=asc&limit=1')
-  await page.goto('/population')
-  const metric = page.getByRole('group', { name: 'Metric' })
-  await metric.getByRole('button', { name: 'Density' }).click()
-  await expect(page).toHaveURL(/metric=population_density/)
-  await expect(page.locator('table').nth(1).locator('tbody tr').first()).toContainText(byDensity.items[0].province_name)
-  await page.getByRole('group', { name: 'Order' }).getByRole('button', { name: 'Lowest first' }).click()
-  await expect(page).toHaveURL(/order=asc/)
-  await expect(page.locator('table').nth(1).locator('tbody tr').first()).toContainText(byDensityAsc.items[0].province_name)
+interface Province {
+  province_name: string
+  population: number | null
+}
+
+interface Demand {
+  status: string
+  parks: { name: string; demand: number }[]
+}
+
+const CHARTS = [
+  'Dân số theo tỉnh, thành phố',
+  'Dân số và mật độ',
+  'Mật độ dân số các xã, phường',
+  'Chỗ ở cho công nhân theo khu công nghiệp',
+  'Xã, phường thiếu chỗ ở nhiều nhất',
+]
+
+test('the analytics page shows five different charts', async ({ page, watch }) => {
+  await page.goto('/analytics')
+  await expectHeading(page, 'Phân tích')
+  for (const title of CHARTS) {
+    await expect(page.getByRole('region', { name: title })).toBeVisible()
+  }
 })
 
-test('comparison needs two provinces and shows both once selected', async ({ page, watch }) => {
-  await page.goto('/population')
-  await expect(page.getByText('Select at least two provinces to compare.')).toBeVisible()
-  await page.locator('select').selectOption('79')
-  await expect(page.getByText('Select at least two provinces to compare.')).toBeVisible()
-  await page.locator('select').selectOption('01')
-  const comparison = page.locator('table').nth(2)
-  await expect(comparison).toContainText('Hồ Chí Minh')
-  await expect(comparison).toContainText('Hà Nội')
-  await expect(page).toHaveURL(/compare=79(%2C|,)01/)
-  await page.getByRole('button', { name: 'Remove Hà Nội' }).click()
-  await expect(page.getByText('Select at least two provinces to compare.')).toBeVisible()
+test('the treemap table lists every province, largest first, from the API', async ({ page, request, watch }) => {
+  const provinces = await getJson<Page<Province>>(request, '/provinces?page_size=100')
+  const ranked = provinces.items.filter((item) => item.population !== null).sort((a, b) => (b.population ?? 0) - (a.population ?? 0))
+  await page.goto('/analytics')
+  const chart = page.getByRole('region', { name: 'Dân số theo tỉnh, thành phố' })
+  await chart.getByRole('button', { name: 'Xem bảng' }).click()
+  const rows = chart.locator('tbody tr')
+  await expect(rows).toHaveCount(ranked.length)
+  await expect(rows.first()).toContainText(ranked[0].province_name)
+  await expect(rows.first()).toContainText(formatInteger(ranked[0].population ?? 0))
+  await chart.getByRole('button', { name: 'Xem biểu đồ' }).click()
+  await expect(chart.locator('table')).toHaveCount(0)
+})
+
+test('switching locality shows that locality’s parks', async ({ page, request, watch }) => {
+  const demand = await getJson<Demand>(request, '/demand?province=31&r=0.6&T=30&k=1.3&persons_per_unit=2.5')
+  const biggest = [...demand.parks].sort((a, b) => b.demand - a.demand)[0]
+  await page.goto('/analytics')
+  await page.getByRole('group', { name: 'Địa phương' }).getByRole('button', { name: 'Hải Phòng' }).click()
+  const chart = page.getByRole('region', { name: 'Chỗ ở cho công nhân theo khu công nghiệp' })
+  await expect(chart).toContainText('Hải Phòng')
+  await chart.getByRole('button', { name: 'Xem bảng' }).click()
+  await expect(chart.locator('tbody tr').first()).toContainText(biggest.name)
 })

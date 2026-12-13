@@ -54,6 +54,34 @@ def check_boundaries(gdf: gpd.GeoDataFrame) -> None:
         raise ValidationError(f"geometries must be MultiPolygon, found {bad_types}")
 
 
+EXPECTED_COMMUNE_TOTAL = 3321
+EXPECTED_COMMUNE_COUNTS: dict[str, int] = {"24": 99, "31": 114, "75": 95}
+
+
+def check_communes(gdf: gpd.GeoDataFrame) -> None:
+    codes = gdf["commune_code"].tolist()
+    check_unique_codes(codes)
+    if len(codes) != EXPECTED_COMMUNE_TOTAL:
+        raise ValidationError(f"communes total {len(codes)} differs from {EXPECTED_COMMUNE_TOTAL}")
+    unknown = set(gdf["province_code"]) - EXPECTED_PROVINCE_CODES
+    if unknown:
+        raise ValidationError(f"communes reference unknown provinces: {sorted(unknown)}")
+    for code, expected in EXPECTED_COMMUNE_COUNTS.items():
+        actual = int((gdf["province_code"] == code).sum())
+        if actual != expected:
+            raise ValidationError(f"province {code} has {actual} communes, expected {expected}")
+    invalid = [
+        f"{row.commune_code}: {explain_validity(row.geometry)}"
+        for row in gdf.itertuples()
+        if not row.geometry.is_valid or row.geometry.is_empty
+    ]
+    if invalid:
+        raise ValidationError(f"invalid commune geometries: {invalid[:5]}")
+    bad_types = sorted({geom.geom_type for geom in gdf.geometry if geom.geom_type != "MultiPolygon"})
+    if bad_types:
+        raise ValidationError(f"commune geometries must be MultiPolygon, found {bad_types}")
+
+
 def check_population(df: pd.DataFrame) -> None:
     check_unique_codes(df["province_code"].tolist())
     if (df["population"] <= 0).any():

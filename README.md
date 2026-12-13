@@ -1,32 +1,28 @@
 # VIWHI: Vietnam Industrial Worker Housing Intelligence
 
-A GIS-based market screening tool for foreign investors who look at worker housing locations in Vietnam. It shows the 34 provincial-level units of the 2025 administrative structure on an interactive map, compares population and population density, and ranks provinces with a preliminary, population-based screening score.
+A GIS-based market screening tool for foreign investors who look at worker housing locations in Vietnam. It shows the 34 provincial-level units and 3,321 communes and wards of the 2025 administrative structure on a map, and for Bắc Ninh, Hải Phòng and Đồng Nai it estimates worker housing demand around real industrial parks and scores the 308 communes and wards as candidate locations.
 
-The score is a market screening indicator. It is not an investment feasibility assessment. Population-only data cannot show industrial zones, housing supply, worker demand or accessibility. The Decision Support page lists these as planned indicators.
+The commune score is a preliminary market screening score. It is not an investment feasibility assessment.
 
-Pages:
+The interface is in Vietnamese and has three tabs:
 
-- **Overview**: national KPIs and charts from `/dashboard/overview`.
-- **Map**: province boundaries and a population density layer.
-- **Population Analytics**: metrics and comparison of selected provinces.
-- **Data Explorer**: searchable, filterable, sortable table with pagination.
-- **Decision Support**: min-max scores with adjustable weights and comparison.
-- **Province detail**: one province with its data sources and planned sections.
+- **Bản đồ** (`/`): a full-screen map with four layers (population, density, housing gap, investment score), a region selector, park and housing project overlays, a legend, and a floating panel that shows the country, the selected province or the selected commune. Province and commune panels include charts (population share, criteria radar).
+- **Phân tích** (`/analytics`): a treemap of province population, a population and density scatter, a commune density box plot, supply against gap per park, and the top communes by gap. Every chart has a table view.
+- **Chấm điểm** (`/scoring`): the three communes to look at first, weight presets and sliders, collapsed scenario assumptions, a ranking, and a commune detail with a criteria radar, a plain-language explanation and a sensitivity chart.
 
-The Map page is a workspace: the map sits beside a province profile (or a ranking of all provinces when none is selected). The design tokens are in `frontend/src/index.css`, and the product context is in `PRODUCT.md`.
+Old routes (`/map`, `/population`, `/explorer`, `/parks`, `/housing`, `/decision-support`, `/provinces/:code`) redirect to the matching tab. The province screening endpoints of Task 5 stay in the API, without a page.
+
+The interface keeps text to a minimum: one attribution line in the map corner, estimates prefixed with "≈", and confidence levels kept in the database but not shown. Sources, levels and estimation methods are in `docs/data_sources.md`. The design tokens are in `frontend/src/index.css`, and the product context is in `PRODUCT.md`.
 
 Screenshots (1440 × 900 desktop and 390 × 844 mobile) are in `docs/screenshots/`:
 
 | Page | Desktop | Mobile |
 |------|---------|--------|
-| Overview | `overview-desktop.png` | `overview-mobile.png` |
-| Map | `map-desktop.png` | `map-mobile.png` |
-| Map with a province selected | `map-province-desktop.png` | `map-province-mobile.png` |
-| Map, density layer | `map-density-desktop.png` | `map-density-mobile.png` |
-| Population Analytics | `population-desktop.png` | `population-mobile.png` |
-| Data Explorer | `explorer-desktop.png` | `explorer-mobile.png` |
-| Decision Support | `decision-desktop.png` | `decision-mobile.png` |
-| Province detail | `province-desktop.png` | `province-mobile.png` |
+| Map, national density | `map-desktop.png` | `map-mobile.png` |
+| Map, Bắc Ninh scores with a commune selected | `map-province-desktop.png` | `map-province-mobile.png` |
+| Map, Hải Phòng housing gap | `map-gap-desktop.png` | `map-gap-mobile.png` |
+| Analysis | `analytics-desktop.png` | `analytics-mobile.png` |
+| Scoring | `scoring-desktop.png` | `scoring-mobile.png` |
 | Not found | `notfound-desktop.png` | `notfound-mobile.png` |
 
 ## Requirements
@@ -67,10 +63,22 @@ Run each step from the repository root unless a step says otherwise.
    .venv/Scripts/python -m alembic upgrade head
    ```
 
-4. Load the data. This downloads the pinned boundary dataset and the NSO Statistical Yearbook 2025 PDF, so it needs internet access. It then transforms, validates and imports them. See `data/README.md`:
+4. Load the data. This downloads the pinned boundary dataset and the NSO Statistical Yearbook 2025 PDF, so it needs internet access. It then transforms, validates and imports them. See `data/README.md` and the next section first, because `import` needs files that are not in git:
 
    ```
    .venv/Scripts/python -m app.etl all
+   .venv/Scripts/python -m app.etl worldpop
+   .venv/Scripts/python -m app.etl geocode
+   .venv/Scripts/python -m app.etl import
+   ```
+
+   `geocode` fills missing park and housing coordinates (and park areas) from OpenStreetMap through Nominatim, about one request per second. Responses are cached under `data/raw/nominatim/`, so a second run needs no network. Set `NOMINATIM_USER_AGENT` to identify your client if you run it often.
+
+   For tests or a demo without the input CSV files, load the labelled synthetic set instead:
+
+   ```
+   .venv/Scripts/python -m app.etl mock
+   .venv/Scripts/python -m app.etl import --mock
    ```
 
 5. Start the API on port **8000**. Keep this terminal open. Swagger UI is at http://localhost:8000/docs:
@@ -89,6 +97,21 @@ Run each step from the repository root unless a step says otherwise.
    ```
 
 7. Open http://localhost:5173.
+
+## Data files are not in git
+
+Nothing under `data/` is committed. A fresh clone has only `data/README.md`. Before `import` works, copy these files from the project owner into `data/raw/` (same names):
+
+| File | How to get it |
+|---|---|
+| `nso_population_2025_by_former_province.csv` | Hand transcription of the NSO Statistical Yearbook 2025 table. Not downloadable. Copy it from the project owner |
+| `resolution_202_2025_province_area.csv` | Hand transcription of Resolution 202/2025/QH15. Copy it from the project owner. Only `tests/test_resolution_202.py` needs it |
+| `industrial_parks.csv`, `housing_projects.csv`, `rental_prices.csv`, `province_workers.csv` | Hand-entered with source, access date and level, then completed by `geocode`. Optional: missing files are skipped with a warning. Columns are in `backend/app/etl/parks.py`, sources in `docs/data_sources.md` |
+| `nominatim/` | Cache written by `geocode` |
+| `commune_population/commune_population.csv` | Regenerated by `python -m app.etl worldpop` |
+| `boundaries/`, `nso_statistical_yearbook_2025.pdf`, `worldpop/` | Regenerated by `download` and `worldpop` |
+
+`python -m app.etl mock` creates a synthetic set under `data/mock/` so every screen runs without the optional files. It is labelled MOCK DATA everywhere it appears and is deleted by the next normal `import`.
 
 ## Tests
 
@@ -135,8 +158,11 @@ Configuration comes only from environment variables. Real `.env` files are git-i
 
 ## Limits of this MVP
 
-- Population statistics only. The screening score uses population and population density and nothing else.
-- Province-level data only. Communes, industrial parks, enterprises, housing projects and wages are not in the database yet.
+- Parks: 22 in Bắc Ninh and 17 in Hải Phòng from OpenStreetMap (point and polygon area), 32 in Đồng Nai from the provincial park authority. Seven official Đồng Nai parks have no OpenStreetMap match and are skipped. Lists are incomplete for Bắc Ninh and Hải Phòng: only parks mapped in OpenStreetMap appear.
+- Workers per park, occupancy where not published, rent bands converted to a 30 m² room, the Đồng Nai worker total and the out-of-province share of Hải Phòng and Đồng Nai are estimates. The interface marks them with "≈". The methods are in `docs/data_sources.md`.
+- Only six worker housing projects are entered. Supply is therefore low and gaps are large.
+- Enterprises, wages and detailed factory data are not in the database.
+- The commune score uses level D assumptions (share who rent, distance threshold, tortuosity, persons per unit) and a level C population (WorldPop). Starting weights are the team's choice. It is a screening score, not an investment feasibility assessment.
 - Seven province areas differ from the statistical areas by more than 2%. They are listed in `docs/data_sources.md`. The cause is not verified.
 - No authentication and no write endpoints in the API.
 
@@ -145,6 +171,7 @@ Configuration comes only from environment variables. Real `.env` files are git-i
 - `docs/architecture.md`: data flow, layers, conventions and extension points.
 - `docs/api.md`: endpoints, parameters, errors and curl examples.
 - `docs/database.md`: schema, constraints, and query rules.
+- `docs/demo_script.md`: the demo walk-through.
 - `docs/data_sources.md`: each dataset with source, year, unit, limitations and checksums.
 - `data/README.md`: ETL steps and validation.
 - `CLAUDE.md` and `worklog.md`: project rules and task history.

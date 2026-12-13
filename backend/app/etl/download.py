@@ -1,9 +1,11 @@
 import hashlib
+import http.client
 import json
+import time
 import urllib.request
 from pathlib import Path
 
-from app.etl.paths import BOUNDARY_RAW_DIR, NSO_PDF_PATH, UNITS_JSON_PATH
+from app.etl.paths import BOUNDARY_RAW_DIR, NSO_PDF_PATH, UNITS_JSON_PATH, WARD_RAW_DIR
 
 BOUNDARY_COMMIT = "8b78ba5118715e1fa81769286724db79346abf52"
 BOUNDARY_BASE_URL = f"https://raw.githubusercontent.com/thanglequoc/vietnamese-provinces-database/{BOUNDARY_COMMIT}"
@@ -27,6 +29,17 @@ def fetch(url: str, destination: Path) -> None:
         destination.write_bytes(response.read())
 
 
+def fetch_with_retry(url: str, destination: Path, attempts: int = 5) -> None:
+    for attempt in range(1, attempts + 1):
+        try:
+            fetch(url, destination)
+            return
+        except (OSError, http.client.HTTPException):
+            if attempt == attempts:
+                raise
+            time.sleep(2 * attempt)
+
+
 def download_boundaries() -> list[dict[str, str]]:
     fetch(UNITS_URL, UNITS_JSON_PATH)
     units = json.loads(UNITS_JSON_PATH.read_text(encoding="utf-8"))
@@ -40,6 +53,15 @@ def download_boundaries() -> list[dict[str, str]]:
         destination = BOUNDARY_RAW_DIR / filename
         fetch(url, destination)
         manifest.append({"file": filename, "url": url, "sha256": sha256_of(destination)})
+    for unit in units:
+        folder = f"{unit['Code']}_{unit['CodeName']}"
+        for ward in unit["Wards"]:
+            filename = f"{ward['Code']}_{ward['CodeName']}.geojson"
+            url = f"{BOUNDARY_BASE_URL}/json/geojson/{folder}/wards/{filename}"
+            destination = WARD_RAW_DIR / unit["Code"] / filename
+            if not destination.exists():
+                fetch_with_retry(url, destination)
+            manifest.append({"file": f"wards/{unit['Code']}/{filename}", "url": url, "sha256": sha256_of(destination)})
     MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest
 

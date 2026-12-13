@@ -1,5 +1,5 @@
-const integerFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
-const decimalFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const integerFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 })
+const decimalFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
 
 export function formatInteger(value: number | null | undefined): string {
   return value === null || value === undefined ? '—' : integerFormatter.format(value)

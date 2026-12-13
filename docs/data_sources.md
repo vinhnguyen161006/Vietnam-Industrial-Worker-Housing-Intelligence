@@ -84,6 +84,125 @@ Known limitations:
 - Area is derived from density, not measured. Use the GIS area (`gis_area_km2`) for mapping.
 - The NSO table is a PDF. The transcription was checked against the national total only, not line by line against a second copy.
 
+## 4. Commune and ward boundaries (3,321 units)
+
+| Field | Value |
+|---|---|
+| Source | `thanglequoc/vietnamese-provinces-database`, same pinned commit as section 2 (`8b78ba5118715e1fa81769286724db79346abf52`) |
+| File pattern | `json/geojson/<province_folder>/wards/<ward_code>_<codename>.geojson`, one MultiPolygon feature per file, downloaded to `data/raw/boundaries/wards/<province_code>/` |
+| Index | `json/full_json_generated_data_vn_units.json`, field `Wards` per province |
+| Counts | 3,321 units in total: 2,599 communes, 709 wards, 13 special administrative regions. Bắc Ninh 99, Hải Phòng 114, Đồng Nai 95 |
+| Structure | 2025 (`administrative_version` `2025-07-01`). Unit types follow the source file |
+| Licence | MIT |
+| Confidence | A (boundaries) |
+| Access date | 13 December 2026 (`collection_date` of the `data_sources` row) |
+| Checksums | sha256 of each file in `data/raw/boundaries/manifest.json` |
+| Limitations | Repackaged from official sources; verify before publication. Point-on-surface of 4 units lies outside its province polygon in the source: 06709 Móng Cái 2 and 06886 Hải Lạng (province 22), 21607 Nhơn Châu (province 52, point in 66), 30811 Sơn Hải (province 91). Cause not verified. They are kept, pinned in `tests/test_communes_geography.py`, not corrected silently |
+
+Version check: the units JSON at release v5.2.0 (`62b1abd`) is byte-identical to the pinned file (sha256 `965c9a2a…`). The pin is unchanged. The 9-city flag in that file reflects 2026 changes and is not used.
+
+## 5. Commune population (308 units of three localities, level C)
+
+No official per-commune population table was found. The 2025 reorganisation proposals of Bắc Ninh, Hải Phòng and Đồng Nai were searched. Only legal summaries and headline counts were found (Bắc Ninh 99 units, Hải Phòng 114, Đồng Nai 95). A third-party Bắc Ninh table was inconsistent and was not used.
+
+Commune population for the 308 units is therefore a WorldPop estimate (level C, as allowed in `CLAUDE.md`):
+
+| Field | Value |
+|---|---|
+| Source | WorldPop R2025A, constrained 100 m population, Vietnam, reference year 2025 |
+| URL | https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2025/VNM/v1/100m/constrained/vnm_pop_2025_CN_100m_R2025A_v1.tif |
+| File | `data/raw/worldpop/vnm_pop_2025_CN_100m_R2025A_v1.tif` (git-ignored), sha256 `21f403884d5a2d3a0961f75ef66dea51c43fcc9e2e99d4e43cbcceafd6774540` |
+| Access date | 13 December 2026 |
+| Method | Sum of cells whose centre lies inside each commune polygon (`rasterio.mask`, no partial-cell weighting). Command: `python -m app.etl worldpop` |
+| Output | `data/raw/commune_population/commune_population.csv` (308 rows), imported with `confidence_level` C |
+| Licence | CC BY 4.0 (attribution shown in the UI) |
+| Limitations | Estimate from a gridded model, not a census count. Reference date and method differ from NSO 2025 |
+
+Reconciliation with the NSO 2025 province totals (`data_quality`, check `population_reconciliation`):
+
+| Locality | Commune sum (WorldPop) | NSO 2025 province total | Deviation | Status |
+|---|---|---|---|---|
+| Bắc Ninh (24) | 3,341,050 | 3,572,300 | −6.5% | warn (above 5%) |
+| Hải Phòng (31) | 4,127,026 | 4,149,900 | −0.6% | pass |
+| Đồng Nai (75) | 4,305,832 | 4,493,700 | −4.2% | pass |
+
+The Bắc Ninh warning is shown in the UI and is not corrected.
+
+## 7. Industrial parks, housing, rents and worker totals
+
+These files are entered by hand under `data/raw/` and are not in git. `python -m app.etl geocode` then fills missing coordinates and park areas. The loader validates province codes, levels A to D, a source name, URL and access date on every row, and coordinates inside Vietnam. See `backend/app/etl/parks.py` for the columns. All rows were accessed on 13 December 2026.
+
+The interface does not show sources or levels. It shows one attribution line on the map and marks estimates with "≈". Levels stay in the database and feed the data confidence criterion.
+
+### 7.1 Industrial parks (71 imported)
+
+| Locality | Imported | Area | Source of the list |
+|---|---|---|---|
+| Bắc Ninh (24) | 22 | 5,611 ha | OpenStreetMap |
+| Hải Phòng (31) | 17 | 3,309 ha | OpenStreetMap |
+| Đồng Nai (75) | 32 | 10,844 ha | 25 from the official table, 7 from OpenStreetMap |
+
+- **Đồng Nai official table**: Đồng Nai Industrial Zones Authority, https://dnieza.dongnai.gov.vn/Pages/kcn.aspx, level B. 32 parks with area and occupancy, no coordinates and no data date. Coordinates come from Nominatim. Seven parks had no OpenStreetMap match carrying their name (Ông Kèo, Agtex Long Bình, Tân Phú, Thạnh Phú, An Phước, Gò Dầu, Suối Tre) and are skipped at import; the `park_missing_location` check warns. The Nhơn Trạch parks are mapped in OpenStreetMap only as one cluster polygon, so they share its point (place_id 259118603); the row note says the location is approximate.
+- **OpenStreetMap parks**: named polygons tagged `landuse=industrial` whose name starts with "Khu công nghiệp", found with Nominatim inside each province and checked to lie inside it, level C, `data_status` `derived`, licence ODbL. Clusters (cụm công nghiệp), duplicates, waste parks, extensions and ambiguous names were removed by hand. Hải Phòng parks named in the news but missing from OpenStreetMap (for example VSIP Hải Phòng) are not included. The lists are therefore incomplete for Bắc Ninh and Hải Phòng.
+- **Estimates**: area of OpenStreetMap parks is the polygon area in EPSG:3405. Occupancy of OpenStreetMap parks is the province average: Bắc Ninh 0.86 and Hải Phòng 0.87 (VCCI, third quarter 2025), Đồng Nai 0.826 (mean of the official table).
+
+### 7.2 Worker housing projects (6)
+
+Only projects named in a news article with a unit count are entered. Coordinates are the OpenStreetMap ward or place of the project, approximate. Level B.
+
+| Code | Project | Units | Status | Source |
+|---|---|---|---|---|
+| 24-H01 | NOXH Vân Trung, rental block | 283 | operating | CafeLand 15/06/2026, https://cafeland.vn/tin-tuc/bac-ninh-dua-vao-van-hanh-283-can-ho-cho-thue-dai-han-tai-du-an-nha-o-xa-hoi-van-trung-152438.html |
+| 24-H02 | NOXH Vân Trung, project 1 | 3,228 | under construction | Tiền Phong 12/09/2026, https://tienphong.vn/thu-phu-cong-nghiep-phia-bac-co-them-khu-nha-o-xa-hoi-hon-3200-can-post1875733.tpo |
+| 31-H01 | Tràng Duệ | 2,500 | operating | Báo Đầu tư 07/12/2025, https://baodautu.vn/hai-phong-thuc-day-nguon-cung-nha-o-xa-hoi-bao-dam-an-sinh-cho-nguoi-lao-dong-d452963.html |
+| 31-H02 | Tân Phú Hưng, extension | 1,479 | under construction | same article |
+| 75-H01 | Bàu Xéo | 624 | operating | VnEconomy 23/08/2025, https://vneconomy.vn/dong-nai-dong-loat-khoi-cong-nhieu-du-an-nha-o-xa-hoi.htm |
+| 75-H02 | iDT Long Thành | 638 | under construction | CafeLand 19/05/2025, https://cafeland.vn/tin-tuc/khoi-cong-hon-600-can-nha-o-xa-hoi-tai-dong-nai-138507.html |
+
+Supply in the model counts only these projects, so it is a lower bound and gaps are an upper bound.
+
+### 7.3 Rent (3 bands, level C)
+
+Published prices per m² per month, converted to the monthly rent of a 30 m² room (the conversion is an estimate).
+
+| Locality | VND per m² per month | 30 m² room, VND per month | Source |
+|---|---|---|---|
+| Bắc Ninh | 106,000 (worker social housing, phường Nếnh) | 3,180,000 | Notice 78/TB-SXD (29/08/2025) of the Bắc Ninh Department of Construction, via https://thuvienphapluat.vn/phap-luat-nha-dat/gia-cho-thue-nha-o-xa-hoi-phuong-nenh-tinh-bac-ninh-la-bao-nhieu-7726.html |
+| Hải Phòng | 32,300 to 71,600 (buildings under 5 storeys) | 969,000 to 2,148,000 | Decision 4708/QĐ-UBND (13/12/2024), via https://diendandoanhnghiep.vn/print/10152273.html |
+| Đồng Nai | 25,000 to 90,000 (buildings up to 7 storeys) | 750,000 to 2,700,000 | Decision 68/2024/QĐ-UBND, via https://thuviennhadat.vn/bat-dong-san/gia-thue-nha-o-xa-hoi-tai-dong-nai-hien-nay-la-bao-nhieu-24156.html |
+
+### 7.4 Province worker totals
+
+| Locality | Workers in parks | Out-of-province share | Level | Source |
+|---|---|---|---|---|
+| Bắc Ninh | 568,000 | 0.72 | B | Nhân Dân, https://nhandan.vn/lang-nghe-dong-hanh-cung-nguoi-lao-dong-post959029.html. The share is 1 − 0.279 local share from https://www.quanlynhanuoc.vn/?p=59160 (older data) |
+| Hải Phòng | 297,000 (parks and economic zones) | none, the model uses the Bắc Ninh share as a level D default | B | Báo Đầu tư 07/12/2025, same article as 7.2 |
+| Đồng Nai | 730,000 | none, Bắc Ninh share as a level D default | C | Đại biểu Nhân dân 08/09/2025, https://daibieunhandan.vn/print/10385980.html. Union members at 32 parks used as a proxy for workers; parks of former Bình Phước are not included, so it is a lower bound |
+
+Workers per park are allocated from the province total by area × occupancy (level C). These totals are model inputs labelled with their level, not reconciled official counts.
+
+### 7.5 Mock data
+
+`data/mock/` holds a synthetic set (10 parks and 5 housing projects per locality, 3 rent bands, 3 worker totals) labelled `MOCK DATA - synthetic placeholder, not real`, `data_status` `mock`, level D, seeded with 42. It is used by tests and is not loaded for the demo. A normal `import` deletes it.
+
+The Overpass API was not used: it answered that the client was permanently banned. Nominatim search, one request every 1.2 seconds with a generic User-Agent and a local cache, replaced it.
+
+## 6. Area reconciliation with Resolution 202/2025/QH15
+
+Source: Resolution 202/2025/QH15, Article 1 paragraphs 1 to 23, as printed in the LuatVietnam English translation (https://english.luatvietnam.vn/co-cau-to-chuc/resolution-202-2025-qh15-reorganization-of-provincial-level-administrative-divisions-402728-d1.html, accessed 13 December 2026). Stored in `data/raw/resolution_202_2025_province_area.csv` (23 rows). The figures were checked against the page text. The English translation is not the official Vietnamese text. The Vietnamese text was not read.
+
+The resolution gives a natural area and population only for the 23 merged units. The other 11 units are listed as unchanged without figures, so they cannot be reconciled with this source.
+
+Result (GIS area from the boundary polygons vs resolution area, and NSO 2025 area vs resolution area):
+
+| Finding | Detail |
+|---|---|
+| NSO area vs resolution | Within 0.3% for all 23 merged units. Checked by `tests/test_resolution_202.py` (tolerance 1%) |
+| GIS area vs resolution | Above 2% for six merged units: Khánh Hòa (56) +43.7%, Cà Mau (96) −4.1%, Hải Phòng (31) −3.4%, Ninh Bình (37) −2.9%, Đà Nẵng (48) +2.8%, Đồng Tháp (82) −2.1%. Quảng Ninh (22, unchanged unit, no resolution figure) differs from NSO by −9.3% and is not reconciled |
+| Conclusion | The NSO and resolution areas agree. The differences come from the boundary polygons (dataset pinned at `8b78ba5`), not from the statistics. Polygons were not corrected. The cause in the polygons is not verified |
+
+The seven GIS gaps above 2% are pinned in `tests/test_geography.py` (`KNOWN_AREA_GAPS`).
+
 ## Summary
 
 | Dataset | Year | Status | Used in table |
@@ -92,8 +211,17 @@ Known limitations:
 | Mapping 63 to 34 units (Resolution 202/2025) | 2025 | official | mapping file, population aggregation |
 | Province boundaries | 2025 | derived | `provinces.geometry` |
 | Population and density (NSO 2025) | 2025 | derived | `population_statistics` |
+| Commune and ward boundaries (3,321) | 2025 | derived | `communes.geometry` |
+| Commune population (WorldPop R2025A, 308 units) | 2025 | derived, level C | `communes.population` |
+| Đồng Nai industrial parks (25 located of 32) | undated | official table, level B | `industrial_parks` |
+| Bắc Ninh, Hải Phòng and extra Đồng Nai parks (46) | 2026 | OpenStreetMap, level C | `industrial_parks` |
+| Worker housing projects (6) | 2025 to 2026 | news, level B | `housing_projects` |
+| Rent bands (3) | 2024 to 2025 | official decisions via secondary sites, level C | `rental_prices` |
+| Province worker totals (3) | 2025 | news, level B (Đồng Nai C) | `province_workers` |
+| MOCK DATA set | n/a | mock, level D | all new tables, only with `import --mock` |
 
 ## Map display
 
-- Basemap: OpenStreetMap standard tiles (`tile.openstreetmap.org`), attribution shown on the map. The CARTO basemap was dropped because it now requires an API key and shows a watermark.
-- Density choropleth: five classes from quantile breaks computed on the API values in the browser, so the classes adapt to the data and no thresholds are hardcoded. Colours are a single blue ramp validated as an ordinal ramp (one hue, monotone lightness, lightest step above 2:1 against the map surface). Provinces without density show a grey "No data" class.
+- Basemap: Esri World Light Gray Canvas (`server.arcgisonline.com`). The CARTO basemap was dropped because it now requires an API key.
+- Attribution: one line in the map corner: "Nền: Esri · KCN: © OpenStreetMap · Ranh giới: MIT · Dân số xã: WorldPop (CC BY 4.0)". It is the only source text in the interface.
+- Choropleths: five classes from quantile breaks computed on the API values in the browser, so no thresholds are hardcoded. Each layer uses one sequential hue: teal for population and density, orange for housing gap, blue for the investment score. Units without data show a grey class.

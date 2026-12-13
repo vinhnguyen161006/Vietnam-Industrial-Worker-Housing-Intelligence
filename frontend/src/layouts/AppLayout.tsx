@@ -1,73 +1,68 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
-import DataUpdateInfo from '../components/common/DataUpdateInfo'
-import ProvinceSearch from '../components/common/ProvinceSearch'
 import StatusPanel from '../components/common/StatusPanel'
+import { fetchDataSources } from '../services/provinceService'
 
 const navItems = [
-  { to: '/', label: 'Overview', title: 'Overview Dashboard' },
-  { to: '/map', label: 'Interactive Map', title: 'Interactive Vietnam Map' },
-  { to: '/population', label: 'Population Analytics', title: 'Population Analytics' },
-  { to: '/explorer', label: 'Data Explorer', title: 'Data Explorer' },
-  { to: '/decision-support', label: 'Decision Support', title: 'Decision Support' },
+  { to: '/', label: 'Bản đồ' },
+  { to: '/analytics', label: 'Phân tích' },
+  { to: '/scoring', label: 'Chấm điểm' },
 ]
-
-const provinceDetailItem = { to: '/provinces', label: 'Province Detail', title: 'Province Detail' }
-const notFoundItem = { to: '*', label: 'Not found', title: 'Page not found' }
 
 export default function AppLayout() {
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
-  const current =
-    navItems.find((item) => item.to === pathname) ??
-    (pathname.startsWith('/provinces/') ? provinceDetailItem : pathname === '/' ? navItems[0] : notFoundItem)
+  const fullBleed = pathname === '/'
+  const [hasMockData, setHasMockData] = useState(false)
+
+  useEffect(() => {
+    fetchDataSources()
+      .then((sources) => setHasMockData(sources.some((source) => source.data_status === 'mock')))
+      .catch(() => setHasMockData(false))
+  }, [])
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? 'bg-accent-600 text-white' : 'hover:bg-navy-800'}`
+    `rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+      isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
+    }`
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 flex-col bg-navy-900 text-ink-200 md:flex">
-        <div className="px-6 pb-6 pt-6">
-          <p className="text-lg font-semibold tracking-wide text-white">VIWHI</p>
-          <p className="mt-1 text-xs leading-snug text-ink-300">Worker housing market screening</p>
-        </div>
-        <nav aria-label="Main" className="flex flex-col gap-1 px-3">
+    <div className="flex h-screen flex-col">
+      <header className="relative z-[1100] flex h-14 shrink-0 items-center gap-6 bg-brand-600 px-4 text-white shadow-md">
+        <NavLink to="/" className="flex items-baseline gap-2">
+          <span className="text-lg font-semibold tracking-wide">VIWHI</span>
+          <span className="hidden text-xs text-white/75 sm:inline">Nhà ở công nhân</span>
+        </NavLink>
+        <nav aria-label="Chính" className="hidden items-center gap-1 md:flex">
           {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClass}>
               {item.label}
             </NavLink>
           ))}
         </nav>
-        <p className="mt-auto border-t border-navy-700 px-6 py-5 text-xs leading-relaxed text-ink-300">
-          Population data only. Check each source and year before use.
-        </p>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-ink-200 bg-white px-6 py-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-expanded={menuOpen}
-              aria-controls="mobile-nav"
-              onClick={() => setMenuOpen((open) => !open)}
-              className="rounded-lg border border-ink-300 px-3 py-1.5 text-sm font-medium text-ink-700 md:hidden"
-            >
-              Menu
-            </button>
-            <div className="flex flex-col">
-              <h1 className="text-base font-semibold text-ink-900">{current.title}</h1>
-              <DataUpdateInfo />
-            </div>
-          </div>
-          <ProvinceSearch />
-        </header>
+        {hasMockData && (
+          <span
+            title="Đang dùng dữ liệu mẫu tổng hợp, không phải dữ liệu thật"
+            className="rounded bg-amber-300 px-2 py-0.5 text-xs font-semibold text-amber-950 md:ml-auto"
+          >
+            MOCK DATA · Dữ liệu mẫu
+          </span>
+        )}
+        <button
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-nav"
+          onClick={() => setMenuOpen((open) => !open)}
+          className="ml-auto rounded-md border border-white/40 px-3 py-1 text-sm font-medium md:hidden"
+        >
+          Menu
+        </button>
         {menuOpen && (
           <nav
             id="mobile-nav"
-            aria-label="Main"
-            className="flex flex-col gap-1 bg-navy-900 p-3 text-ink-200 md:hidden"
+            aria-label="Chính"
+            className="absolute inset-x-0 top-14 flex flex-col gap-1 bg-brand-700 p-3 shadow-lg md:hidden"
           >
             {navItems.map((item) => (
               <NavLink
@@ -82,12 +77,18 @@ export default function AppLayout() {
             ))}
           </nav>
         )}
-        <main className="flex-1 p-6">
-          <Suspense fallback={<StatusPanel compact>Loading page...</StatusPanel>}>
+      </header>
+      <main className={fullBleed ? 'relative min-h-0 flex-1' : 'min-h-0 flex-1 overflow-y-auto'}>
+        <Suspense fallback={<StatusPanel compact>Đang tải...</StatusPanel>}>
+          {fullBleed ? (
             <Outlet />
-          </Suspense>
-        </main>
-      </div>
+          ) : (
+            <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
+              <Outlet />
+            </div>
+          )}
+        </Suspense>
+      </main>
     </div>
   )
 }
