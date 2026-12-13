@@ -13,6 +13,7 @@ class SourceRef(BaseModel):
     administrative_version: str
     data_status: str
     collection_date: date
+    license: str | None = None
 
 
 class DataSourceItem(SourceRef):

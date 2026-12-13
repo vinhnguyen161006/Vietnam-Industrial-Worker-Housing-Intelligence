@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-VIWHI (Vietnam Industrial Worker Housing Intelligence) is a GIS-based market intelligence and decision support platform for foreign investors screening worker housing locations in Vietnam. It is a university final-term project. Tasks 1 to 6 are done: the frontend and backend scaffolds, a health endpoint, the PostGIS schema (Alembic `0001_initial_schema`, `0002_unaccent_extension`), the imported 34-province boundaries and 2025 population data, the interactive map, the dashboard, population analytics, data explorer and province detail pages, the decision support page, backend contract and geography tests, Playwright end-to-end tests, and the API and architecture docs (`docs/api.md`, `docs/architecture.md`). Communes, industrial parks, enterprises, housing projects and extra scoring indicators are not built. Task 7 (interface redesign) is done: design tokens live in `frontend/src/index.css`, product context in `PRODUCT.md`, and the Map page is a workspace with a province panel. Tasks 8 to 12 are planned in `worklog.md`: the commune-level advanced scope described under "Advanced scope" below. Verify what exists on disk before assuming a file or command is present. Progress is tracked in `worklog.md`.
+VIWHI (Vietnam Industrial Worker Housing Intelligence) is a GIS-based market intelligence and decision support platform for foreign investors screening worker housing locations in Vietnam. It is a university final-term project. Tasks 1 to 6 are done: the frontend and backend scaffolds, a health endpoint, the PostGIS schema (Alembic `0001_initial_schema`, `0002_unaccent_extension`), the imported 34-province boundaries and 2025 population data, the interactive map, the dashboard, population analytics, data explorer and province detail pages, the decision support page, backend contract and geography tests, Playwright end-to-end tests, and the API and architecture docs (`docs/api.md`, `docs/architecture.md`). Communes, industrial parks, enterprises, housing projects and extra scoring indicators are not built. Task 7 (interface redesign) is done: design tokens live in `frontend/src/index.css`, product context in `PRODUCT.md`, and the Map page is a workspace with a province panel. Task 8 is done: `communes` (3,321 communes and wards, boundaries only), `administrative_history`, `data_quality` and `/communes`, `/communes/{commune_code}`, `/geojson/communes`, `/quality` are built. Commune population covers only the 308 units of Bắc Ninh, Hải Phòng and Đồng Nai, from WorldPop R2025A (level C, not official); other communes show no data. Open items are in `worklog.md`. Tasks 9 to 12 are planned in `worklog.md`: the commune-level advanced scope described under "Advanced scope" below. Verify what exists on disk before assuming a file or command is present. Progress is tracked in `worklog.md`.
 
 Build the Basic MVP first and expand only after the foundation is stable. Work one phase at a time, keep the app runnable after every milestone, and do not claim a feature works without testing it.
 
@@ -17,6 +17,7 @@ Build the Basic MVP first and expand only after the foundation is stable. Work o
 - Every large task (a phase, a module, a migration set, a major feature) is done on its own branch created from `main`. Do not work on `main` directly.
 - Do not overwrite existing files without reading them first.
 - Configuration and credentials come from environment variables. Commit only `.env.example`.
+- Data files under `data/` are never committed unless the user names the file. Downloaded raws and generated outputs stay out of git.
 
 ## Stack
 
@@ -24,7 +25,7 @@ Build the Basic MVP first and expand only after the foundation is stable. Work o
 - Backend: Python, FastAPI, SQLAlchemy, Pydantic, GeoPandas, Pandas, Alembic.
 - Database: PostgreSQL with PostGIS.
 - Modular monolith only. No microservices, Kubernetes, Kafka, or AI features. Do not add dependencies without a clear need.
-- Allowed from Task 8 for the commune layer only: MapLibre GL JS on the frontend and one extra container, pg_tileserv, for vector tiles. Airflow is allowed only as a single optional DAG after the `python -m app.etl` pipeline works; the CLI stays the primary entry point.
+- MapLibre GL JS and the pg_tileserv container (vector tiles) are allowed for the commune layer only if the Leaflet GeoJSON approach proves too slow. Task 8 does not use them. Airflow is allowed only as a single optional DAG after the `python -m app.etl` pipeline works; the CLI stays the primary entry point.
 - The backend already uses psycopg 3 (`postgresql+psycopg`) and GeoAlchemy2. Do not add psycopg2.
 
 ## Layout
@@ -62,9 +63,12 @@ Data pipeline (run from `backend/`, database must be up; see `data/README.md`):
 .venv/Scripts/python -m app.etl transform
 .venv/Scripts/python -m app.etl import
 .venv/Scripts/python -m app.etl all
+.venv/Scripts/python -m app.etl worldpop
 ```
 
-Tests: `pytest tests/test_etl_population.py` and `pytest tests/test_scoring.py` run without a database. `tests/test_db_schema.py`, `tests/test_geography.py`, `tests/test_api_contract.py`, `tests/test_api_provinces.py`, `tests/test_api_population.py` and `tests/test_api_decision_support.py` need the container running and the import done. They skip when the database is not reachable (the `database_engine` fixture in `tests/conftest.py`). Single test: `.venv/Scripts/python -m pytest tests/test_etl_population.py::test_aggregation_sums_population_and_area_and_derives_density`.
+`all` runs download, transform and import (transform also builds the communes). `worldpop` downloads the WorldPop raster, checks its sha256 and writes the commune population CSV; it is not part of `all`.
+
+Tests: `pytest tests/test_etl_population.py`, `tests/test_etl_communes.py`, `tests/test_resolution_202.py` and `tests/test_scoring.py` run without a database. `tests/test_db_schema.py`, `tests/test_geography.py`, `tests/test_api_contract.py`, `tests/test_api_provinces.py`, `tests/test_api_population.py`, `tests/test_api_decision_support.py`, `tests/test_communes_geography.py` and `tests/test_api_communes.py` need the container running and the import done. They skip when the database is not reachable (the `database_engine` fixture in `tests/conftest.py`). Single test: `.venv/Scripts/python -m pytest tests/test_etl_population.py::test_aggregation_sums_population_and_area_and_derives_density`.
 
 Frontend (run from `frontend/`, config from `frontend/.env` copied from `.env.example`):
 
@@ -95,9 +99,9 @@ docker exec viwhi-db psql -U viwhi -d viwhi
 
 Data flow: raw datasets in `data/raw` go through Pandas/GeoPandas cleaning and validation into `data/processed` and `data/geojson`, then are imported into PostgreSQL/PostGIS. The FastAPI backend serves the data through REST. The React frontend reads only from the API. Dashboard charts must never use hardcoded values.
 
-Core tables: `provinces` (geometry, `province_code`, `administrative_version`), `population_statistics` (per `province_code` and `statistical_year`, with `source_id`), `data_sources`. Document the chosen CRS. Later tables (communes, industrial_parks, enterprises, factories, housing_projects, housing_demand, candidate_sites, investment_scores) are not built in the MVP, but the design must leave room for them.
+Core tables: `provinces` (geometry, `province_code`, `administrative_version`), `population_statistics` (per `province_code` and `statistical_year`, with `source_id`), `data_sources`. Document the chosen CRS. `communes`, `administrative_history` and `data_quality` are built in Task 8. Later tables (industrial_parks, enterprises, factories, housing_projects, housing_demand, candidate_sites, investment_scores) are not built yet, but the design must leave room for them.
 
-Endpoints (documented with curl examples in `docs/api.md`): `/health`, `/data-sources`, `/provinces`, `/provinces/{province_code}`, `/population`, `/population/rankings`, `/population/statistics`, `/dashboard/overview`, `/decision-support/rankings`, `POST /decision-support/compare`, `/geojson/provinces`. Use Pydantic schemas, a consistent response shape, pagination, request validation, and CORS.
+Endpoints (documented with curl examples in `docs/api.md`): `/health`, `/data-sources`, `/provinces`, `/provinces/{province_code}`, `/population`, `/population/rankings`, `/population/statistics`, `/dashboard/overview`, `/decision-support/rankings`, `POST /decision-support/compare`, `/geojson/provinces`, `/communes`, `/communes/{commune_code}`, `/geojson/communes`, `/quality`. Use Pydantic schemas, a consistent response shape, pagination, request validation, and CORS.
 
 Frontend pages: Overview Dashboard, Interactive Map, Population Analytics, Data Explorer, Decision Support, plus a province detail page or panel. Layout is a dark navy sidebar, a topbar with search and data-update info, and a light content area with blue/teal accents. Every visible button must work. Include loading, empty, and error states.
 
@@ -125,7 +129,7 @@ The question the product must answer: where, around which industrial parks (KCN)
 - A province worker total or out-of-province share without a verified source is a labelled level D scenario input, never stored as data. Bắc Ninh and Hải Phòng totals are sourced (level B). Đồng Nai has none: it uses a labelled lower bound or shows "no verified data". Other localities may borrow the Bắc Ninh out-of-province share as a labelled level D default.
 - In the commune model a criterion with no spread scores a neutral 50 and is marked "no spread". The province `min_max` keeps returning 0 for equal values.
 - Keep one `public` schema and psycopg 3. Layers are tables and process, not schemas.
-- Map: MapLibre GL JS with vector tiles from pg_tileserv for communes (3,321 polygons). Fallback: simplified GeoJSON per province. pg_tileserv connects with a read-only database role limited to the tables it draws. Leaflet stays on current pages until a page is migrated.
+- Map: Task 8 draws communes with Leaflet from simplified GeoJSON per province (`/geojson/communes?province=`), loaded only for the selected province at zoom 8 or higher. MapLibre GL JS with pg_tileserv vector tiles stays the option if this proves too slow for the 3,321 polygons; pg_tileserv would then connect with a read-only database role limited to the tables it draws. Leaflet stays on current pages until a page is migrated.
 - Planned endpoints: `/communes`, `/parks`, `/demand`, `POST /score`, `/communes/{code}/breakdown`, `/sensitivity`, `/quality`. `/data-sources` keeps its name.
 - The Task 5 province screening score and its tests stay unchanged. The commune model is separate and takes over only on the Scoring screen.
 - Cut order when behind schedule: park polygons (keep point and area), then commune comparison, then optional extras. Never cut the data quality checks or the explained score.
@@ -140,6 +144,6 @@ The question the product must answer: where, around which industrial parks (KCN)
 - Every record in the advanced scope stores source URL, access date, licence and confidence level A to D. The UI shows attribution for OpenStreetMap (ODbL), WorldPop (CC BY 4.0) and the boundary dataset (MIT) wherever their data appears.
 - Figures from news articles are level B at most. Use them to reconcile totals, not as model inputs. A total that cannot be verified (for example workers in Đồng Nai parks) stays empty or becomes a labelled level D assumption. Never fill it with a guess presented as data.
 - Where two sources disagree, keep both values in `data_sources` with the reason, and take the legal document as the reference.
-- Commune boundaries come from the same dataset repository as the province boundaries (MIT, pinned release). Before changing the pinned release, compare codes and unit types with the current data. A change of administrative state needs a new `administrative_version` and a documented mapping first. Planned in Task 8: release v5.2.0 becomes version `2026-09-20` (Bắc Ninh becomes a city: 27 provinces and 7 cities, codes and geometry unchanged).
+- Commune boundaries come from the same dataset repository as the province boundaries (MIT, pinned release). Before changing the pinned release, compare codes and unit types with the current data. A change of administrative state needs a new `administrative_version` and a documented mapping first. Task 8 keeps the pin `8b78ba5` and the 2025 structure (6 cities, `administrative_version` `2025-07-01`): the units JSON at tag v5.2.0 is byte-identical to the pinned file. The 2026 change (Bắc Ninh becomes a city: 27 provinces and 7 cities) needs its own `administrative_version`, a documented mapping and a re-check before the project moves to the 2026 structure.
 - Commune population must reconcile with the province total. A deviation above the threshold (proposed 5%) is flagged in `data_quality` and shown in the UI, never corrected silently.
 - Do not scrape classified-ad or rental listing sites. Rent data comes from official rent bands and published project prices, entered by hand with a date and source.

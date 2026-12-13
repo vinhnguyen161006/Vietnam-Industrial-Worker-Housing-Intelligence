@@ -11,7 +11,7 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 | 5. Decision support | `feature/phase-5-decision-support` | Done |
 | 6. Integration, testing, and documentation | `feature/phase-6-integration-testing` | Done (open items listed under Task 6) |
 | 7. Interface redesign | `feature/phase-7-ui-redesign` | Done (open items listed under Task 7) |
-| 8. Administrative foundation and communes | `feature/phase-8-communes` | Not started |
+| 8. Administrative foundation and communes | `feature/phase-8-communes` | Done (open items listed under Task 8) |
 | 9. Industrial parks, housing and price data | `feature/phase-9-parks-housing-data` | Not started |
 | 10. Access, demand and gap | `feature/phase-10-demand-gap` | Not started |
 | 11. Commune scoring and sensitivity | `feature/phase-11-commune-scoring` | Not started |
@@ -171,20 +171,29 @@ Task 8. Administrative foundation and communes
 
 Branch: `feature/phase-8-communes`
 
-- [ ] Reconcile the 34 province areas with Resolution 202/2025/QH15 and explain or fix the seven provinces that differ by more than 2% (Task 6 open item). Record the result in `docs/data_sources.md`.
+- [ ] Reconcile the 34 province areas with Resolution 202/2025/QH15 and explain or fix the seven provinces that differ by more than 2% (Task 6 open item). Record the result in `docs/data_sources.md`. Not done: no Resolution 202 area table was fetched.
 - [x] Check the boundary release before importing (13 December 2026, decision D1): the pinned commit has ward polygons for the three localities (99, 114, 95) and release v5.2.0 keeps 34 units with unchanged codes.
-- [ ] Re-pin to the v5.2.0 tag, count the 3,321 wards at import, and apply the identity mapping with `administrative_version` `2026-09-20` (Bắc Ninh becomes a city, 27 provinces and 7 cities). Update `province_mapping_2025.csv`, the tests that expect 6 cities or `2025-07-01`, and the docs listed under D1.
-- [ ] Alembic migration for `communes` and `administrative_history`. Add confidence level to `data_sources` or the data tables as designed in `docs/database.md`.
-- [ ] Import commune boundaries and codes nationwide. Pin the release version and record checksums.
-- [ ] Load population and area for the 308 communes of Bắc Ninh, Hải Phòng and Đồng Nai from the official proposal documents (level A or B). Fallback: sum a WorldPop raster over the boundaries, labelled level C with its reference year.
-- [ ] Checks: exactly 99, 114 and 95 communes; valid geometries; commune population reconciles with the province total (flag above 5%).
-- [ ] Endpoints `/communes?province=` and per-province commune GeoJSON.
-- [ ] Commune layer on the map, loaded by province on zoom (MapLibre GL JS with pg_tileserv tiles, or simplified GeoJSON per province as fallback). Communes outside the three localities show "no data".
-- [ ] Commune search, density choropleth, top-communes chart and a two-area comparison.
-- [ ] Tests for constraints, geography and API contract, plus Playwright specs for the commune layer.
-- [ ] Update `docs/database.md`, `docs/data_sources.md`, `docs/api.md`, `docs/architecture.md`.
+- [x] Re-pin and version change: superseded by the D1 revision. The pin stays `8b78ba5`, the version stays `2025-07-01`, and the 2025 structure (6 cities) is kept. Counts checked at import: 3,321 wards.
+- [x] Alembic migration `0003_communes` for `communes`, `administrative_history` (empty for now), `data_quality`, and `data_sources.confidence_level`. Equivalent SQL in `backend/sql/003_communes.sql`. `alembic check` clean. `data_quality` moved up from Task 9 because the 5% reconciliation check needs it.
+- [x] Import commune boundaries and codes nationwide. Pinned commit and sha256 per file in `data/raw/boundaries/manifest.json`. `download` retries network errors and skips files already present. `data/processed/communes_2025.geojson` (about 190 MB) is git-ignored.
+- [ ] Load population and area for the 308 communes of Bắc Ninh, Hải Phòng and Đồng Nai from the official proposal documents (level A or B). Not done: no per-commune official table found (see `docs/data_sources.md`, section 5). Population stays NULL, shown as `no data`. Fallback WorldPop (level C) needs `rasterio` and is waiting for your decision.
+- [x] Checks: exactly 99, 114 and 95 communes and 3,321 in total (pass); valid geometries (pass); population reconciliation warns for each locality because no commune population is loaded (`data_quality`). Four label points lie outside their province in the source, pinned in tests.
+- [x] Endpoints `/communes?province=`, `/communes/{code}`, `/geojson/communes?province=` (province required), `/quality`.
+- [x] Commune layer on the map, loaded by province (Leaflet GeoJSON, per user decision, not MapLibre). Shown at zoom 8 or more, or when a commune is selected. Communes outside the three localities show "no data" (no population loaded yet).
+- [x] Commune search (panel filter), density choropleth (layer, uses the commune breaks when data exists), top 10 communes by density (bar chart, `ProvinceBarChart`), two-commune comparison table (`CommuneComparison`).
+- [x] Tests: `test_etl_communes.py`, `test_communes_geography.py`, `test_api_communes.py`, `test_resolution_202.py`, constraint cases in `test_db_schema.py`, `frontend/e2e/communes.spec.ts`. Backend 144 passed, Playwright 48 passed (desktop and mobile).
+- [x] Update `docs/database.md`, `docs/data_sources.md`, `docs/api.md`, `docs/architecture.md`, `data/README.md`.
 
 Exit criteria: the three localities show 99, 114 and 95 communes with sourced population, province totals reconcile or are flagged, and the map loads communes by province without slowing the province view.
+
+Open items (Task 8):
+
+- Commune population for Bắc Ninh, Hải Phòng and Đồng Nai is not loaded. Decision needed: WorldPop fallback (needs `rasterio`, level C) or leave as `no data`.
+- Resolution 202/2025/QH15 area reconciliation (the seven provinces above 2%) not done.
+- Four commune label points lie outside their province polygon in the source (06709, 06886, 21607, 30811). Cause not verified.
+- `administrative_history` is empty: no version change in this task.
+- Screenshots in `docs/screenshots/` not re-taken for the commune layer. Commune layer checked by eye (`map` at Bắc Ninh) only.
+- `buttons.spec.ts` on `/map` needs 180 s: the commune list adds about 100 buttons when a province is selected.
 
 Task 9. Industrial parks, housing and price data
 
@@ -250,9 +259,10 @@ Decisions made (planning, 13 December 2026)
 
 D1. Boundary release and administrative version [Task 8]. Checked against the dataset repository (`thanglequoc/vietnamese-provinces-database`, MIT licence):
 - The commit already pinned in this repo (`8b78ba5`) contains ward polygons: `json/geojson/<province>/wards/<ward_code>_<name>.geojson`. Counts per folder: Bắc Ninh 99, Hải Phòng 114, Đồng Nai 95, which match the plan (308). Each file is one MultiPolygon feature with `code`, `name`, `fullName`, `codeName` and `areaKm2`. The release also ships `json/vn_provinces_wards_geojson.zip` (about 50 MB).
-- Release v5.2.0 (published 21 September 2026) keeps 34 provinces/cities, 3,321 wards and every province and ward code and boundary. It changes attributes only: Bắc Ninh `unit_type` becomes city (province code `24`), and 12 Bắc Ninh wards change from commune to ward. So no code mapping is needed, but the province list is no longer 28 provinces and 6 cities; it becomes 27 and 7.
+- Release v5.2.0 (published 21 September 2026) keeps 34 provinces/cities, 3,321 wards and every province and ward code and boundary. Checked 13 December 2026: the units JSON in v5.2.0 matches the pinned file byte for byte, so the earlier claim about attribute changes was not confirmed. So no code mapping is needed, but the province list is no longer 28 provinces and 6 cities; it becomes 27 and 7.
 - The total of 3,321 was not counted file by file. Task 8 must count it at import.
-- Decision: re-pin to the v5.2.0 tag in Task 8 and use one new `administrative_version`, `2026-09-20`, for provinces and communes together. The mapping from `2025-07-01` is an identity on codes and geometry, with `unit_type` of code `24` changed. Replace the old rows instead of keeping two versions side by side. Statistical year 2025 population stays as it is.
+- Decision (revised 13 December 2026): keep the pin `8b78ba5` and the 2025 structure. The units JSON at `v5.2.0` (`62b1abd`) is byte-identical to the pinned file (sha256 `965c9a2a…`), so no re-pin is needed. The 9-city flag in that file reflects 2026 changes; the project uses the 2025 structure (6 cities, as in `province_mapping_2025.csv`). `administrative_version` stays `2025-07-01`. The 2026 change is out of scope and must be re-checked when the project moves to 2026 structure.
+- Superseded (kept for history): re-pin to the v5.2.0 tag in Task 8 and use one new `administrative_version`, `2026-09-20`, for provinces and communes together. The mapping from `2025-07-01` is an identity on codes and geometry, with `unit_type` of code `24` changed. Replace the old rows instead of keeping two versions side by side. Statistical year 2025 population stays as it is.
 - Impact to handle in Task 8: `data/processed/province_mapping_2025.csv` (source of `unit_type`), `backend/tests/test_api_population.py` (expects 6 cities), `docs/data_sources.md` ("28 provinces and 6 cities"), `docs/api.md` examples with `administrative_version`, and any test or spec that pins `2025-07-01`.
 
 D2. Đồng Nai and unverified province worker totals [Task 9 and 10]. Never store an unverified total as data. Park workers per province are a scenario input per locality. Bắc Ninh and Hải Phòng are prefilled from sourced figures (level B). Đồng Nai has no prefilled province total. Proposed default: the sourced Long Bình cluster figure (more than 250,000 workers in six parks) used as a lower bound, shown as level D with the label "cluster lower bound, not a province total", and only if the source is re-checked in Task 9. If it cannot be re-checked, Đồng Nai outputs that depend on worker counts are shown as "no verified data" and need a user-entered value. The out-of-province share `m_p` is verified for Bắc Ninh only. Other localities use the Bắc Ninh value as a level D default, labelled "borrowed from Bắc Ninh", adjustable by slider. Every Đồng Nai result carries an "assumption-dependent" badge, and the sensitivity view includes these two inputs.
