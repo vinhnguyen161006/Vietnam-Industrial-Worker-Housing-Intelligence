@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-VIWHI (Vietnam Industrial Worker Housing Intelligence) is a GIS-based market intelligence and decision support platform for foreign investors screening worker housing locations in Vietnam. It is a university final-term project. Tasks 1 to 6 are done: the frontend and backend scaffolds, a health endpoint, the PostGIS schema (Alembic `0001_initial_schema`, `0002_unaccent_extension`), the imported 34-province boundaries and 2025 population data, the interactive map, the dashboard, population analytics, data explorer and province detail pages, the decision support page, backend contract and geography tests, Playwright end-to-end tests, and the API and architecture docs (`docs/api.md`, `docs/architecture.md`). Communes, industrial parks, enterprises, housing projects and extra scoring indicators are not built. Verify what exists on disk before assuming a file or command is present. Progress is tracked in `worklog.md`.
+VIWHI (Vietnam Industrial Worker Housing Intelligence) is a GIS-based market intelligence and decision support platform for foreign investors screening worker housing locations in Vietnam. It is a university final-term project. Tasks 1 to 6 are done: the frontend and backend scaffolds, a health endpoint, the PostGIS schema (Alembic `0001_initial_schema`, `0002_unaccent_extension`), the imported 34-province boundaries and 2025 population data, the interactive map, the dashboard, population analytics, data explorer and province detail pages, the decision support page, backend contract and geography tests, Playwright end-to-end tests, and the API and architecture docs (`docs/api.md`, `docs/architecture.md`). Communes, industrial parks, enterprises, housing projects and extra scoring indicators are not built. Tasks 7 to 12 are planned in `worklog.md`: an interface redesign (Task 7), then the commune-level advanced scope described under "Advanced scope" below (Tasks 8 to 12). Verify what exists on disk before assuming a file or command is present. Progress is tracked in `worklog.md`.
 
 Build the Basic MVP first and expand only after the foundation is stable. Work one phase at a time, keep the app runnable after every milestone, and do not claim a feature works without testing it.
 
@@ -23,7 +23,9 @@ Build the Basic MVP first and expand only after the foundation is stable. Work o
 - Frontend: React, TypeScript, Vite, Tailwind CSS, Leaflet / React Leaflet, Apache ECharts, React Router, Axios, Playwright (e2e).
 - Backend: Python, FastAPI, SQLAlchemy, Pydantic, GeoPandas, Pandas, Alembic.
 - Database: PostgreSQL with PostGIS.
-- Modular monolith only. No microservices, Kubernetes, Kafka, Airflow, or AI features. Do not add dependencies without a clear need.
+- Modular monolith only. No microservices, Kubernetes, Kafka, or AI features. Do not add dependencies without a clear need.
+- Allowed from Task 8 for the commune layer only: MapLibre GL JS on the frontend and one extra container, pg_tileserv, for vector tiles. Airflow is allowed only as a single optional DAG after the `python -m app.etl` pipeline works; the CLI stays the primary entry point.
+- The backend already uses psycopg 3 (`postgresql+psycopg`) and GeoAlchemy2. Do not add psycopg2.
 
 ## Layout
 
@@ -101,9 +103,43 @@ Frontend pages: Overview Dashboard, Interactive Map, Population Analytics, Data 
 
 Decision support scoring is Min-Max normalization to 0-100 of population and density, with `Score = 0.5 * PopulationScore + 0.5 * DensityScore`. The UI must show the formula and underlying data, label the score as a preliminary market screening score and not an investment feasibility assessment, and state the limits of population-only data. The model must be extensible with weights and indicators for industrial zones, worker demand, housing supply, and accessibility.
 
+## Advanced scope (Tasks 8 to 12)
+
+The question the product must answer: where, around which industrial parks (KCN), to build worker housing in Bắc Ninh, Hải Phòng and Đồng Nai, and why. Task detail and open decisions are in `worklog.md`. Nothing in this section exists on disk until its task is marked done.
+
+- Coverage: the national map shows 34 provinces and 3,321 communes/wards of the 2025 structure. Deep analysis covers only the 308 communes/wards of the three localities (Bắc Ninh 99, Hải Phòng 114, Đồng Nai 95). Everywhere else shows "no data", never an estimate.
+- Screens: Map, Population, Industrial Parks, Housing, Scoring. Existing pages evolve; they are not rewritten. Scoring is the focus.
+- Analysis unit: the commune/ward. Distance is measured from `ST_PointOnSurface` of the commune to the park point.
+- New tables key on `province_code` and a new `commune_code`, and carry `source_id` and `confidence_level`: `communes`, `administrative_history`, `industrial_parks`, `enterprises`, `housing_projects`, `rental_prices`, `commune_access`, `housing_demand`, `investment_scores`, `score_details`, `etl_runs`, `data_quality`. The existing `provinces`, `population_statistics` and `data_sources` stay and keep working.
+- Confidence levels: A official at the needed level (boundaries, codes, province areas). B published by an authority at an aggregate level (province-wide worker totals, rent bands). C estimated by allocation (workers per park, commune population from a WorldPop sum). D user assumption (share of workers who rent, distance threshold, tortuosity factor).
+- Pipeline layers: Bronze is raw files unchanged under `data/raw` plus a `data_sources` row. Silver is cleaned tables (EPSG:4326, valid geometries, new commune codes, confidence level). Gold is computed tables (`commune_access`, `housing_demand`, `investment_scores`, `score_details`) and must be idempotent. The steps are sub-steps of `python -m app.etl`.
+- Distance: straight-line distance (PostGIS `geography`, metres) multiplied by a tortuosity factor `k`, which is a level D assumption. OSRM is an optional extension, not part of the plan.
+- Model chain, in this order:
+  - Workers of park k: `W_k = W_p * (A_k * o_k) / sum_j(A_j * o_j)`, with `W_p` the province total, `A` park area, `o` occupancy (1 and level D when unknown).
+  - Demand `D_k = W_k * m_p * r`, gap `G_k = max(0, D_k - S_k)`, with `m_p` the share of out-of-province workers, `r` the share who need rented housing, `S_k` supply in persons.
+  - Allocation to commune i: `U_i = sum_k G_k * s_ik`, `s_ik = g(t_ik) / sum_i'(g(t_i'k))`, `g(t) = max(0, 1 - t/T)`, `t` the estimated distance, `T` the threshold. A park with no commune inside `T` is reported as unallocated.
+  - Six criteria: allocated gap (30%), access to parks (15%), labour pool (20%), reference rent (10%), competing supply (15%), data confidence (10%). Starting weights are the team's choice, not sourced.
+  - Each criterion is scaled to 0 to 100 with the 5th and 95th percentile over the 308 communes as bounds; criteria where lower is better are inverted; the score is the weighted sum and the weights sum to 1.
+  - Sensitivity: move one weight by plus or minus 10 points, rescale the others, report the score change and whether the commune stays in the top 10.
+- `r`, `T`, `k` and persons per housing unit are sliders labelled level D in the UI. Never present them as data.
+- A province worker total or out-of-province share without a verified source is a labelled level D scenario input, never stored as data. Bắc Ninh and Hải Phòng totals are sourced (level B). Đồng Nai has none: it uses a labelled lower bound or shows "no verified data". Other localities may borrow the Bắc Ninh out-of-province share as a labelled level D default.
+- In the commune model a criterion with no spread scores a neutral 50 and is marked "no spread". The province `min_max` keeps returning 0 for equal values.
+- Keep one `public` schema and psycopg 3. Layers are tables and process, not schemas.
+- Map: MapLibre GL JS with vector tiles from pg_tileserv for communes (3,321 polygons). Fallback: simplified GeoJSON per province. pg_tileserv connects with a read-only database role limited to the tables it draws. Leaflet stays on current pages until a page is migrated.
+- Planned endpoints: `/communes`, `/parks`, `/demand`, `POST /score`, `/communes/{code}/breakdown`, `/sensitivity`, `/quality`. `/data-sources` keeps its name.
+- The Task 5 province screening score and its tests stay unchanged. The commune model is separate and takes over only on the Scoring screen.
+- Cut order when behind schedule: park polygons (keep point and area), then commune comparison, then optional extras. Never cut the data quality checks or the explained score.
+- Out of scope: login, chatbot, machine learning, mobile app, scraping classified-ad sites, project profit analysis.
+
 ## Data integrity rules
 
 - Use the 2025 administrative structure: 34 provinces and centrally governed cities. Never mix old and new boundaries without an explicit, documented mapping. Store administrative codes and boundary version.
 - Never invent or fabricate geographic data or official statistics. Prefer official Vietnamese government sources.
 - Every dataset records source, URL, statistical year, administrative level and version, unit, update date when available, file format, fields, and known limitations in `docs/data_sources.md`.
 - If real data is missing, use a small dataset clearly labeled MOCK DATA, kept apart from production data and easy to replace. Never present mock data as official.
+- Every record in the advanced scope stores source URL, access date, licence and confidence level A to D. The UI shows attribution for OpenStreetMap (ODbL), WorldPop (CC BY 4.0) and the boundary dataset (MIT) wherever their data appears.
+- Figures from news articles are level B at most. Use them to reconcile totals, not as model inputs. A total that cannot be verified (for example workers in Đồng Nai parks) stays empty or becomes a labelled level D assumption. Never fill it with a guess presented as data.
+- Where two sources disagree, keep both values in `data_sources` with the reason, and take the legal document as the reference.
+- Commune boundaries come from the same dataset repository as the province boundaries (MIT, pinned release). Before changing the pinned release, compare codes and unit types with the current data. A change of administrative state needs a new `administrative_version` and a documented mapping first. Planned in Task 8: release v5.2.0 becomes version `2026-09-20` (Bắc Ninh becomes a city: 27 provinces and 7 cities, codes and geometry unchanged).
+- Commune population must reconcile with the province total. A deviation above the threshold (proposed 5%) is flagged in `data_quality` and shown in the UI, never corrected silently.
+- Do not scrape classified-ad or rental listing sites. Rent data comes from official rent bands and published project prices, entered by hand with a date and source.
