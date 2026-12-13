@@ -16,9 +16,15 @@ for (const path of PAGES) {
       expect(name.length, `button ${index} on ${path} has no accessible name`).toBeGreaterThan(0)
     }
     for (let index = 0; index < Math.min(count, SWEEP_LIMIT); index += 1) {
-      const button = page.locator('main button:visible:enabled').nth(index)
-      if ((await button.count()) === 0) break
-      await button.click()
+      await page.waitForLoadState('networkidle')
+      if (index >= (await buttons.count())) break
+      try {
+        await buttons.nth(index).click({ timeout: 5000 })
+      } catch (error) {
+        await page.waitForLoadState('networkidle')
+        if (index >= (await buttons.count())) break
+        throw error
+      }
       await expect(page.getByRole('heading', { level: 1 })).toBeAttached()
     }
   })

@@ -33,6 +33,37 @@ test('choosing a locality opens its profile with the park count from the API', a
   await expect(page).not.toHaveURL(/province=/)
 })
 
+test('search without accents finds a commune and opens it on the map', async ({ page, request, watch }) => {
+  const found = await getJson<Page<{ commune_code: string; commune_name: string; province_code: string }>>(
+    request,
+    '/communes?q=kinh%20bac&page_size=1',
+  )
+  const commune = found.items[0]
+  await page.goto('/')
+  const search = page.getByRole('combobox', { name: 'Tìm tỉnh, xã, phường' })
+  await search.fill('kinh bac')
+  await page.getByRole('option', { name: new RegExp(commune.commune_name) }).click()
+  await expect(page).toHaveURL(new RegExp(`province=${commune.province_code}.*commune=${commune.commune_code}`))
+  const panel = page.getByRole('complementary', { name: 'Thông tin' })
+  await expect(panel.getByRole('heading', { name: commune.commune_name })).toBeVisible()
+})
+
+test('search finds a province and the keyboard selects it', async ({ page, watch }) => {
+  await page.goto('/')
+  const search = page.getByRole('combobox', { name: 'Tìm tỉnh, xã, phường' })
+  await search.fill('da nang')
+  await expect(page.getByRole('option', { name: /Đà Nẵng/ }).first()).toBeVisible()
+  await search.press('Enter')
+  await expect(page).toHaveURL(/province=48/)
+  await expect(page.getByRole('complementary', { name: 'Thông tin' }).getByRole('heading', { name: 'Đà Nẵng' })).toBeVisible()
+})
+
+test('search says so when nothing matches', async ({ page, watch }) => {
+  await page.goto('/')
+  await page.getByRole('combobox', { name: 'Tìm tỉnh, xã, phường' }).fill('zzzz khong co')
+  await expect(page.getByRole('listbox', { name: 'Kết quả tìm kiếm' })).toContainText('Không có kết quả.')
+})
+
 test('layer radios change the url and the legend', async ({ page, watch }) => {
   await page.goto('/?province=31')
   await page.getByRole('radio', { name: 'Thiếu hụt nhà ở' }).click()

@@ -191,7 +191,7 @@ data_sources 1 --- * industrial_parks        (source_id)
 
 - `GET /api/v1/geojson/provinces` builds the FeatureCollection inside PostGIS. Geometry is simplified with `ST_SimplifyPreserveTopology` (`tolerance`, degrees, default 0.002, about 200 m) and rounded to `precision` decimal digits (default 5, about 1 m).
 - Each feature carries the latest population row per province (`DISTINCT ON`, ordered by `statistical_year` and then `source_id`, both descending) and `label_point` from `ST_PointOnSurface`, which always lies inside the province.
-- Area is the statistical `area_km2`. `ST_Area` is used only for checks. For seven provinces the two differ by more than 2%, and for 25 units by less than 1%. Hưng Yên and Vĩnh Long are between 1% and 2%. The cause is not verified. See `docs/data_sources.md`.
+- Area is the statistical `area_km2`. `ST_Area` is used only for checks. For seven provinces the two differ by more than 2%, and for 25 units by less than 1%. Hưng Yên and Vĩnh Long are between 1% and 2%. All of them are coastal; the cause is how the polygons draw the sea, islands and reefs. See `docs/data_sources.md`, section 6.
 
 ## Ranking and statistics queries
 

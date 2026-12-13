@@ -113,7 +113,7 @@ Branch: `feature/phase-6-integration-testing`
 
 - [x] Test all API endpoints (success, validation errors, not found, pagination). `backend/tests/test_api_contract.py` covers the shared contract; per-endpoint tests remain in `test_api_*.py`.
 - [x] Test database queries and constraints. `backend/tests/test_db_schema.py` adds CHECK, UNIQUE, and FK (RESTRICT) cases.
-- [x] Check geographical accuracy: province count is 34, geometries are valid, codes match statistics. `backend/tests/test_geography.py`. Seven province areas differ from statistical areas by more than 2%; this is pinned in the test and documented, cause not verified.
+- [x] Check geographical accuracy: province count is 34, geometries are valid, codes match statistics. `backend/tests/test_geography.py`. Seven province areas differ from statistical areas by more than 2%; this is pinned in the test and documented. Cause analysed after Task 13: coastal and offshore geometry (`docs/data_sources.md`, section 6).
 - [x] Test frontend interactions: map click, search, table sort and filter, comparison. Playwright specs in `frontend/e2e/`.
 - [ ] Verify every visible button performs its function. Partly done: `buttons.spec.ts` clicks every button on each page and checks that the page does not crash. It does not check each button's effect.
 - [x] Check responsive layout and loading, empty, and error states. `layout.spec.ts` (mobile, horizontal overflow and menu) and `states.spec.ts` (HTTP 503 per page, Retry, empty results).
@@ -280,6 +280,17 @@ Open after Task 13:
 - Seven official Đồng Nai parks have no coordinates (Ông Kèo, Agtex Long Bình, Tân Phú, Thạnh Phú, An Phước, Gò Dầu, Suối Tre). The eight Nhơn Trạch parks share one cluster point.
 - Only six housing projects: supply is a lower bound and the gap an upper bound.
 - The Đồng Nai worker total is a union-member proxy without former Bình Phước (lower bound).
+
+Task 14. Review follow-up (13 December 2026)
+
+Branch: `feature/advanced-extensions`, created from `feature/phase-9-parks-housing-data` because `main` does not contain Tasks 8 to 13. Code only: no commit, push or clone test.
+
+A review based on an older snapshot listed five priorities. Items 1 (communes), 3 (parks, housing, rents) and 4 (demand, gap, commune score) were already done in Tasks 8 to 13.
+
+- [x] Search (assignment requirement). The Task 13 redesign had removed the Data Explorer and the top bar search. The map now has `PlaceSearch`: accent-insensitive search over the 34 provinces and 3,321 communes and wards, keyboard support, empty and error states. Three e2e tests in `map.spec.ts`.
+- [x] Area gaps (review item 2). Cause analysed with PostGIS and documented in `docs/data_sources.md`, section 6: all seven gaps above 2% are coastal; the Khánh Hòa and Đà Nẵng excess is the Trường Sa and Hoàng Sa reef polygons; the negative gaps are coastline, tidal flat and islet drawing. Two new tests in `tests/test_geography.py`.
+- [x] `buttons.spec.ts` race fixed: a click that re-renders the panel could remove the next button between the count and the click.
+- [ ] Review item 5: a real `git clone` from GitHub and a fresh setup. Needs a commit and push first, outside the code-only scope.
 
 Decisions made (planning, 13 December 2026)
 

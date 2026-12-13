@@ -6,7 +6,7 @@ The commune score is a preliminary market screening score. It is not an investme
 
 The interface is in Vietnamese and has three tabs:
 
-- **Bản đồ** (`/`): a full-screen map with four layers (population, density, housing gap, investment score), a region selector, park and housing project overlays, a legend, and a floating panel that shows the country, the selected province or the selected commune. Province and commune panels include charts (population share, criteria radar).
+- **Bản đồ** (`/`): a full-screen map with a search box for the 34 provinces and 3,321 communes and wards (accent-insensitive, so "kinh bac" finds Kinh Bắc), four layers (population, density, housing gap, investment score), a region selector, park and housing project overlays, a legend, and a floating panel that shows the country, the selected province or the selected commune. Province and commune panels include charts (population share, criteria radar).
 - **Phân tích** (`/analytics`): a treemap of province population, a population and density scatter, a commune density box plot, supply against gap per park, and the top communes by gap. Every chart has a table view.
 - **Chấm điểm** (`/scoring`): the three communes to look at first, weight presets and sliders, collapsed scenario assumptions, a ranking, and a commune detail with a criteria radar, a plain-language explanation and a sensitivity chart.
 
@@ -163,7 +163,7 @@ Configuration comes only from environment variables. Real `.env` files are git-i
 - Only six worker housing projects are entered. Supply is therefore low and gaps are large.
 - Enterprises, wages and detailed factory data are not in the database.
 - The commune score uses level D assumptions (share who rent, distance threshold, tortuosity, persons per unit) and a level C population (WorldPop). Starting weights are the team's choice. It is a screening score, not an investment feasibility assessment.
-- Seven province areas differ from the statistical areas by more than 2%. They are listed in `docs/data_sources.md`. The cause is not verified.
+- Seven province areas differ from the statistical areas by more than 2%. All seven are coastal: the boundary polygons draw the sea, islands and reefs differently from the statistical natural area (Trường Sa reefs add 4,208 km² to Khánh Hòa). Analysis in `docs/data_sources.md`, section 6. Densities use the statistical area and are not affected.
 - No authentication and no write endpoints in the API.
 
 ## Documentation

@@ -70,7 +70,7 @@ Errors raised anywhere in the service layer map to one response shape through ha
 | `layouts/` | `AppLayout`: blue top bar with the three tabs and a mobile menu. The map route is full-bleed; the other routes sit in a centred column |
 | `components/common/` | `StatusPanel` (loading, error with retry, empty) |
 | `components/charts/` | ECharts wrappers: treemap, scatter, box plot, stacked bars, lollipop, donut, radar, tornado. `ChartFrame` adds the title and the table view. `echarts.ts` registers only the chart types used |
-| `components/map/` | Leaflet map, boundary, commune and point layers, choropleth ramps and legend, and `MapInfoPanel`, the floating panel for the country, a province or a commune |
+| `components/map/` | Leaflet map, boundary, commune and point layers, choropleth ramps and legend, `MapInfoPanel`, the floating panel for the country, a province or a commune, and `PlaceSearch`, the combobox that finds provinces and communes and writes `province` and `commune` to the URL |
 | `services/` | Axios client and one module per API area. `api.ts` turns error bodies into `ApiError` with `status` |
 | `hooks/` | `useAsync` (data, loading, error and status), `useDebouncedValue` |
 | `types/` | TypeScript types mirroring the API schemas |
