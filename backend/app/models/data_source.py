@@ -11,6 +11,10 @@ class DataSource(Base):
     __table_args__ = (
         UniqueConstraint("source_name", "statistical_year", name="uq_data_sources_name_year"),
         CheckConstraint("data_status IN ('official', 'derived', 'mock')", name="ck_data_sources_status"),
+        CheckConstraint(
+            "confidence_level IS NULL OR confidence_level IN ('A', 'B', 'C', 'D')",
+            name="ck_data_sources_confidence_level",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -25,3 +29,4 @@ class DataSource(Base):
     collection_date: Mapped[date] = mapped_column(Date)
     data_status: Mapped[str] = mapped_column(String(16))
     notes: Mapped[str | None] = mapped_column(Text)
+    confidence_level: Mapped[str | None] = mapped_column(String(1))

@@ -24,6 +24,7 @@ Every dataset row points to a source. Unique on `(source_name, statistical_year)
 | collection_date | date | Date the data was downloaded |
 | data_status | varchar(16) | CHECK in `official`, `derived`, `mock` |
 | notes | text | Nullable |
+| confidence_level | varchar(1) | Nullable. CHECK in `A`, `B`, `C`, `D` (see Confidence levels) |
 
 ### provinces
 
@@ -58,6 +59,107 @@ One row per province, year and source.
 
 Unique on `(province_code, statistical_year, source_id)`. Re-running the import updates this row and does not add a new one.
 
+### communes
+
+One row per commune or ward of the 2025 structure (3,321 rows). Keyed on `commune_code`, the five-digit code from the boundary dataset.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | integer PK | |
+| commune_code | varchar(5) | Unique |
+| province_code | varchar(2) FK | references `provinces.province_code`, ON DELETE RESTRICT, indexed |
+| commune_name, commune_name_en | varchar(255) | Vietnamese and English names |
+| unit_type | varchar(16) | CHECK in `commune`, `ward`, `special_zone` |
+| administrative_version | varchar(16) | `2025-07-01` |
+| geometry | geometry(MultiPolygon, 4326) | GiST index `idx_communes_geometry` |
+| gis_area_km2 | numeric(12,2) | Area of the boundary polygon, not a statistical area |
+| population | bigint | Nullable. Null until a verified commune population is loaded. CHECK > 0 when set |
+| population_year | integer | Reference year of `population` |
+| population_source_id | integer FK | references `data_sources.id`, ON DELETE RESTRICT, nullable |
+| geometry_source_id | integer FK | references `data_sources.id`, ON DELETE RESTRICT |
+| confidence_level | varchar(1) | Level of `population`. CHECK in `A`, `B`, `C`, `D`. Nullable |
+| created_at, updated_at | timestamptz | |
+
+Population density for a commune is `population / gis_area_km2`, computed when read. Commune population is never summed into `population_statistics`.
+
+### administrative_history
+
+Records each change of unit type or code between two administrative versions, with the source. Empty under the current single version (`2025-07-01`). Unique on `(level, code, from_version, to_version)`. CHECK on `level` in `province`, `commune`.
+
+### data_quality
+
+Results of the import checks. One row per `(check_name, scope)`, overwritten on each import so the table always shows the last run.
+
+| Column | Type | Notes |
+|---|---|---|
+| check_name | varchar(64) | `commune_total`, `commune_count`, `population_reconciliation` |
+| scope | varchar(32) | `national` or `province:XX` |
+| status | varchar(8) | CHECK in `pass`, `warn`, `fail` |
+| observed, expected, threshold | numeric | Nullable |
+| message | text | Human-readable reason |
+| run_at | timestamptz | |
+
+`population_reconciliation` compares the sum of commune population with the province total and warns when the deviation is above 5%. It also warns when no verified commune population is loaded for a locality.
+
+### industrial_parks
+
+| Column | Type | Notes |
+|---|---|---|
+| park_code | varchar | UNIQUE, for example `75-01` |
+| province_code | varchar(2) FK | references `provinces.province_code` |
+| name | varchar | |
+| status | varchar | CHECK in `operating`, `planned` |
+| area_ha | numeric | CHECK above 0 |
+| occupancy | numeric | Nullable, CHECK 0 to 1. Missing means 1 in the model, labelled level D |
+| location | geometry(Point, 4326) | NOT NULL, GiST index |
+| boundary | geometry(MultiPolygon, 4326) | Nullable, not filled yet |
+| notes | text | Per-row caveats |
+| source_id | integer FK | references `data_sources.id` |
+| confidence_level | varchar(1) | CHECK in `A` to `D` |
+
+### housing_projects
+
+`project_code` (UNIQUE), `province_code` FK, `commune_code` FK (nullable, ON DELETE SET NULL, assigned with `ST_Contains` at import), `name`, `units` (above 0), `status` CHECK in `planned`, `under_construction`, `operating`, `rent_vnd_month` (nullable, above 0), `location` Point 4326 (GiST), `notes`, `source_id`, `confidence_level`.
+
+### rental_prices
+
+`province_code`, `unit_type`, `min_vnd` (above 0), `max_vnd` (at least `min_vnd`), `effective_date`, `source_id`, `confidence_level`. Unique on `(province_code, unit_type, effective_date, source_id)`.
+
+### province_workers
+
+`province_code`, `year`, `workers` (above 0), `out_of_province_share` (nullable, 0 to 1), `source_id`, `confidence_level`. Unique on `(province_code, year, source_id)`. A province total without a verified source is never stored here. It is a scenario input in the UI.
+
+### etl_runs
+
+One row per ETL step and run: `step`, `started_at`, `finished_at`, `status` CHECK in `success`, `failed`, `rows`, `message`.
+
+### Mock data
+
+`python -m app.etl mock` writes `data/mock/*.csv` and `python -m app.etl import --mock` loads them with `data_sources.data_status = 'mock'` and level D. A normal `import` deletes every row tied to a mock source, so mock and real data are never mixed.
+
+### Data quality checks added with parks and housing
+
+| Check | Status rule |
+|---|---|
+| `park_missing_location`, `housing_missing_location` | warn when rows lack a coordinate |
+| `park_count` | warn below 10 parks in a locality |
+| `park_inside_province` | fail when a park point is outside its province |
+| `park_overlap` | warn when two parks lie within 50 m |
+| `housing_inside_province` | fail when a project point is outside its province |
+
+### Commune scoring and scenarios
+
+Scores and the demand model are computed in Python (`services/demand_model.py`, `services/commune_scoring.py`) from the tables above and the request parameters. Nothing is stored for them. The planned Gold tables (`commune_access`, `housing_demand`, `investment_scores`, `score_details`) were not built. The default scenario is cheap to recompute (308 communes), and a table would only duplicate a result that changes with every slider. Distances come from PostGIS `ST_Distance` on `geography` between `ST_PointOnSurface` of the commune and the park point.
+
+### Confidence levels
+
+| Level | Meaning |
+|---|---|
+| A | Official at the level needed (boundaries, codes, province areas) |
+| B | Published by an authority at an aggregate level |
+| C | Estimated by allocation (for example WorldPop sums) |
+| D | User assumption |
+
 ## Relationships
 
 ```
@@ -66,12 +168,21 @@ data_sources 1 --- * population_statistics   (source_id)
 provinces    1 --- * population_statistics   (province_code)
 ```
 
+```
+provinces    1 --- * industrial_parks        (province_code)
+provinces    1 --- * housing_projects        (province_code)
+communes     1 --- * housing_projects        (commune_code)
+data_sources 1 --- * industrial_parks        (source_id)
+```
+
 `province_code` is the stable key for future tables (communes, industrial parks, enterprises, housing projects). Those tables should reference it rather than the surrogate `id`.
 
 ## Migrations
 
 - `backend/alembic/versions/0001_initial_schema.py` creates the PostGIS extension and the three tables.
 - `backend/alembic/versions/0002_unaccent_extension.py` enables `unaccent`, so province search ignores Vietnamese diacritics on the server (`ha noi` matches `Hà Nội`).
+- `backend/alembic/versions/0003_communes.py` adds `communes`, `administrative_history`, `data_quality`.
+- `backend/alembic/versions/0004_parks_housing.py` adds `industrial_parks`, `housing_projects`, `rental_prices`, `province_workers` and `etl_runs`. Offline SQL: `backend/sql/004_parks_housing.sql`.
 - `backend/sql/001_initial_schema.sql` is an offline SQL script of the initial schema.
 - `alembic check` reports no drift between the models and the migrations.
 - `alembic/env.py` ignores reflected tables that are not in the models (PostGIS and Tiger system tables). Without this filter, autogenerate tries to drop them.

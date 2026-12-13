@@ -1,5 +1,25 @@
+from app.models.administrative_history import AdministrativeHistory
+from app.models.commune import Commune
+from app.models.data_quality import DataQuality
 from app.models.data_source import DataSource
+from app.models.etl_run import EtlRun
+from app.models.housing_project import HousingProject
+from app.models.industrial_park import IndustrialPark
 from app.models.population_statistic import PopulationStatistic
 from app.models.province import Province
+from app.models.province_worker import ProvinceWorker
+from app.models.rental_price import RentalPrice
 
-__all__ = ["DataSource", "PopulationStatistic", "Province"]
+__all__ = [
+    "AdministrativeHistory",
+    "Commune",
+    "DataQuality",
+    "DataSource",
+    "EtlRun",
+    "HousingProject",
+    "IndustrialPark",
+    "PopulationStatistic",
+    "Province",
+    "ProvinceWorker",
+    "RentalPrice",
+]

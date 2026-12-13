@@ -33,7 +33,7 @@ export async function getJson<T>(request: APIRequestContext, path: string): Prom
   return (await response.json()) as T
 }
 
-const integerFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const integerFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 })
 
 export function formatInteger(value: number): string {
   return integerFormat.format(value)

@@ -29,7 +29,7 @@ export function useAsync<T>(load: () => Promise<T>, deps: DependencyList): Async
       .catch((err: unknown) => {
         if (active) {
           setData(null)
-          setError(err instanceof Error ? err.message : 'Unexpected error')
+          setError(err instanceof Error ? err.message : 'Lỗi không xác định')
           setErrorStatus(err instanceof ApiError ? err.status : null)
         }
       })
