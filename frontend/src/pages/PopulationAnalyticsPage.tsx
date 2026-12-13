@@ -58,8 +58,8 @@ export default function PopulationAnalyticsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">Statistics</h2>
+      <section className="flex flex-col gap-3 rounded-2xl border border-ink-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-ink-900">Statistics</h2>
         <AsyncBlock
           state={statistics}
           loadingText="Loading statistics..."
@@ -70,7 +70,7 @@ export default function PopulationAnalyticsPage() {
             <>
               <div className="overflow-x-auto">
                 <table className="min-w-full text-sm">
-                  <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+                  <thead className="text-left text-xs uppercase tracking-wide text-ink-500">
                     <tr>
                       <th scope="col" className="py-2 pr-4 font-medium">Indicator</th>
                       <th scope="col" className="py-2 pr-4 text-right font-medium">Min</th>
@@ -79,23 +79,23 @@ export default function PopulationAnalyticsPage() {
                       <th scope="col" className="py-2 text-right font-medium">Max</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-ink-100">
                     {(['population', 'population_density'] as const).map((key) => {
                       const summary = data[key]
                       return (
                         <tr key={key}>
-                          <th scope="row" className="py-2 pr-4 text-left font-medium text-slate-900">
+                          <th scope="row" className="py-2 pr-4 text-left font-medium text-ink-900">
                             {METRIC_LABELS[key]} ({METRIC_UNITS[key]})
                           </th>
                           <td className="py-2 pr-4 text-right tabular-nums">
                             {formatMetric(key, summary.min)}
-                            <div className="text-xs text-slate-500">{summary.min_province.province_name}</div>
+                            <div className="text-xs text-ink-500">{summary.min_province.province_name}</div>
                           </td>
                           <td className="py-2 pr-4 text-right tabular-nums">{formatMetric(key, summary.median)}</td>
                           <td className="py-2 pr-4 text-right tabular-nums">{formatMetric(key, summary.mean)}</td>
                           <td className="py-2 text-right tabular-nums">
                             {formatMetric(key, summary.max)}
-                            <div className="text-xs text-slate-500">{summary.max_province.province_name}</div>
+                            <div className="text-xs text-ink-500">{summary.max_province.province_name}</div>
                           </td>
                         </tr>
                       )
@@ -103,7 +103,7 @@ export default function PopulationAnalyticsPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-ink-600">
                 Total population {formatInteger(data.total_population)} persons · total area{' '}
                 {formatDecimal(data.total_area_km2)} km² · national density {formatDecimal(data.national_density)}{' '}
                 persons/km² (total population ÷ total area).
@@ -114,9 +114,9 @@ export default function PopulationAnalyticsPage() {
         </AsyncBlock>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="flex flex-col gap-4 rounded-2xl border border-ink-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-slate-900">Ranking</h2>
+          <h2 className="text-sm font-semibold text-ink-900">Ranking</h2>
           <div className="flex flex-wrap gap-2">
             <div role="group" aria-label="Metric" className="flex gap-2">
               {METRICS.map((option) => (
@@ -158,17 +158,17 @@ export default function PopulationAnalyticsPage() {
               </div>
               <div className="overflow-x-auto">
                 <table className="min-w-full text-sm">
-                  <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+                  <thead className="text-left text-xs uppercase tracking-wide text-ink-500">
                     <tr>
                       <th scope="col" className="py-2 pr-3 font-medium">#</th>
                       <th scope="col" className="py-2 pr-3 font-medium">Province</th>
                       <th scope="col" className="py-2 text-right font-medium">{METRIC_LABELS[metric]}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-ink-100">
                     {data.items.map((item) => (
                       <tr key={item.province_code}>
-                        <td className="py-1.5 pr-3 tabular-nums text-slate-500">{item.rank}</td>
+                        <td className="py-1.5 pr-3 tabular-nums text-ink-500">{item.rank}</td>
                         <td className="py-1.5 pr-3">
                           <Link to={`/provinces/${item.province_code}`} className="hover:text-accent-600 hover:underline">
                             {item.province_name}
@@ -186,8 +186,8 @@ export default function PopulationAnalyticsPage() {
         </AsyncBlock>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">Comparison</h2>
+      <section className="flex flex-col gap-4 rounded-2xl border border-ink-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-ink-900">Comparison</h2>
         <AsyncBlock state={population} loadingText="Loading provinces..." emptyText="No provinces available.">
           {(data) => (
             <>
@@ -206,7 +206,7 @@ export default function PopulationAnalyticsPage() {
                 <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
                   <div className="overflow-x-auto">
                     <table className="min-w-full text-sm">
-                      <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+                      <thead className="text-left text-xs uppercase tracking-wide text-ink-500">
                         <tr>
                           <th scope="col" className="py-2 pr-4 font-medium">Indicator</th>
                           {selectedRecords.map((record) => (
@@ -216,7 +216,7 @@ export default function PopulationAnalyticsPage() {
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-ink-100">
                         <CompareRow label="Population (persons)" values={selectedRecords.map((r) => formatInteger(r.population))} />
                         <CompareRow label="Area (km²)" values={selectedRecords.map((r) => formatMetric('area_km2', r.area_km2))} />
                         <CompareRow
@@ -270,7 +270,7 @@ function ToggleButton({ active, onClick, children }: { active: boolean; onClick:
       aria-pressed={active}
       onClick={onClick}
       className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-        active ? 'bg-accent-600 text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+        active ? 'bg-accent-600 text-white' : 'border border-ink-300 bg-white text-ink-700 hover:bg-ink-50'
       }`}
     >
       {children}
@@ -281,7 +281,7 @@ function ToggleButton({ active, onClick, children }: { active: boolean; onClick:
 function CompareRow({ label, values }: { label: string; values: string[] }) {
   return (
     <tr>
-      <th scope="row" className="py-2 pr-4 text-left font-medium text-slate-900">
+      <th scope="row" className="py-2 pr-4 text-left font-medium text-ink-900">
         {label}
       </th>
       {values.map((value, index) => (

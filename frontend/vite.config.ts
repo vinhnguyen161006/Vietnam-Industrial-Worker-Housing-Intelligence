@@ -5,4 +5,17 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { port: 5173 },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'zrender', test: /node_modules[\\/]zrender[\\/]/, priority: 30 },
+            { name: 'echarts', test: /node_modules[\\/]echarts[\\/]/, priority: 20 },
+            { name: 'leaflet', test: /node_modules[\\/](leaflet|react-leaflet)[\\/]/, priority: 20 },
+          ],
+        },
+      },
+    },
+  },
 })

@@ -2,12 +2,13 @@ import type { EChartsOption } from 'echarts'
 import ReactEChartsCore from 'echarts-for-react/lib/core'
 
 import { echarts } from './echarts'
+import { CHART_GRID, CHART_SERIES, CHART_TEXT } from './theme'
 
-const BASE_COLOR = '#519ced'
-const HIGHLIGHT_COLOR = '#0f4a96'
-const TEXT_PRIMARY = '#334155'
-const TEXT_SECONDARY = '#64748b'
-const GRID_COLOR = '#e2e8f0'
+const BASE_COLOR = CHART_SERIES.primary
+const HIGHLIGHT_COLOR = CHART_SERIES.highlight
+const TEXT_PRIMARY = CHART_TEXT.primary
+const TEXT_SECONDARY = CHART_TEXT.secondary
+const GRID_COLOR = CHART_GRID
 
 export interface BarDatum {
   code: string
