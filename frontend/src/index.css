@@ -2,6 +2,10 @@
 @import "leaflet/dist/leaflet.css";
 
 @theme {
+  --color-brand-700: #0d4f9c;
+  --color-brand-600: #1565c0;
+  --color-brand-500: #1e7bd6;
+  --color-brand-50: #eef5fd;
   --color-navy-950: #071426;
   --color-navy-900: #0b1b33;
   --color-navy-800: #12294a;
@@ -42,4 +46,13 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-accent-500);
   outline-offset: 2px;
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: #eef1f5;
+}
+
+.leaflet-control-attribution {
+  font-size: 10px;
 }

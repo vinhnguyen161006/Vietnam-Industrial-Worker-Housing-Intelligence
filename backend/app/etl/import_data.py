@@ -1,13 +1,26 @@
-from datetime import date
+from datetime import date, datetime, timezone
 
 import geopandas as gpd
 import pandas as pd
 from geoalchemy2.shape import from_shape
-from sqlalchemy import func
+from shapely.geometry import Point
+from sqlalchemy import func, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Commune, DataQuality, DataSource, PopulationStatistic, Province
+from app.etl.quality import build_spatial_checks
+from app.models import (
+    Commune,
+    DataQuality,
+    DataSource,
+    EtlRun,
+    HousingProject,
+    IndustrialPark,
+    PopulationStatistic,
+    Province,
+    ProvinceWorker,
+    RentalPrice,
+)
 
 BOUNDARY_SOURCE = {
     "source_name": "Vietnam province boundaries (GIS dataset, thanglequoc/vietnamese-provinces-database)",
@@ -141,11 +154,11 @@ def commune_rows(communes: gpd.GeoDataFrame, commune_population: pd.DataFrame, w
     return rows
 
 
-def upsert_commune_population_sources(session: Session, commune_population: pd.DataFrame) -> pd.DataFrame:
-    if commune_population.empty:
-        return commune_population
-    frame = commune_population.copy()
-    frame["population_source_id"] = None
+def upsert_csv_sources(session: Session, table: pd.DataFrame, id_column: str = "source_id") -> pd.DataFrame:
+    if table.empty:
+        return table
+    frame = table.copy()
+    frame[id_column] = None
     for (source_name, reference_year), group in frame.groupby(["source_name", "reference_year"]):
         first = group.iloc[0]
         source_id = upsert_source(
@@ -165,7 +178,7 @@ def upsert_commune_population_sources(session: Session, commune_population: pd.D
                 "notes": first["notes"] or None,
             },
         )
-        frame.loc[group.index, "population_source_id"] = source_id
+        frame.loc[group.index, id_column] = source_id
     return frame
 
 
@@ -211,6 +224,157 @@ def upsert_quality(session: Session, rows: list[dict]) -> None:
     session.execute(statement)
 
 
+def located(frame: pd.DataFrame) -> pd.DataFrame:
+    if frame.empty:
+        return frame
+    return frame[frame["latitude"].notna() & frame["longitude"].notna()]
+
+
+def point(row) -> object:
+    return from_shape(Point(float(row.longitude), float(row.latitude)), srid=4326)
+
+
+def upsert_rows(session: Session, model, rows: list[dict], conflict: dict, update_columns: list[str]) -> None:
+    if not rows:
+        return
+    statement = insert(model).values(rows)
+    statement = statement.on_conflict_do_update(
+        **conflict, set_={column: statement.excluded[column] for column in update_columns}
+    )
+    session.execute(statement)
+
+
+def upsert_parks(session: Session, parks: pd.DataFrame) -> int:
+    frame = located(parks)
+    rows = [
+        {
+            "park_code": row.park_code,
+            "province_code": row.province_code,
+            "name": row.name,
+            "status": row.status,
+            "area_ha": float(row.area_ha),
+            "occupancy": None if pd.isna(row.occupancy) else float(row.occupancy),
+            "location": point(row),
+            "notes": row.row_notes or None,
+            "source_id": int(row.source_id),
+            "confidence_level": row.confidence_level,
+        }
+        for row in frame.itertuples()
+    ]
+    upsert_rows(
+        session,
+        IndustrialPark,
+        rows,
+        {"index_elements": [IndustrialPark.park_code]},
+        ["province_code", "name", "status", "area_ha", "occupancy", "location", "notes", "source_id", "confidence_level"],
+    )
+    return len(rows)
+
+
+def upsert_housing(session: Session, housing: pd.DataFrame) -> int:
+    frame = located(housing)
+    rows = [
+        {
+            "project_code": row.project_code,
+            "province_code": row.province_code,
+            "name": row.name,
+            "units": int(row.units),
+            "status": row.status,
+            "rent_vnd_month": None if pd.isna(row.rent_vnd_month) else int(row.rent_vnd_month),
+            "location": point(row),
+            "notes": row.row_notes or None,
+            "source_id": int(row.source_id),
+            "confidence_level": row.confidence_level,
+        }
+        for row in frame.itertuples()
+    ]
+    upsert_rows(
+        session,
+        HousingProject,
+        rows,
+        {"index_elements": [HousingProject.project_code]},
+        ["province_code", "name", "units", "status", "rent_vnd_month", "location", "notes", "source_id", "confidence_level"],
+    )
+    session.execute(
+        text(
+            "UPDATE housing_projects h SET commune_code = ("
+            "SELECT c.commune_code FROM communes c WHERE ST_Contains(c.geometry, h.location) LIMIT 1)"
+        )
+    )
+    return len(rows)
+
+
+def upsert_rental_prices(session: Session, rent: pd.DataFrame) -> int:
+    rows = [
+        {
+            "province_code": row.province_code,
+            "unit_type": row.unit_type,
+            "min_vnd": int(row.min_vnd),
+            "max_vnd": int(row.max_vnd),
+            "effective_date": date.fromisoformat(row.effective_date),
+            "source_id": int(row.source_id),
+            "confidence_level": row.confidence_level,
+        }
+        for row in rent.itertuples()
+    ]
+    upsert_rows(
+        session,
+        RentalPrice,
+        rows,
+        {"constraint": "uq_rental_prices_key"},
+        ["min_vnd", "max_vnd", "confidence_level"],
+    )
+    return len(rows)
+
+
+def upsert_worker_totals(session: Session, workers: pd.DataFrame) -> int:
+    rows = [
+        {
+            "province_code": row.province_code,
+            "year": int(row.reference_year),
+            "workers": int(row.workers),
+            "out_of_province_share": None if pd.isna(row.out_of_province_share) else float(row.out_of_province_share),
+            "source_id": int(row.source_id),
+            "confidence_level": row.confidence_level,
+        }
+        for row in workers.itertuples()
+    ]
+    upsert_rows(
+        session,
+        ProvinceWorker,
+        rows,
+        {"constraint": "uq_province_workers_key"},
+        ["workers", "out_of_province_share", "confidence_level"],
+    )
+    return len(rows)
+
+
+def log_etl_run(session: Session, step: str, started_at: datetime, rows: int, message: str | None = None) -> None:
+    session.add(EtlRun(step=step, started_at=started_at, finished_at=datetime.now(timezone.utc), status="success", rows=rows, message=message))
+
+
+MOCK_CLEANUP_SQL = [
+    "DELETE FROM industrial_parks WHERE source_id IN (SELECT id FROM data_sources WHERE data_status = 'mock')",
+    "DELETE FROM housing_projects WHERE source_id IN (SELECT id FROM data_sources WHERE data_status = 'mock')",
+    "DELETE FROM rental_prices WHERE source_id IN (SELECT id FROM data_sources WHERE data_status = 'mock')",
+    "DELETE FROM province_workers WHERE source_id IN (SELECT id FROM data_sources WHERE data_status = 'mock')",
+    "DELETE FROM data_sources WHERE data_status = 'mock'",
+]
+
+
+INPUT_TABLES = {"parks": "industrial_parks", "housing": "housing_projects", "rent": "rental_prices", "workers": "province_workers"}
+
+
+def clear_input_rows(session: Session, table: str, mock: bool) -> None:
+    status = "=" if mock else "<>"
+    session.execute(text(f"DELETE FROM {table} WHERE source_id IN (SELECT id FROM data_sources WHERE data_status {status} 'mock')"))
+
+
+def remove_mock_rows(session: Session) -> None:
+    for statement in MOCK_CLEANUP_SQL:
+        session.execute(text(statement))
+
+
 def import_all(
     session: Session,
     boundaries: gpd.GeoDataFrame,
@@ -218,13 +382,36 @@ def import_all(
     communes: gpd.GeoDataFrame,
     commune_population: pd.DataFrame,
     quality_rows: list[dict],
-) -> None:
+    parks: pd.DataFrame | None = None,
+    housing: pd.DataFrame | None = None,
+    rent: pd.DataFrame | None = None,
+    workers: pd.DataFrame | None = None,
+    mock: bool = False,
+) -> tuple[dict[str, int], list[dict]]:
+    started_at = datetime.now(timezone.utc)
+    if not mock:
+        remove_mock_rows(session)
     boundary_source_id = upsert_source(session, BOUNDARY_SOURCE)
     population_source_id = upsert_source(session, POPULATION_SOURCE)
     ward_source_id = upsert_source(session, WARD_SOURCE)
     upsert_provinces(session, boundaries, boundary_source_id)
     upsert_population(session, population, population_source_id)
-    loaded = upsert_commune_population_sources(session, commune_population)
+    loaded = upsert_csv_sources(session, commune_population, "population_source_id")
     upsert_communes(session, communes, loaded, ward_source_id)
-    upsert_quality(session, quality_rows)
+    log_etl_run(session, "boundaries", started_at, len(boundaries) + len(communes))
+    counts = {}
+    tables = {"parks": (parks, upsert_parks), "housing": (housing, upsert_housing), "rent": (rent, upsert_rental_prices), "workers": (workers, upsert_worker_totals)}
+    for step, (table, writer) in tables.items():
+        step_started = datetime.now(timezone.utc)
+        if table is None or table.empty:
+            counts[step] = 0
+            log_etl_run(session, step, step_started, 0, "no input file or no rows")
+            continue
+        clear_input_rows(session, INPUT_TABLES[step], mock)
+        counts[step] = writer(session, upsert_csv_sources(session, table))
+        log_etl_run(session, step, step_started, counts[step])
+    spatial_rows = build_spatial_checks(session, datetime.now(timezone.utc))
+    all_rows = [*quality_rows, *spatial_rows]
+    upsert_quality(session, all_rows)
     session.commit()
+    return counts, all_rows

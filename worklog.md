@@ -12,10 +12,11 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 | 6. Integration, testing, and documentation | `feature/phase-6-integration-testing` | Done (open items listed under Task 6) |
 | 7. Interface redesign | `feature/phase-7-ui-redesign` | Done (open items listed under Task 7) |
 | 8. Administrative foundation and communes | `feature/phase-8-communes` | Done (open items listed under Task 8) |
-| 9. Industrial parks, housing and price data | `feature/phase-9-parks-housing-data` | Not started |
-| 10. Access, demand and gap | `feature/phase-10-demand-gap` | Not started |
-| 11. Commune scoring and sensitivity | `feature/phase-11-commune-scoring` | Not started |
-| 12. Hardening, documentation and demo | `feature/phase-12-hardening-demo` | Not started |
+| 9. Industrial parks, housing and price data | `feature/phase-9-parks-housing-data` | Done; real inputs loaded in Task 13 |
+| 10. Access, demand and gap | `feature/phase-10-demand-gap` | Done on the Task 9 branch (see Task 10) |
+| 11. Commune scoring and sensitivity | `feature/phase-11-commune-scoring` | Done on the Task 9 branch (see Task 11) |
+| 12. Hardening, documentation and demo | `feature/phase-12-hardening-demo` | Done on the Task 9 branch, report and slides deferred (see Task 12) |
+| 13. Minimal three-tab interface and real inputs | `feature/phase-9-parks-housing-data` | Done, uncommitted (see Task 13) |
 
 Status values: Not started, In progress, Blocked, Done.
 
@@ -197,48 +198,53 @@ Open items (Task 8):
 
 Task 9. Industrial parks, housing and price data
 
-Branch: `feature/phase-9-parks-housing-data`
+Branch: `feature/phase-9-parks-housing-data` (Tasks 9 to 12 were all done on this branch, by the user's decision)
 
-- [ ] List about 30 industrial parks (the 10 largest per locality): name, status, area, occupancy, location point, source, confidence level. Park polygons only if time allows (cut first).
-- [ ] Record province-level worker totals as level B anchors, with source and date. Enterprises only where a source gives worker counts.
-- [ ] Enter about 30 housing projects and the official rent bands by hand in CSV files with source, date and licence. No scraping of listing sites.
-- [ ] Keep both values when sources disagree and record the reason.
-- [ ] Alembic migration for `industrial_parks` (point required, polygon optional), `enterprises`, `housing_projects`, `rental_prices`, `etl_runs`, `data_quality`.
-- [ ] ETL Bronze and Silver steps as sub-steps of `python -m app.etl`. Re-running must not create duplicates. Log each step in `etl_runs`.
-- [ ] Quality checks written to `data_quality`: commune counts, valid geometry, each park inside exactly one province, park overlap, weights sum.
-- [ ] Parks and housing projects as map layers with detail panels.
-- [ ] Attribution for OpenStreetMap, WorldPop and the boundary dataset on the UI.
-- [ ] Tests and docs for every new table and endpoint.
+- [ ] List about 30 industrial parks (the 10 largest per locality): name, status, area, occupancy, location point, source, confidence level. Park polygons only if time allows (cut first). Partly done: 32 Đồng Nai parks have area and occupancy from the official table but no coordinates. Bắc Ninh and Hải Phòng are waiting for a user-supplied CSV.
+- [ ] Record province-level worker totals as level B anchors, with source and date. Enterprises only where a source gives worker counts. Not entered: the Bắc Ninh figure (about 568,000 workers, 64% out of province) is a news-level source and needs a CSV row from the user. No `enterprises` table was built, because no source gives worker counts per enterprise.
+- [ ] Enter about 30 housing projects and the official rent bands by hand in CSV files with source, date and licence. No scraping of listing sites. Waiting for the user's CSV files.
+- [x] Keep both values when sources disagree and record the reason (rule implemented in the loader, nothing to reconcile yet).
+- [x] Alembic migration `0004_parks_housing`: `industrial_parks` (point required, polygon optional), `housing_projects`, `rental_prices`, `province_workers`, `etl_runs`. `data_quality` already existed from Task 8.
+- [x] ETL steps as sub-steps of `python -m app.etl`: `import` reads the CSV files, `mock` and `import --mock` load the labelled synthetic set. Idempotent, each step logged in `etl_runs`. Missing files are skipped with a warning.
+- [x] Quality checks written to `data_quality`: park and housing locations, park count, each park and project inside its province, park overlap. The weights check is a request validation in the API (422), not a stored check.
+- [x] Parks and housing projects as map layers with detail popups.
+- [x] Attribution for OpenStreetMap, WorldPop and the boundary dataset on the UI.
+- [x] Tests and docs for every new table and endpoint.
 
-Exit criteria: every park and project row has a source, access date and confidence level, and the quality checks run from the CLI and are stored.
+Exit criteria: every park and project row has a source, access date and confidence level (enforced by the loader), and the quality checks run from the CLI and are stored. Met for the loader and the mock set. Not met for real data: it depends on the user's CSV files.
+
+Dropped: the OpenStreetMap park coordinate step (decision D7 of the plan). The Overpass API answered that the client is permanently banned. No mirror was tried. Park coordinates must come from the user's CSV.
 
 Task 10. Access, demand and gap
 
 Branch: `feature/phase-10-demand-gap`
 
-- [ ] `commune_access`: straight-line and estimated distance from each commune to each park (PostGIS `geography`, tortuosity factor `k` as a parameter).
-- [ ] Workers per park by area times occupancy (`W_k`), documented as level C. Handle Đồng Nai, which has no verified total, as an explicit level D assumption.
-- [ ] `housing_demand` per park and scenario: demand `D_k = W_k * m_p * r` and gap `G_k = max(0, D_k - S_k)`. Supply `S_k` in persons from project units and an assumed persons per unit, with shared projects split by the same distance weights.
-- [ ] Allocate each park gap to communes (`U_i`). Report parks with no commune inside the threshold as unallocated.
-- [ ] Verify that the sum of `U_i` never exceeds the total gap. Cross-check the Long Bình cluster for plausibility only.
-- [ ] Endpoints `/parks` and `/demand?scenario=`. Industrial Parks and Housing screens: demand, supply, gap, rents, a scenario slider for `r`.
-- [ ] Unit tests with hand-calculated values. Reference case from the plan: `W = 40,000`, `m = 0.64`, `r = 0.6`, `S = 5,000` gives `D = 15,360`, `G = 10,360`; two communes at 10 km and 20 km with `T = 30 km` get weights 2/3 and 1/3, so `U` is about 6,907 and 3,453.
-- [ ] Update docs.
+- [x] Distances from each commune to each park and project (PostGIS `geography`, `ST_PointOnSurface`), tortuosity factor `k` as a request parameter. Computed per request, no `commune_access` table (see deviations below).
+- [x] Workers per park by area times occupancy (`W_k`), level C. Đồng Nai has no verified total: the page shows "no verified data" until the user enters one (level D).
+- [x] Demand `D_k = W_k * m_p * r` and gap `G_k = max(0, D_k - S_k)` per park and scenario. Supply from project units times persons per unit, split with the same distance weights. Computed per request, no `housing_demand` table.
+- [x] Allocate each park gap to communes (`U_i`). Parks with no commune inside the threshold are reported as unallocated.
+- [x] The sum of `U_i` never exceeds the total gap (property test). The Long Bình cross-check was not done: its figure is unverified.
+- [x] Endpoints `/parks`, `/demand` with `r`, `T`, `k`, `persons_per_unit`, `m`, `workers`. Industrial Parks and Housing screens with level D sliders. The map has a housing gap layer.
+- [x] Unit tests with hand-calculated values. Reference case: `W = 40,000`, `m = 0.64`, `r = 0.6`, `S = 5,000` gives `D = 15,360`, `G = 10,360`; communes at 10 km and 20 km with `T = 30 km` get `U` of about 6,907 and 3,453.
+- [x] Update docs.
 
-Exit criteria: scenario changes move demand and gap as the formulas say, allocated gap never exceeds total gap, and every assumption is labelled level D in the UI.
+Exit criteria: scenario changes move demand and gap as the formulas say, allocated gap never exceeds total gap, and every assumption is labelled level D in the UI. Met (backend tests and `e2e/parks.spec.ts`).
+
+Deviation: the Gold tables `commune_access`, `housing_demand` and `commune_demand` were not built. Every slider scenario has to be recomputed anyway, and 308 communes against about 30 parks is fast, so a stored default scenario would only duplicate a result. The `/demand` response carries the parameters it used. Build the tables later only if another consumer needs them.
 
 Task 11. Commune scoring and sensitivity
 
 Branch: `feature/phase-11-commune-scoring`
 
-- [ ] Compute the six criteria per commune: allocated gap, access, labour pool, reference rent, competing supply, data confidence (A 1.0, B 0.75, C 0.5, D 0.25 averaged over the inputs used).
-- [ ] Scale with the 5th and 95th percentile bounds over the 308 communes, invert lower-is-better criteria, weighted sum with weights summing to 1. Keep the existing province `min_max` and its tests unchanged.
-- [ ] Tables `investment_scores` and `score_details`. Endpoints `POST /score`, `/communes/{code}/breakdown`, `/sensitivity`, `/quality`.
-- [ ] Scoring screen: top N ranking, weight sliders that call the API on release, contribution chart per criterion, data confidence next to every score, tornado chart for sensitivity, optional two-commune comparison.
-- [ ] Sources and quality tab listing the checks, including the failed ones.
-- [ ] Label the score as a preliminary screening score. List the level D assumptions next to it.
-- [ ] Unit tests: scaling and clipping, weights sum to 100%, direction of lower-is-better criteria, sensitivity rescaling.
-- [ ] Feature freeze at the end of this task.
+- [x] Compute the six criteria per commune: allocated gap, access, labour pool, reference rent, competing supply, data confidence (A 1.0, B 0.75, C 0.5, D 0.25 averaged over the inputs used).
+- [x] Scale with the 5th and 95th percentile bounds over the 308 communes, invert lower-is-better criteria, weighted sum with weights summing to 1. The province `min_max` and its tests are unchanged.
+- [x] Endpoints `POST /score`, `GET /communes/{code}/breakdown`, `POST /sensitivity`, `/quality?status=`. No `investment_scores` and `score_details` tables (same reason as Task 10).
+- [x] Scoring screen: top N ranking, weight sliders (the request is debounced 300 ms, not sent on release), contribution chart per criterion, confidence next to every score, tornado chart for sensitivity.
+- [ ] Two-commune comparison (optional): cut.
+- [x] Sources and quality tab listing every check, failed ones first.
+- [x] The score is labelled a preliminary screening score. The level D assumptions are listed next to it.
+- [x] Unit tests: scaling and clipping, weights sum to 100%, direction of lower-is-better criteria, no spread, sensitivity rescaling, API validation.
+- [x] Feature freeze at the end of this task.
 
 Exit criteria: changing a weight changes the ranking, weights always sum to 100%, and every score can be explained criterion by criterion.
 
@@ -246,14 +252,34 @@ Task 12. Hardening, documentation and demo
 
 Branch: `feature/phase-12-hardening-demo`
 
-- [ ] Replace the crash-only button sweep with tests that check each button's effect (Task 6 open item).
-- [ ] Re-run all tests on a clean clone following `README.md`.
-- [ ] Update `README.md`, `docs/`, screenshots and `CLAUDE.md` commands for the new tables, endpoints and scripts.
-- [ ] Write the report and slides. Prepare the demo script: national map, Bắc Ninh parks and workers, gap layer with scenario `r`, weight sliders and top 10, one commune breakdown with sensitivity, optional two-commune comparison, then the Sources and quality tab with failed checks.
-- [ ] Rehearse the demo twice on a clean machine without editing code. Record a backup video.
+- [x] Replace the crash-only button sweep with tests that check each button's effect (Task 6 open item). `e2e/buttons.spec.ts` now names every button, clicks the first eight per page by index, and checks the effect of map, parks, scoring and explorer buttons. The old sweep timed out on `/map` because multi-line button text never matched an accessible name. The suite runs in about 1.5 minutes.
+- [ ] Re-run all tests on a clean clone following `README.md`. Not done: the work is uncommitted, so a clone would not contain it. Do it after the commit.
+- [x] Update `README.md`, `docs/`, screenshots and `CLAUDE.md` commands for the new tables, endpoints and scripts.
+- [ ] Write the report and slides. Deferred by the user. The demo script is `docs/demo_script.md`.
+- [ ] Rehearse the demo twice on a clean machine without editing code. Record a backup video. For the user.
 - [ ] Optional, only if time remains: one-page PDF report, growth chart (needs two or more reference years), labour structure chart, a single Airflow DAG over the CLI steps, OSRM routing.
 
 Exit criteria: the demo script runs end to end from a fresh clone and every limit of the data is stated in the UI or the report.
+
+Task 13. Minimal three-tab interface and real inputs (13 December 2026)
+
+Branch: `feature/phase-9-parks-housing-data` (the user asked to do all remaining work on this branch).
+
+User request: a WorldPop-like interface with little text, analysis shown on the map, fewer tabs, more varied charts, decision support that is easy to read, everything in Vietnamese, real data looked up online (parks and communes must be real, other figures may be estimated), no source or level labels.
+
+- [x] Real inputs in `data/raw/` (not committed): 71 parks, 6 housing projects, 3 rent bands, 3 worker totals. Sources and estimation methods in `docs/data_sources.md`, section 7.
+- [x] `python -m app.etl geocode` (`backend/app/etl/geocode.py`, Nominatim with cache, `tests/test_etl_geocode.py`). Matches require `landuse=industrial`, the province and the park name; wrong early matches (Tân Phú, An Phước, Việt Hòa, Nhơn Trạch) led to the name rule.
+- [x] `import` replaces the rows of the four input tables, so rows removed from a CSV leave the database.
+- [x] Three tabs (Bản đồ, Phân tích, Chấm điểm), old routes redirected, seven pages and their unused components and specs deleted. `POST /score` `top_n` maximum raised to 400 for the map layer.
+- [x] UI rules agreed with the user and written into `CLAUDE.md` ("Interface"): one attribution line, no levels or source blocks, "≈" for estimates, assumptions collapsed, one disclaimer line on the scoring tab, a MOCK DATA badge only when mock data is loaded.
+- [x] Checks: backend 253 passed, `alembic check` clean, `tsc` and build clean, Playwright 39 passed (desktop and mobile), screenshots retaken in `docs/screenshots/`.
+
+Open after Task 13:
+
+- Bắc Ninh and Hải Phòng park lists are what OpenStreetMap maps, not an official list. VSIP Hải Phòng and other named parks are missing. An official list with coordinates would replace them.
+- Seven official Đồng Nai parks have no coordinates (Ông Kèo, Agtex Long Bình, Tân Phú, Thạnh Phú, An Phước, Gò Dầu, Suối Tre). The eight Nhơn Trạch parks share one cluster point.
+- Only six housing projects: supply is a lower bound and the gap an upper bound.
+- The Đồng Nai worker total is a union-member proxy without former Bình Phước (lower bound).
 
 Decisions made (planning, 13 December 2026)
 
@@ -276,6 +302,8 @@ D5. Database driver and schemas [Task 8 and 9]. Keep psycopg 3 and GeoAlchemy2. 
 D6. Park workers per hectare [Task 10]. Parks without an occupancy rate use 1, labelled level D. The UI states that allocating by area times occupancy assumes equal worker density per hectare, which differs between industries.
 
 Still open
+
+0. [Tasks 9 to 12] Resolved in Task 13: real inputs are loaded and the demo no longer uses the MOCK DATA set. Remaining data gaps are listed under Task 13.
 
 1. [Task 8] Province population in Resolution 202/2025/QH15 and in the NSO 2025 yearbook (already in the database) have different reference years and methods. Use 202/2025/QH15 only as a reconciliation anchor and document the expected difference.
 2. [Task 9] The Hải Phòng total includes economic zones as well as industrial parks, so the units to divide it over must include those zones.

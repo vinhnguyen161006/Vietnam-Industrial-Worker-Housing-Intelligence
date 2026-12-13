@@ -137,3 +137,11 @@ def test_communes_outside_localities_have_no_population(client):
     items = response.json()["items"]
     assert len(items) > 0
     assert all(item["population"] is None and item["population_status"] == "no data" for item in items)
+
+
+def test_quality_status_filter(client):
+    everything = client.get("/api/v1/quality").json()
+    warnings = client.get("/api/v1/quality", params={"status": "warn"}).json()
+    assert all(item["status"] == "warn" for item in warnings["items"])
+    assert warnings["total"] <= everything["total"]
+    assert client.get("/api/v1/quality", params={"status": "bogus"}).status_code == 422

@@ -101,6 +101,56 @@ Results of the import checks. One row per `(check_name, scope)`, overwritten on 
 
 `population_reconciliation` compares the sum of commune population with the province total and warns when the deviation is above 5%. It also warns when no verified commune population is loaded for a locality.
 
+### industrial_parks
+
+| Column | Type | Notes |
+|---|---|---|
+| park_code | varchar | UNIQUE, for example `75-01` |
+| province_code | varchar(2) FK | references `provinces.province_code` |
+| name | varchar | |
+| status | varchar | CHECK in `operating`, `planned` |
+| area_ha | numeric | CHECK above 0 |
+| occupancy | numeric | Nullable, CHECK 0 to 1. Missing means 1 in the model, labelled level D |
+| location | geometry(Point, 4326) | NOT NULL, GiST index |
+| boundary | geometry(MultiPolygon, 4326) | Nullable, not filled yet |
+| notes | text | Per-row caveats |
+| source_id | integer FK | references `data_sources.id` |
+| confidence_level | varchar(1) | CHECK in `A` to `D` |
+
+### housing_projects
+
+`project_code` (UNIQUE), `province_code` FK, `commune_code` FK (nullable, ON DELETE SET NULL, assigned with `ST_Contains` at import), `name`, `units` (above 0), `status` CHECK in `planned`, `under_construction`, `operating`, `rent_vnd_month` (nullable, above 0), `location` Point 4326 (GiST), `notes`, `source_id`, `confidence_level`.
+
+### rental_prices
+
+`province_code`, `unit_type`, `min_vnd` (above 0), `max_vnd` (at least `min_vnd`), `effective_date`, `source_id`, `confidence_level`. Unique on `(province_code, unit_type, effective_date, source_id)`.
+
+### province_workers
+
+`province_code`, `year`, `workers` (above 0), `out_of_province_share` (nullable, 0 to 1), `source_id`, `confidence_level`. Unique on `(province_code, year, source_id)`. A province total without a verified source is never stored here. It is a scenario input in the UI.
+
+### etl_runs
+
+One row per ETL step and run: `step`, `started_at`, `finished_at`, `status` CHECK in `success`, `failed`, `rows`, `message`.
+
+### Mock data
+
+`python -m app.etl mock` writes `data/mock/*.csv` and `python -m app.etl import --mock` loads them with `data_sources.data_status = 'mock'` and level D. A normal `import` deletes every row tied to a mock source, so mock and real data are never mixed.
+
+### Data quality checks added with parks and housing
+
+| Check | Status rule |
+|---|---|
+| `park_missing_location`, `housing_missing_location` | warn when rows lack a coordinate |
+| `park_count` | warn below 10 parks in a locality |
+| `park_inside_province` | fail when a park point is outside its province |
+| `park_overlap` | warn when two parks lie within 50 m |
+| `housing_inside_province` | fail when a project point is outside its province |
+
+### Commune scoring and scenarios
+
+Scores and the demand model are computed in Python (`services/demand_model.py`, `services/commune_scoring.py`) from the tables above and the request parameters. Nothing is stored for them. The planned Gold tables (`commune_access`, `housing_demand`, `investment_scores`, `score_details`) were not built. The default scenario is cheap to recompute (308 communes), and a table would only duplicate a result that changes with every slider. Distances come from PostGIS `ST_Distance` on `geography` between `ST_PointOnSurface` of the commune and the park point.
+
 ### Confidence levels
 
 | Level | Meaning |
@@ -118,12 +168,21 @@ data_sources 1 --- * population_statistics   (source_id)
 provinces    1 --- * population_statistics   (province_code)
 ```
 
+```
+provinces    1 --- * industrial_parks        (province_code)
+provinces    1 --- * housing_projects        (province_code)
+communes     1 --- * housing_projects        (commune_code)
+data_sources 1 --- * industrial_parks        (source_id)
+```
+
 `province_code` is the stable key for future tables (communes, industrial parks, enterprises, housing projects). Those tables should reference it rather than the surrogate `id`.
 
 ## Migrations
 
 - `backend/alembic/versions/0001_initial_schema.py` creates the PostGIS extension and the three tables.
 - `backend/alembic/versions/0002_unaccent_extension.py` enables `unaccent`, so province search ignores Vietnamese diacritics on the server (`ha noi` matches `Hà Nội`).
+- `backend/alembic/versions/0003_communes.py` adds `communes`, `administrative_history`, `data_quality`.
+- `backend/alembic/versions/0004_parks_housing.py` adds `industrial_parks`, `housing_projects`, `rental_prices`, `province_workers` and `etl_runs`. Offline SQL: `backend/sql/004_parks_housing.sql`.
 - `backend/sql/001_initial_schema.sql` is an offline SQL script of the initial schema.
 - `alembic check` reports no drift between the models and the migrations.
 - `alembic/env.py` ignores reflected tables that are not in the models (PostGIS and Tiger system tables). Without this filter, autogenerate tries to drop them.

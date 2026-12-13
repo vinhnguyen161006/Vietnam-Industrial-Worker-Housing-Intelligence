@@ -22,12 +22,12 @@ api.interceptors.response.use(
   (error: unknown) => {
     if (axios.isAxiosError<ApiErrorResponse>(error)) {
       if (!error.response) {
-        return Promise.reject(new ApiError('Cannot reach the API server', null))
+        return Promise.reject(new ApiError('Không kết nối được máy chủ dữ liệu', null))
       }
       return Promise.reject(
         new ApiError(error.response.data?.error?.message ?? error.message, error.response.status),
       )
     }
-    return Promise.reject(error instanceof Error ? error : new ApiError('Unexpected error', null))
+    return Promise.reject(error instanceof Error ? error : new ApiError('Lỗi không xác định', null))
   },
 )

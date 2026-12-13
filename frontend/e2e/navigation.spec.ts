@@ -1,37 +1,42 @@
 import { expect, expectHeading, test } from './helpers'
 
-const SIDEBAR_LINKS = [
-  { label: 'Overview', path: '/', title: 'Overview Dashboard' },
-  { label: 'Interactive Map', path: '/map', title: 'Interactive Vietnam Map' },
-  { label: 'Population Analytics', path: '/population', title: 'Population Analytics' },
-  { label: 'Data Explorer', path: '/explorer', title: 'Data Explorer' },
-  { label: 'Decision Support', path: '/decision-support', title: 'Decision Support' },
-] as const
+const NAV = [
+  { label: 'Phân tích', path: /\/analytics$/, heading: 'Phân tích' },
+  { label: 'Chấm điểm', path: /\/scoring$/, heading: 'Chấm điểm xã, phường' },
+  { label: 'Bản đồ', path: /\/$/, heading: 'Bản đồ' },
+]
 
-test('every sidebar link opens its page and title', async ({ page, watch }) => {
+test('the top bar has three tabs and each opens its page', async ({ page, watch }) => {
   await page.goto('/')
-  for (const link of SIDEBAR_LINKS) {
-    await page.locator('aside nav').getByRole('link', { name: link.label, exact: true }).click()
-    await expect(page).toHaveURL((url) => url.pathname === link.path)
-    await expectHeading(page, link.title)
+  const nav = page.getByRole('navigation', { name: 'Chính' })
+  await expect(nav.getByRole('link')).toHaveCount(3)
+  for (const item of NAV) {
+    await nav.getByRole('link', { name: item.label }).click()
+    await expect(page).toHaveURL(item.path)
+    await expectHeading(page, item.heading)
   }
 })
 
-test('topbar search selects a province on the map, accents optional', async ({ page, watch }) => {
-  await page.goto('/')
-  const search = page.getByPlaceholder('Search province...')
-  await search.fill('ha noi')
-  await expect(page.getByRole('option').first()).toContainText('Hà Nội')
-  await search.press('Enter')
-  await expect(page).toHaveURL(/\/map\?province=01$/)
-  await expect(page.locator('.leaflet-popup-content')).toContainText('Hà Nội')
-})
+const REDIRECTS: [string, RegExp][] = [
+  ['/map', /\/$/],
+  ['/population', /\/analytics$/],
+  ['/explorer', /\/analytics$/],
+  ['/parks', /\/analytics$/],
+  ['/housing', /\/analytics$/],
+  ['/decision-support', /\/scoring$/],
+  ['/provinces/24', /\/\?province=24$/],
+]
 
-test('unknown route shows a not found page inside the layout', async ({ page, watch }) => {
-  await page.goto('/this-page-does-not-exist')
-  await expectHeading(page, 'Page not found')
-  await expect(page.getByText('This page does not exist.')).toBeVisible()
-  await page.getByRole('link', { name: 'Back to overview' }).click()
-  await expect(page).toHaveURL((url) => url.pathname === '/')
-  await expectHeading(page, 'Overview Dashboard')
+for (const [from, to] of REDIRECTS) {
+  test(`old route ${from} redirects`, async ({ page, watch }) => {
+    await page.goto(from)
+    await expect(page).toHaveURL(to)
+  })
+}
+
+test('an unknown route shows the not found message', async ({ page, watch }) => {
+  await page.goto('/khong-ton-tai')
+  await expect(page.getByText('Trang này không tồn tại.')).toBeVisible()
+  await page.getByRole('link', { name: 'Về bản đồ' }).click()
+  await expect(page).toHaveURL(/\/$/)
 })

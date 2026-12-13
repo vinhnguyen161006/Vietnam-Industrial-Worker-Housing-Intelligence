@@ -89,6 +89,6 @@ def test_geojson_rejects_tolerance_out_of_range(client):
 def test_data_sources_lists_imported_sources(client, database_engine):
     response = client.get("/api/v1/data-sources")
     assert response.status_code == 200
-    sources = response.json()
-    assert len(sources) == 4
-    assert {source["data_status"] for source in sources} == {"derived"}
+    sources = [source for source in response.json() if source["data_status"] != "mock"]
+    assert len(sources) >= 4
+    assert {source["data_status"] for source in sources} <= {"derived", "official"}

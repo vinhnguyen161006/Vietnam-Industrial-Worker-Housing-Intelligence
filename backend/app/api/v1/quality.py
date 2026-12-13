@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ router = APIRouter(prefix="/quality", tags=["quality"])
 @router.get("", response_model=Page[QualityCheck])
 def list_quality_checks(
     scope: Annotated[str | None, Query(max_length=32, description="For example national or province:24")] = None,
+    status: Annotated[Literal["pass", "warn", "fail"] | None, Query(description="Filter by check status")] = None,
     db: Session = Depends(get_db),
 ) -> Page[QualityCheck]:
-    return commune_service.list_quality_checks(db, scope)
+    return commune_service.list_quality_checks(db, scope, status)

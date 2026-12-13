@@ -4,7 +4,12 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.gis.geojson import commune_feature_collection, province_feature_collection
+from app.gis.geojson import (
+    commune_feature_collection,
+    housing_feature_collection,
+    park_feature_collection,
+    province_feature_collection,
+)
 from app.services.commune_service import ensure_province
 
 router = APIRouter(prefix="/geojson", tags=["geojson"])
@@ -32,3 +37,25 @@ def read_commune_geojson(
     ensure_province(db, province)
     response.headers["Cache-Control"] = "public, max-age=3600"
     return commune_feature_collection(db, province, tolerance, precision)
+
+
+@router.get("/parks")
+def read_park_geojson(
+    response: Response,
+    province: Annotated[str, Query(pattern=r"^\d{2}$", description="Two-digit province code")],
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    ensure_province(db, province)
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return park_feature_collection(db, province)
+
+
+@router.get("/housing")
+def read_housing_geojson(
+    response: Response,
+    province: Annotated[str, Query(pattern=r"^\d{2}$", description="Two-digit province code")],
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    ensure_province(db, province)
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return housing_feature_collection(db, province)
