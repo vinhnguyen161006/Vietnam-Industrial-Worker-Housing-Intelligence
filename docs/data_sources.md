@@ -199,9 +199,21 @@ Result (GIS area from the boundary polygons vs resolution area, and NSO 2025 are
 |---|---|
 | NSO area vs resolution | Within 0.3% for all 23 merged units. Checked by `tests/test_resolution_202.py` (tolerance 1%) |
 | GIS area vs resolution | Above 2% for six merged units: Khánh Hòa (56) +43.7%, Cà Mau (96) −4.1%, Hải Phòng (31) −3.4%, Ninh Bình (37) −2.9%, Đà Nẵng (48) +2.8%, Đồng Tháp (82) −2.1%. Quảng Ninh (22, unchanged unit, no resolution figure) differs from NSO by −9.3% and is not reconciled |
-| Conclusion | The NSO and resolution areas agree. The differences come from the boundary polygons (dataset pinned at `8b78ba5`), not from the statistics. Polygons were not corrected. The cause in the polygons is not verified |
+| Conclusion | The NSO and resolution areas agree. The differences come from the boundary polygons (dataset pinned at `8b78ba5`), not from the statistics. Polygons were not corrected |
 
-The seven GIS gaps above 2% are pinned in `tests/test_geography.py` (`KNOWN_AREA_GAPS`).
+Cause of the polygon gaps (analysed 13 December 2026 with PostGIS on the imported polygons):
+
+| Evidence | Measured |
+|---|---|
+| Inland provinces | Every province without a coastline is within ±0.5% of its statistical area |
+| Provinces above 2% | All seven are coastal: Khánh Hòa, Quảng Ninh, Cà Mau, Hải Phòng, Đà Nẵng, Ninh Bình, Đồng Tháp. The two next largest (Vĩnh Long −1.6%, Hưng Yên +1.3%) are coastal too |
+| Khánh Hòa +43.8% (+3,744 km²) | The Trường Sa special zone polygon is 4,208 km² in 140 parts; its largest part is 231.7 km². The dataset draws reef and atoll outlines, not emergent land (the Trường Sa township land area is about 4 km² per Wikipedia, not verified). Without that polygon the province is 8,084 km², below the statistical 8,548 km² |
+| Đà Nẵng +2.9% (+346 km²) | The Hoàng Sa special zone polygon is 634 km² in 46 parts. Secondary sources give about 305 km² for the zone (not verified). Without the polygon the city is 11,552 km², below the statistical 11,840 km² |
+| Quảng Ninh −9.3%, Cà Mau −4.2%, Hải Phòng −3.4%, Ninh Bình −2.9%, Đồng Tháp −2.0% | The polygons are smaller than the statistical natural area, which also counts coastal water surface, tidal flats and islets. In Quảng Ninh the province polygon (5,642 km²) is even smaller than the sum of its own commune polygons (5,823 km²), so the province outline is more generalised than the commune outlines and drops islets |
+
+Conclusion: the gaps are a property of how the boundary dataset draws the sea, islands and reefs, not an error in the statistics. Population density uses the statistical area, so densities are not affected. The commune polygons are used only for distance and maps. No official per-zone area for Trường Sa or Hoàng Sa was found in the Resolution 1667/NQ-UBTVQH15 summaries, so the reef explanation is pinned by measurements, not by an official figure.
+
+The seven GIS gaps above 2% are pinned in `tests/test_geography.py` (`KNOWN_AREA_GAPS`). `test_positive_area_gaps_come_from_offshore_special_zones` checks that the Khánh Hòa and Đà Nẵng excess disappears without the special zone polygons, and `test_area_gaps_above_two_percent_are_exactly_the_known_coastal_set` fails if any other province crosses 2%.
 
 ## Summary
 

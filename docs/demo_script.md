@@ -6,7 +6,7 @@ Before the demo: database running, `alembic upgrade head`, `python -m app.etl al
 
 Say once at the start what is real and what is estimated: boundaries, province population (NSO 2025) and the 71 parks are real; commune population (WorldPop), workers per park, park areas from OpenStreetMap and rent per room are estimates, shown with "≈". Sources are in `docs/data_sources.md`, not on screen.
 
-1. "Bản đồ", national view. Density layer, legend, the panel on the right with the population total and the top 5. Hover a province, then click it: the panel shows its figures and its share of the national population.
+1. "Bản đồ", national view. Type "kinh bac" without accents in the search box: Kinh Bắc (Bắc Ninh) appears; press Enter to open it, then press "Bắc Ninh" in the panel to go back to the province. Density layer, legend, the panel on the right with the population total and the top 5. Hover a province, then click it: the panel shows its figures and its share of the national population.
 2. Bắc Ninh. Choose Bắc Ninh in "Khu vực". The 99 communes and wards appear. Tick "Khu công nghiệp" and "Nhà ở công nhân". Click a park: area, occupancy, ≈ workers and housing gap. The panel shows the "Nhà ở công nhân" section: demand, supply and gap for the locality.
 3. Housing gap layer. Switch to "Thiếu hụt nhà ở". Say how the gap is spread: nearer communes get more, none beyond the distance threshold.
 4. Investment score layer. Switch to "Điểm đầu tư" and click the darkest commune: its score, rank and the six-criteria radar under "Vì sao có điểm này".
