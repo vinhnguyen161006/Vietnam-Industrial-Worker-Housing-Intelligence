@@ -10,7 +10,7 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 | 4. Dashboard and data explorer | `feature/phase-4-dashboard-explorer` | Done |
 | 5. Decision support | `feature/phase-5-decision-support` | Done |
 | 6. Integration, testing, and documentation | `feature/phase-6-integration-testing` | Done (open items listed under Task 6) |
-| 7. Interface redesign | `feature/phase-7-ui-redesign` | Not started |
+| 7. Interface redesign | `feature/phase-7-ui-redesign` | Done (open items listed under Task 7) |
 | 8. Administrative foundation and communes | `feature/phase-8-communes` | Not started |
 | 9. Industrial parks, housing and price data | `feature/phase-9-parks-housing-data` | Not started |
 | 10. Access, demand and gap | `feature/phase-10-demand-gap` | Not started |
@@ -63,7 +63,7 @@ Branch: `feature/phase-3-interactive-map`
 - [x] Add Pydantic schemas, validation, and consistent error responses.
 - [x] Build the app layout: dark navy sidebar, topbar with title and data update info.
 - [x] Render the Vietnam map with Leaflet and the province boundary layer from the API.
-- [x] Support zoom and pan.
+fai- [x] Support zoom and pan.
 - [x] Highlight the selected province on click.
 - [x] Show a popup with basic province information.
 - [x] Add province search that centers and selects the province.
@@ -148,16 +148,22 @@ Branch: `feature/phase-7-ui-redesign`
 
 Direction: a map-first workspace in the style of ArcGIS Business Analyst (large map, side panel with the selected province profile, ranked list, comparison), with the open-data clarity of WorldPop (clean density choropleth, readable legend with unit and class breaks, source, year and licence always visible). Simpler than both. Keeps the dark navy sidebar, light content area and blue/teal accents unless the redesign finds a reason to change them.
 
-- [ ] Record design context for the redesign (users, tone, tokens) before editing.
-- [ ] Define colour and type tokens. Validate chart and choropleth palettes for contrast and colour-blind separation.
-- [ ] Redesign the shell: sidebar, topbar with search and data-update info, mobile menu.
-- [ ] Redesign the Map page as a workspace: map, province profile side panel (rank, population, density, source), layer and legend controls. Keep search, popup, layer toggle and URL state.
-- [ ] Restyle Overview, Population Analytics, Data Explorer, Decision Support and Province detail with the same tokens.
-- [ ] Restyle charts and tables. Keep units, labels, and the loading, empty and error states.
-- [ ] Check desktop and mobile layouts, keyboard focus and contrast.
-- [ ] Keep `pytest` and `npm run test:e2e` green. Change a spec only when a selector or visible text changed, and say why.
-- [ ] Split the ECharts chunk so `npm run build` prints no 500 KB warning (Task 6 open item).
-- [ ] Take screenshots of every page (desktop and mobile) under `docs/screenshots/` and link them from `README.md`.
+- [x] Record design context for the redesign (users, tone, tokens) before editing. `PRODUCT.md` written (users: lecturer grading the project, plus foreign investors). Impeccable `DESIGN.md` not written (see open items).
+- [x] Define colour and type tokens. `frontend/src/index.css`: navy, accent, `ink` neutrals (replaces `slate`), status colours, card radius and shadow. Choropleth is a 5-step teal sequential ramp. The `dataviz` validator's categorical checks (CVD, normal-vision ΔE) do not apply to a sequential ramp; lightness steps are monotonic by construction.
+- [x] Redesign the shell: sidebar keeps navy with a product subtitle and a screening disclaimer; topbar unchanged in behaviour; mobile menu unchanged.
+- [x] Redesign the Map page as a workspace: map beside a 340 px panel. With no province selected the panel ranks all 34 by the active layer; with one selected it shows the profile (population, density, area, unit type, ranks, sources, MOCK label when applicable). Search, popup, layer toggle and URL state kept.
+- [x] Restyle Overview, Population Analytics, Data Explorer, Decision Support and Province detail with the same tokens (colour and neutral swap; layouts unchanged).
+- [x] Restyle charts and tables. Chart colours come from `components/charts/theme.ts`. Units, labels and loading, empty and error states kept.
+- [ ] Check desktop and mobile layouts, keyboard focus and contrast. Screenshots checked by eye (map desktop, map mobile, popup width fixed). Focus ring added globally. No formal contrast audit and no keyboard walk-through yet.
+- [x] Keep `pytest` and `npm run test:e2e` green. `npm run test:e2e`: 44 of 44 (desktop and mobile). One failure was caused by a new sidebar line repeating the pinned disclaimer text in `decision.spec.ts`; the sidebar line was reworded, no spec changed. `pytest` not re-run: backend untouched.
+- [x] Split the ECharts chunk so `npm run build` prints no 500 KB warning (Task 6 open item). `vite.config.ts` uses `rolldownOptions.output.codeSplitting` groups: echarts 343 KB, zrender 180 KB, leaflet 164 KB, entry 316 KB (all minified).
+- [x] Take screenshots of every page (desktop and mobile) under `docs/screenshots/` and link them from `README.md`.
+
+Open items (Task 7):
+
+- The Impeccable finish review and `DESIGN.md` were not run. The concept-seed decision round was not run either: the Map workspace structure was chosen in the plan, not put to the user as a design round.
+- The province popup on the map repeats the profile panel. Kept because the e2e map spec tests it.
+- The density layer's lightest classes are close to the OpenStreetMap base colours. Readable in the screenshot, but not contrast-tested.
 
 Exit criteria: every page uses the same tokens, the map workspace shows province details beside the map, and all existing tests pass.
 

@@ -1,3 +1,4 @@
-export const CHOROPLETH_COLORS = ['#84b9f3', '#519ced', '#257de0', '#1b64be', '#0f4a96']
-export const NO_DATA_COLOR = '#e2e8f0'
+export const CHOROPLETH_COLORS = ['#d5efeb', '#8fd3c9', '#3aa798', '#17776c', '#0a4a44']
+export const NO_DATA_COLOR = '#f4f7fb'
 export const CHOROPLETH_CLASSES = CHOROPLETH_COLORS.length
+export const SELECTED_STROKE = '#0b1b33'
