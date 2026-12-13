@@ -110,7 +110,7 @@ Endpoints (documented with curl examples in `docs/api.md`): `/health`, `/data-so
 
 The user asked for a minimal, WorldPop-like interface with little text. Three tabs under a blue top bar (`frontend/src/layouts/AppLayout.tsx`):
 
-- **Bản đồ** (`/`, `MapPage`): full-screen Leaflet map on Esri World Light Gray tiles, layers population, density, housing gap and investment score, a region selector, park and housing overlays, a legend, and the floating `MapInfoPanel` (country, province or commune, with a population share donut and a criteria radar). URL params `province`, `commune`, `layer`, `overlays`.
+- **Bản đồ** (`/`, `MapPage`): full-screen Leaflet map on Esri World Light Gray tiles, `PlaceSearch` (provinces matched in the browser, communes through `/communes?q=` with `unaccent`; it covers the "Search" requirement of the assignment, keep it), layers population, density, housing gap and investment score, a region selector, park and housing overlays, a legend, and the floating `MapInfoPanel` (country, province or commune, with a population share donut and a criteria radar). URL params `province`, `commune`, `layer`, `overlays`.
 - **Phân tích** (`/analytics`): five different chart forms (treemap, log scatter, box plot, stacked supply and gap bars, lollipop), each in `ChartFrame` with a "Xem bảng" table view. Do not add repeated population or density bar charts.
 - **Chấm điểm** (`/scoring`): three top communes, weight presets and sliders, a collapsed "Giả định" section with the level D sliders, a ranking, and a commune detail with radar, plain-language reasons (`utils/scoringText.ts`) and tornado.
 

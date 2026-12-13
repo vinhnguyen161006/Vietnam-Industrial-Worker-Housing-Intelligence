@@ -8,6 +8,7 @@ import ChoroplethLegend from '../components/map/ChoroplethLegend'
 import CommuneLayer from '../components/map/CommuneLayer'
 import { CHOROPLETH_CLASSES, classColor, NO_DATA_COLOR, type Ramp, SELECTED_STROKE } from '../components/map/choropleth'
 import MapInfoPanel from '../components/map/MapInfoPanel'
+import PlaceSearch from '../components/map/PlaceSearch'
 import ProvinceMap from '../components/map/ProvinceMap'
 import PointLayer from '../components/map/PointLayer'
 import { useAsync } from '../hooks/useAsync'
@@ -100,6 +101,15 @@ export default function MapPage() {
     (code: string | null) =>
       update((next) => {
         if (code) next.set('commune', code)
+        else next.delete('commune')
+      }),
+    [update],
+  )
+  const selectPlace = useCallback(
+    (provinceCode: string, communeCode: string | null) =>
+      update((next) => {
+        next.set('province', provinceCode)
+        if (communeCode) next.set('commune', communeCode)
         else next.delete('commune')
       }),
     [update],
@@ -275,6 +285,9 @@ export default function MapPage() {
         aria-label="Lớp bản đồ"
         className="absolute left-3 right-3 top-3 z-[1000] rounded-xl bg-white/95 shadow-lg backdrop-blur md:right-auto md:w-64"
       >
+        <div className="px-3 pt-3">
+          <PlaceSearch provinces={provinceFeatures.map((f) => f.properties)} onSelect={selectPlace} />
+        </div>
         <button
           type="button"
           onClick={() => setControlsOpen((open) => !open)}
