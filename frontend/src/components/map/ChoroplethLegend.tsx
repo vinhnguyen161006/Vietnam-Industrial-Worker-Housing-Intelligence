@@ -20,18 +20,19 @@ export default function ChoroplethLegend({ breaks, hasNoData }: ChoroplethLegend
   })
 
   return (
-    <div className="absolute bottom-4 left-4 z-[1000] rounded-xl border border-slate-200 bg-white/95 p-3 text-xs text-slate-700 shadow-md">
-      <p className="mb-2 font-semibold text-slate-900">Population density (persons/km²)</p>
+    <div className="absolute bottom-4 left-4 z-[1000] rounded-xl border border-ink-200 bg-white/95 p-3 text-xs text-ink-700 shadow-card">
+      <p className="mb-1 font-semibold text-ink-900">Population density (persons/km²)</p>
+      <p className="mb-2 text-ink-500">Quantile classes, 5 bands</p>
       <ul className="flex flex-col gap-1">
         {classes.map((item) => (
           <li key={item.label} className="flex items-center gap-2">
-            <span className="inline-block h-3 w-5 rounded-sm" style={{ backgroundColor: item.color }} aria-hidden="true" />
+            <span className="inline-block h-3 w-5 rounded-sm border border-ink-200" style={{ backgroundColor: item.color }} aria-hidden="true" />
             <span>{item.label}</span>
           </li>
         ))}
         {hasNoData && (
           <li className="flex items-center gap-2">
-            <span className="inline-block h-3 w-5 rounded-sm" style={{ backgroundColor: NO_DATA_COLOR }} aria-hidden="true" />
+            <span className="inline-block h-3 w-5 rounded-sm border border-ink-300" style={{ backgroundColor: NO_DATA_COLOR }} aria-hidden="true" />
             <span>No data</span>
           </li>
         )}

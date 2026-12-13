@@ -19,11 +19,11 @@ export default function ProvincePopup({ provinceCode, position, onClose }: Provi
   return (
     <Popup
       position={position}
-      minWidth={260}
-      maxWidth={320}
+      minWidth={220}
+      maxWidth={280}
       eventHandlers={{ remove: onClose }}
     >
-      {detail.loading && <p className="text-sm text-slate-500">Loading province data...</p>}
+      {detail.loading && <p className="text-sm text-ink-500">Loading province data...</p>}
       {detail.error && (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-red-600">Could not load province data: {detail.error}</p>
@@ -44,28 +44,28 @@ export default function ProvincePopup({ provinceCode, position, onClose }: Provi
 function ProvinceFacts({ province }: { province: ProvinceDetail }) {
   const isMock = province.population_source?.data_status === 'mock' || province.geometry_source.data_status === 'mock'
   return (
-    <div className="text-sm text-slate-800">
-      <h3 className="font-semibold text-slate-900">{province.province_name}</h3>
-      <p className="text-xs text-slate-500">
+    <div className="text-sm text-ink-800">
+      <h3 className="font-semibold text-ink-900">{province.province_name}</h3>
+      <p className="text-xs text-ink-500">
         {province.province_name_en} · code {province.province_code} · {province.unit_type}
       </p>
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-        <dt className="text-slate-500">Population</dt>
+        <dt className="text-ink-500">Population</dt>
         <dd className="text-right font-medium">{formatInteger(province.population)}</dd>
-        <dt className="text-slate-500">Area</dt>
+        <dt className="text-ink-500">Area</dt>
         <dd className="text-right font-medium">{formatArea(province.area_km2)}</dd>
-        <dt className="text-slate-500">Density</dt>
+        <dt className="text-ink-500">Density</dt>
         <dd className="text-right font-medium">{formatDecimal(province.population_density)} people/km²</dd>
-        <dt className="text-slate-500">Statistical year</dt>
+        <dt className="text-ink-500">Statistical year</dt>
         <dd className="text-right font-medium">{province.statistical_year ?? '—'}</dd>
-        <dt className="text-slate-500">Administrative version</dt>
+        <dt className="text-ink-500">Administrative version</dt>
         <dd className="text-right font-medium">{province.administrative_version}</dd>
       </dl>
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-ink-500">
         Population source: {province.population_source?.source_name ?? 'none'}
         {province.population_source && ` (${province.population_source.data_status})`}
       </p>
-      <p className="mt-1 text-xs text-slate-500">
+      <p className="mt-1 text-xs text-ink-500">
         Boundary source: {province.geometry_source.source_name} ({province.geometry_source.data_status})
       </p>
       {isMock && <p className="mt-2 text-xs font-semibold text-amber-700">MOCK DATA: not official</p>}

@@ -73,18 +73,18 @@ export default function ProvinceSearch() {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-accent-500 focus:outline-none"
+        className="w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-accent-500 focus:outline-none"
       />
       {showDropdown && (
         <ul
           id="province-search-results"
           role="listbox"
-          className="absolute z-[1000] mt-1 max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
+          className="absolute z-[1000] mt-1 max-h-72 w-full overflow-auto rounded-lg border border-ink-200 bg-white py-1 text-sm shadow-lg"
         >
-          {provinces.loading && <li className="px-3 py-2 text-slate-500">Loading provinces...</li>}
+          {provinces.loading && <li className="px-3 py-2 text-ink-500">Loading provinces...</li>}
           {provinces.error && <li className="px-3 py-2 text-red-600">Search unavailable: {provinces.error}</li>}
           {provinces.data && matches.length === 0 && (
-            <li className="px-3 py-2 text-slate-500">No province found</li>
+            <li className="px-3 py-2 text-ink-500">No province found</li>
           )}
           {matches.map((province, index) => (
             <li
@@ -96,10 +96,10 @@ export default function ProvinceSearch() {
                 choose(province.province_code)
               }}
               onMouseEnter={() => setActive(index)}
-              className={`cursor-pointer px-3 py-2 ${index === active ? 'bg-accent-500 text-white' : 'text-slate-800'}`}
+              className={`cursor-pointer px-3 py-2 ${index === active ? 'bg-accent-500 text-white' : 'text-ink-800'}`}
             >
               {province.province_name}
-              <span className={`ml-2 text-xs ${index === active ? 'text-white/80' : 'text-slate-500'}`}>
+              <span className={`ml-2 text-xs ${index === active ? 'text-white/80' : 'text-ink-500'}`}>
                 {province.province_name_en} · {province.province_code}
               </span>
             </li>

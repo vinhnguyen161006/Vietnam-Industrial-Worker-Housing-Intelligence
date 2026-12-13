@@ -22,21 +22,21 @@ export default function ProvincePicker({ options, selected, onChange, max = MAX_
         return (
           <span
             key={code}
-            className="inline-flex items-center gap-2 rounded-full bg-accent-600/10 px-3 py-1 text-sm text-slate-800"
+            className="inline-flex items-center gap-2 rounded-full bg-accent-600/10 px-3 py-1 text-sm text-ink-800"
           >
             {name}
             <button
               type="button"
               aria-label={`Remove ${name}`}
               onClick={() => onChange(selected.filter((item) => item !== code))}
-              className="text-slate-500 hover:text-slate-900"
+              className="text-ink-500 hover:text-ink-900"
             >
               ×
             </button>
           </span>
         )
       })}
-      <label className="flex items-center gap-2 text-sm text-slate-600">
+      <label className="flex items-center gap-2 text-sm text-ink-600">
         <span className="sr-only">Add province to comparison</span>
         <select
           value=""
@@ -45,7 +45,7 @@ export default function ProvincePicker({ options, selected, onChange, max = MAX_
             const code = event.target.value
             if (code) onChange([...selected, code])
           }}
-          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm disabled:opacity-50"
+          className="rounded-lg border border-ink-300 bg-white px-2 py-1 text-sm disabled:opacity-50"
         >
           <option value="">{selected.length >= max ? `Maximum ${max} provinces` : 'Add a province…'}</option>
           {options

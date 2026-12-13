@@ -8,10 +8,10 @@ interface StatusPanelProps {
 }
 
 export default function StatusPanel({ tone = 'neutral', children, action, compact = false }: StatusPanelProps) {
-  const textClass = tone === 'error' ? 'text-red-600' : 'text-slate-600'
+  const textClass = tone === 'error' ? 'text-red-600' : 'text-ink-600'
   const sizeClass = compact ? 'min-h-[160px]' : 'h-full min-h-[320px]'
   return (
-    <div className={`flex ${sizeClass} flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center`}>
+    <div className={`flex ${sizeClass} flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-ink-300 bg-white p-6 text-center`}>
       <p className={`text-sm ${textClass}`}>{children}</p>
       {action && (
         <button
