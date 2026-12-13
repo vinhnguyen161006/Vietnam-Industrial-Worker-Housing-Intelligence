@@ -49,6 +49,42 @@ def test_gis_area_agrees_with_statistical_area(connection):
         assert gap < KNOWN_AREA_GAPS.get(code, 0.02), code
 
 
+def test_positive_area_gaps_come_from_offshore_special_zones(connection):
+    rows = connection.execute(
+        text(
+            """
+            SELECT p.province_code, s.area_km2::float AS stat_area,
+                   ST_Area(p.geometry::geography) / 1000000.0 AS gis_area,
+                   (SELECT sum(ST_Area(c.geometry::geography)) / 1000000.0 FROM communes c
+                    WHERE c.province_code = p.province_code AND c.unit_type = 'special_zone') AS zone_area
+            FROM provinces p
+            JOIN population_statistics s ON s.province_code = p.province_code
+            WHERE s.statistical_year = (SELECT max(statistical_year) FROM population_statistics)
+              AND p.province_code IN ('56', '48')
+            """
+        )
+    ).all()
+    assert len(rows) == 2
+    for code, stat_area, gis_area, zone_area in rows:
+        assert gis_area > stat_area, code
+        assert gis_area - zone_area < stat_area, code
+
+
+def test_area_gaps_above_two_percent_are_exactly_the_known_coastal_set(connection):
+    rows = connection.execute(
+        text(
+            """
+            SELECT p.province_code
+            FROM provinces p
+            JOIN population_statistics s ON s.province_code = p.province_code
+            WHERE s.statistical_year = (SELECT max(statistical_year) FROM population_statistics)
+              AND abs(ST_Area(p.geometry::geography) / 1000000.0 - s.area_km2::float) / s.area_km2::float >= 0.02
+            """
+        )
+    ).all()
+    assert {row[0] for row in rows} == set(KNOWN_AREA_GAPS)
+
+
 def test_label_point_lies_inside_every_province(connection):
     outside = connection.execute(
         text("SELECT count(*) FROM provinces WHERE NOT ST_Contains(geometry, ST_PointOnSurface(geometry))")

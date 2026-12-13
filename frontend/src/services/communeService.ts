@@ -9,6 +9,13 @@ export async function fetchCommunes(provinceCode: string): Promise<Page<CommuneS
   return response.data
 }
 
+export async function searchCommunes(query: string, limit = 8): Promise<Page<CommuneSummary>> {
+  const response = await api.get<Page<CommuneSummary>>('/communes', {
+    params: { q: query, page_size: limit, sort: 'name' },
+  })
+  return response.data
+}
+
 export async function fetchCommune(communeCode: string): Promise<CommuneDetail> {
   const response = await api.get<CommuneDetail>(`/communes/${communeCode}`)
   return response.data
