@@ -13,6 +13,22 @@ Pages:
 - **Decision Support**: min-max scores with adjustable weights and comparison.
 - **Province detail**: one province with its data sources and planned sections.
 
+The Map page is a workspace: the map sits beside a province profile (or a ranking of all provinces when none is selected). The design tokens are in `frontend/src/index.css`, and the product context is in `PRODUCT.md`.
+
+Screenshots (1440 × 900 desktop and 390 × 844 mobile) are in `docs/screenshots/`:
+
+| Page | Desktop | Mobile |
+|------|---------|--------|
+| Overview | `overview-desktop.png` | `overview-mobile.png` |
+| Map | `map-desktop.png` | `map-mobile.png` |
+| Map with a province selected | `map-province-desktop.png` | `map-province-mobile.png` |
+| Map, density layer | `map-density-desktop.png` | `map-density-mobile.png` |
+| Population Analytics | `population-desktop.png` | `population-mobile.png` |
+| Data Explorer | `explorer-desktop.png` | `explorer-mobile.png` |
+| Decision Support | `decision-desktop.png` | `decision-mobile.png` |
+| Province detail | `province-desktop.png` | `province-mobile.png` |
+| Not found | `notfound-desktop.png` | `notfound-mobile.png` |
+
 ## Requirements
 
 Versions used during development are in brackets.

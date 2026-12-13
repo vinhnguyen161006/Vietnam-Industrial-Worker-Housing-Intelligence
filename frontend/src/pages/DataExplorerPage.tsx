@@ -90,35 +90,35 @@ export default function DataExplorerPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium text-slate-600">
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-ink-200 bg-white p-4 shadow-sm">
+        <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium text-ink-600">
           Search provinces
           <input
             type="search"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Name or code, accents optional"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-accent-500 focus:outline-none"
+            className="rounded-lg border border-ink-300 px-3 py-2 text-sm text-ink-900 focus:border-accent-500 focus:outline-none"
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-ink-600">
           Unit type
           <select
             value={unit}
             onChange={(event) => update({ unit: event.target.value === 'all' ? null : event.target.value, page: null })}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            className="rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900"
           >
             <option value="all">All</option>
             <option value="province">Province</option>
             <option value="city">City</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-ink-600">
           Rows per page
           <select
             value={size}
             onChange={(event) => update({ size: event.target.value === '20' ? null : event.target.value, page: null })}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            className="rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900"
           >
             {PAGE_SIZES.map((option) => (
               <option key={option} value={option}>
@@ -140,7 +140,7 @@ export default function DataExplorerPage() {
           return (
             <>
               <PopulationTable items={data.items} sort={sort} order={order} onSort={handleSort} />
-              <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+              <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-600">
                 <p>
                   Page {data.page} of {pages} · {formatInteger(data.total)} provinces
                 </p>
@@ -149,7 +149,7 @@ export default function DataExplorerPage() {
                     type="button"
                     disabled={data.page <= 1}
                     onClick={() => update({ page: data.page - 1 <= 1 ? null : String(data.page - 1) })}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-50 disabled:opacity-40"
+                    className="rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-medium hover:bg-ink-50 disabled:opacity-40"
                   >
                     Previous
                   </button>
@@ -157,7 +157,7 @@ export default function DataExplorerPage() {
                     type="button"
                     disabled={data.page >= pages}
                     onClick={() => update({ page: String(data.page + 1) })}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-50 disabled:opacity-40"
+                    className="rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-medium hover:bg-ink-50 disabled:opacity-40"
                   >
                     Next
                   </button>
