@@ -2,15 +2,44 @@
 @import "leaflet/dist/leaflet.css";
 
 @theme {
+  --color-navy-950: #071426;
   --color-navy-900: #0b1b33;
   --color-navy-800: #12294a;
+  --color-navy-700: #1d3a63;
+  --color-accent-50: #f0fdfa;
+  --color-accent-100: #ccfbf1;
+  --color-accent-200: #99f6e4;
+  --color-accent-400: #2dd4bf;
   --color-accent-500: #0d9488;
   --color-accent-600: #0f766e;
+  --color-accent-700: #115e59;
+  --color-ink-50: #f4f7fb;
+  --color-ink-100: #e8edf5;
+  --color-ink-200: #d3dbe8;
+  --color-ink-300: #aab6c8;
+  --color-ink-400: #7d8ba1;
+  --color-ink-500: #5b6880;
+  --color-ink-600: #46536a;
+  --color-ink-700: #334057;
+  --color-ink-800: #1f2b40;
+  --color-ink-900: #0f1a2e;
+  --color-surface: #f4f6fa;
+  --color-danger-600: #b42318;
+  --color-warning-700: #92400e;
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 2px rgb(15 26 46 / 0.06), 0 1px 3px rgb(15 26 46 / 0.04);
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 body {
   margin: 0;
-  background-color: #f4f6f9;
-  color: #0f172a;
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background-color: var(--color-surface);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-500);
+  outline-offset: 2px;
 }

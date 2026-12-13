@@ -58,10 +58,10 @@ function ProvinceDetailContent({ provinceCode }: { provinceCode: string }) {
       >
         {(province) => (
           <>
-            <section className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <section className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
               <div>
-                <h2 className="text-2xl font-semibold text-slate-900">{province.province_name}</h2>
-                <p className="mt-1 text-sm text-slate-600">
+                <h2 className="text-2xl font-semibold text-ink-900">{province.province_name}</h2>
+                <p className="mt-1 text-sm text-ink-600">
                   {province.province_name_en} · code {province.province_code} · {province.unit_type} · administrative
                   version {province.administrative_version}
                 </p>
@@ -173,11 +173,11 @@ function SourcesCard({ province }: { province: ProvinceDetailData }) {
     province.population_source?.data_status === 'mock' || province.geometry_source.data_status === 'mock'
   return (
     <ChartCard title="Sources" description="Each dataset shows its provenance and status.">
-      <div className="flex flex-col gap-4 text-sm text-slate-700">
+      <div className="flex flex-col gap-4 text-sm text-ink-700">
         <SourceBlock label="Population" source={province.population_source} />
         <SourceBlock label="Boundary" source={province.geometry_source} />
         {isMock && <p className="text-xs font-semibold text-amber-700">MOCK DATA: not official</p>}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-ink-500">
           Label point (for the map popup): {province.label_point.lat.toFixed(4)}, {province.label_point.lng.toFixed(4)}
         </p>
       </div>
@@ -189,16 +189,16 @@ function SourceBlock({ label, source }: { label: string; source: SourceRef | nul
   if (!source) {
     return (
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-ink-500">{label}</p>
         <p>No source recorded.</p>
       </div>
     )
   }
   return (
     <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="font-medium text-slate-900">{source.source_name}</p>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs font-medium uppercase tracking-wide text-ink-500">{label}</p>
+      <p className="font-medium text-ink-900">{source.source_name}</p>
+      <p className="text-xs text-ink-500">
         {source.publisher} · statistical year {source.statistical_year} · administrative version{' '}
         {source.administrative_version} · status {source.data_status} · collected {source.collection_date}
       </p>

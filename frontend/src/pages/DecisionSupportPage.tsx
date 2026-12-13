@@ -96,19 +96,19 @@ export default function DecisionSupportPage() {
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2 rounded-2xl border border-accent-600/30 bg-accent-600/5 p-5">
-        <h2 className="text-sm font-semibold text-slate-900">Preliminary market screening score</h2>
-        <p className="text-sm text-slate-700">
+        <h2 className="text-sm font-semibold text-ink-900">Preliminary market screening score</h2>
+        <p className="text-sm text-ink-700">
           This score ranks provinces by population and population density only. It is not an investment feasibility
           assessment and must not be used alone for site or investment decisions.
         </p>
       </section>
 
-      <section className="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">Method</h2>
+      <section className="flex flex-col gap-5 rounded-2xl border border-ink-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-ink-900">Method</h2>
         <AsyncBlock state={ranking} loadingText="Calculating scores..." emptyText="No scores available." isEmpty={(data) => data.items.length === 0}>
           {(data) => (
-            <div className="flex flex-col gap-4 text-sm text-slate-700">
-              <p className="rounded-lg bg-slate-50 px-4 py-3 font-mono text-slate-900">
+            <div className="flex flex-col gap-4 text-sm text-ink-700">
+              <p className="rounded-lg bg-ink-50 px-4 py-3 font-mono text-ink-900">
                 Score = {formatDecimal(data.weights.population_weight)} × PopulationScore +{' '}
                 {formatDecimal(data.weights.density_weight)} × DensityScore
               </p>
@@ -119,7 +119,7 @@ export default function DecisionSupportPage() {
               <ul className="flex flex-col gap-1">
                 {data.indicators.map((indicator) => (
                   <li key={indicator.key}>
-                    <span className="font-medium text-slate-900">{SCORE_NAMES[indicator.key]}</span> uses{' '}
+                    <span className="font-medium text-ink-900">{SCORE_NAMES[indicator.key]}</span> uses{' '}
                     {indicator.label.toLowerCase()} ({indicator.unit}); national min{' '}
                     {formatIndicatorValue(indicator.key, indicator.min)}, max{' '}
                     {formatIndicatorValue(indicator.key, indicator.max)}.
@@ -131,7 +131,7 @@ export default function DecisionSupportPage() {
         </AsyncBlock>
 
         <div className="flex flex-wrap items-center gap-4">
-          <label htmlFor="population-weight" className="text-sm font-medium text-slate-900">
+          <label htmlFor="population-weight" className="text-sm font-medium text-ink-900">
             Population weight
           </label>
           <input
@@ -147,14 +147,14 @@ export default function DecisionSupportPage() {
             }}
             className="min-w-[200px] flex-1 accent-accent-600"
           />
-          <span className="text-sm tabular-nums text-slate-700">
+          <span className="text-sm tabular-nums text-ink-700">
             Population {populationWeight.toFixed(2)} · Density {(1 - populationWeight).toFixed(2)}
           </span>
           <button
             type="button"
             disabled={populationWeight === DEFAULT_WEIGHT}
             onClick={() => setParams({ wp: null })}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-700 hover:bg-ink-50 disabled:opacity-50"
           >
             Reset to 0.5 / 0.5
           </button>
@@ -162,20 +162,20 @@ export default function DecisionSupportPage() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-slate-900">Limits of population data</h3>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
+            <h3 className="text-sm font-semibold text-ink-900">Limits of population data</h3>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-ink-600">
               {LIMITATIONS.map((limitation) => (
                 <li key={limitation}>{limitation}</li>
               ))}
             </ul>
           </div>
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-slate-900">Indicators not included yet</h3>
+            <h3 className="text-sm font-semibold text-ink-900">Indicators not included yet</h3>
             <div className="grid grid-cols-2 gap-2">
               {PLANNED_INDICATORS.map((name) => (
-                <div key={name} className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm">
-                  <div className="font-medium text-slate-800">{name}</div>
-                  <div className="text-xs text-slate-500">Not available in the MVP</div>
+                <div key={name} className="rounded-lg border border-dashed border-ink-300 px-3 py-2 text-sm">
+                  <div className="font-medium text-ink-800">{name}</div>
+                  <div className="text-xs text-ink-500">Not available in the MVP</div>
                 </div>
               ))}
             </div>
@@ -183,8 +183,8 @@ export default function DecisionSupportPage() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">Ranking</h2>
+      <section className="flex flex-col gap-4 rounded-2xl border border-ink-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-ink-900">Ranking</h2>
         <AsyncBlock state={ranking} loadingText="Calculating scores..." emptyText="No scores available." isEmpty={(data) => data.items.length === 0}>
           {(data) => (
             <div className="grid gap-6 xl:grid-cols-[1fr_1.5fr]">
@@ -201,7 +201,7 @@ export default function DecisionSupportPage() {
               />
               <div className="overflow-x-auto">
                 <table className="min-w-full text-sm">
-                  <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+                  <thead className="text-left text-xs uppercase tracking-wide text-ink-500">
                     <tr>
                       <th scope="col" className="py-2 pr-3 font-medium">#</th>
                       <th scope="col" className="py-2 pr-3 font-medium">Province</th>
@@ -212,10 +212,10 @@ export default function DecisionSupportPage() {
                       <th scope="col" className="py-2 text-right font-medium">Score</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-ink-100">
                     {data.items.map((item) => (
                       <tr key={item.province_code}>
-                        <td className="py-1.5 pr-3 tabular-nums text-slate-500">{item.rank ?? '—'}</td>
+                        <td className="py-1.5 pr-3 tabular-nums text-ink-500">{item.rank ?? '—'}</td>
                         <td className="py-1.5 pr-3">
                           <Link to={`/provinces/${item.province_code}`} className="hover:text-accent-600 hover:underline">
                             {item.province_name}
@@ -245,8 +245,8 @@ export default function DecisionSupportPage() {
         </AsyncBlock>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">Comparison</h2>
+      <section className="flex flex-col gap-4 rounded-2xl border border-ink-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-ink-900">Comparison</h2>
         <ProvincePicker
           options={pickerOptions}
           selected={compare}
@@ -273,7 +273,7 @@ function ComparisonView({ data, onSelect }: { data: ScoreResponse; onSelect: (co
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+            <thead className="text-left text-xs uppercase tracking-wide text-ink-500">
               <tr>
                 <th scope="col" className="py-2 pr-4 font-medium">Indicator</th>
                 {data.items.map((item) => (
@@ -283,7 +283,7 @@ function ComparisonView({ data, onSelect }: { data: ScoreResponse; onSelect: (co
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-ink-100">
               <ComparisonRow
                 label={`Population (${populationInfo?.unit ?? 'persons'})`}
                 values={data.items.map((item) => formatInteger(item.indicators[POPULATION_KEY]?.value))}
@@ -336,7 +336,7 @@ function ComparisonView({ data, onSelect }: { data: ScoreResponse; onSelect: (co
 function ComparisonRow({ label, values, strong = false }: { label: string; values: string[]; strong?: boolean }) {
   return (
     <tr>
-      <th scope="row" className={`py-2 pr-4 text-left text-slate-900 ${strong ? 'font-semibold' : 'font-medium'}`}>
+      <th scope="row" className={`py-2 pr-4 text-left text-ink-900 ${strong ? 'font-semibold' : 'font-medium'}`}>
         {label}
       </th>
       {values.map((value, index) => (

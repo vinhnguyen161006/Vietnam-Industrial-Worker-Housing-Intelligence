@@ -28,9 +28,9 @@ const COLUMNS: ColumnDef[] = [
 
 export default function PopulationTable({ items, sort, order, onSort }: PopulationTableProps) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-2xl border border-ink-200 bg-white shadow-sm">
       <table className="min-w-full text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+        <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-500">
           <tr>
             {COLUMNS.map((column) => {
               const sorted = column.field !== null && column.field === sort
@@ -45,7 +45,7 @@ export default function PopulationTable({ items, sort, order, onSort }: Populati
                     <button
                       type="button"
                       onClick={() => onSort(column.field as SortField)}
-                      className="inline-flex items-center gap-1 hover:text-slate-900"
+                      className="inline-flex items-center gap-1 hover:text-ink-900"
                     >
                       {column.label}
                       <span aria-hidden="true">{sorted ? (order === 'asc' ? '▲' : '▼') : ''}</span>
@@ -58,17 +58,17 @@ export default function PopulationTable({ items, sort, order, onSort }: Populati
             })}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-ink-100">
           {items.map((item) => (
-            <tr key={item.province_code} className="cursor-pointer hover:bg-slate-50">
-              <td className="px-4 py-2 font-mono text-xs text-slate-600">{item.province_code}</td>
+            <tr key={item.province_code} className="cursor-pointer hover:bg-ink-50">
+              <td className="px-4 py-2 font-mono text-xs text-ink-600">{item.province_code}</td>
               <td className="px-4 py-2 font-medium">
-                <Link to={`/provinces/${item.province_code}`} className="text-slate-900 hover:text-accent-600 hover:underline">
+                <Link to={`/provinces/${item.province_code}`} className="text-ink-900 hover:text-accent-600 hover:underline">
                   {item.province_name}
                 </Link>
-                <span className="ml-2 text-xs text-slate-500">{item.province_name_en}</span>
+                <span className="ml-2 text-xs text-ink-500">{item.province_name_en}</span>
               </td>
-              <td className="px-4 py-2 capitalize text-slate-600">{item.unit_type}</td>
+              <td className="px-4 py-2 capitalize text-ink-600">{item.unit_type}</td>
               <td className="px-4 py-2 text-right tabular-nums">{formatInteger(item.population)}</td>
               <td className="px-4 py-2 text-right tabular-nums">{formatArea(item.area_km2)}</td>
               <td className="px-4 py-2 text-right tabular-nums">{formatDecimal(item.population_density)}</td>

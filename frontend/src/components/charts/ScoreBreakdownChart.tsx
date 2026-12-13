@@ -2,15 +2,16 @@ import type { EChartsOption } from 'echarts'
 import ReactEChartsCore from 'echarts-for-react/lib/core'
 
 import { echarts } from './echarts'
+import { CHART_GRID, CHART_SERIES, CHART_SURFACE, CHART_TEXT } from './theme'
 
 const formatPoints = (value: number) => value.toFixed(1)
 
-const POPULATION_COLOR = '#257de0'
-const DENSITY_COLOR = '#00b894'
-const TEXT_PRIMARY = '#334155'
-const TEXT_SECONDARY = '#64748b'
-const GRID_COLOR = '#e2e8f0'
-const SURFACE = '#ffffff'
+const POPULATION_COLOR = CHART_SERIES.population
+const DENSITY_COLOR = CHART_SERIES.density
+const TEXT_PRIMARY = CHART_TEXT.primary
+const TEXT_SECONDARY = CHART_TEXT.secondary
+const GRID_COLOR = CHART_GRID
+const SURFACE = CHART_SURFACE
 
 export interface BreakdownDatum {
   code: string

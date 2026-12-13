@@ -23,3 +23,8 @@ Thumbs.db
 
 data/raw/*.pdf
 data/raw/boundaries/
+
+# Impeccable working files
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/build/

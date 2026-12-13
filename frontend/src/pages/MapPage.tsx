@@ -5,7 +5,8 @@ import { useSearchParams } from 'react-router-dom'
 import StatusPanel from '../components/common/StatusPanel'
 import BoundaryLayer from '../components/map/BoundaryLayer'
 import ChoroplethLegend from '../components/map/ChoroplethLegend'
-import { CHOROPLETH_CLASSES, CHOROPLETH_COLORS, NO_DATA_COLOR } from '../components/map/choropleth'
+import { CHOROPLETH_CLASSES, CHOROPLETH_COLORS, NO_DATA_COLOR, SELECTED_STROKE } from '../components/map/choropleth'
+import MapSidePanel from '../components/map/MapSidePanel'
 import ProvinceMap from '../components/map/ProvinceMap'
 import ProvincePopup from '../components/map/ProvincePopup'
 import { useAsync } from '../hooks/useAsync'
@@ -14,8 +15,7 @@ import { fetchProvinceGeoJson } from '../services/provinceService'
 import type { ProvinceFeatureProperties } from '../types/province'
 import { classIndex, quantileBreaks } from '../utils/classify'
 
-const SELECTED_STROKE = '#0f766e'
-const BOUNDARY_STYLE: PathOptions = { color: '#1e3a5f', weight: 1, fillColor: '#93c5fd', fillOpacity: 0.25 }
+const BOUNDARY_STYLE: PathOptions = { color: '#1d3a63', weight: 1, fillColor: '#8fd3c9', fillOpacity: 0.25 }
 
 export default function MapPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -37,6 +37,15 @@ export default function MapPage() {
     },
     [setSearchParams],
   )
+
+  const clearProvince = useCallback(() => {
+    setClosedCode(null)
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous)
+      next.delete('province')
+      return next
+    })
+  }, [setSearchParams])
 
   const setLayer = useCallback(
     (value: 'boundaries' | 'density') => {
@@ -60,13 +69,14 @@ export default function MapPage() {
   )
   const breaks = useMemo(() => quantileBreaks(densities, CHOROPLETH_CLASSES), [densities])
   const hasNoData = (collection?.features ?? []).some((feature) => feature.properties.population_density === null)
+  const properties = useMemo(
+    () => (collection?.features ?? []).map((feature) => feature.properties),
+    [collection],
+  )
 
   const styleFor = useCallback(
-    (properties: ProvinceFeatureProperties, selected: boolean): PathOptions => {
-      const base: PathOptions =
-        layer === 'density'
-          ? densityStyle(properties.population_density, breaks)
-          : BOUNDARY_STYLE
+    (item: ProvinceFeatureProperties, selected: boolean): PathOptions => {
+      const base: PathOptions = layer === 'density' ? densityStyle(item.population_density, breaks) : BOUNDARY_STYLE
       return selected ? { ...base, color: SELECTED_STROKE, weight: 3 } : base
     },
     [layer, breaks],
@@ -92,39 +102,52 @@ export default function MapPage() {
   const sourceNames = (sources.data ?? []).map((source) => source.source_name)
 
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Map layer">
-        <LayerButton active={layer === 'boundaries'} onClick={() => setLayer('boundaries')}>
-          Boundaries
-        </LayerButton>
-        <LayerButton active={layer === 'density'} onClick={() => setLayer('density')}>
-          Population density
-        </LayerButton>
+    <section className="flex flex-col gap-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Map layer">
+            <LayerButton active={layer === 'boundaries'} onClick={() => setLayer('boundaries')}>
+              Boundaries
+            </LayerButton>
+            <LayerButton active={layer === 'density'} onClick={() => setLayer('density')}>
+              Population density
+            </LayerButton>
+          </div>
+          <div className="relative h-[60vh] min-h-[420px] overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-card lg:h-[calc(100vh-15rem)]">
+            <ProvinceMap>
+              <BoundaryLayer
+                data={collection}
+                getId={(item) => item.province_code}
+                selectedId={selectedCode}
+                onSelect={selectProvince}
+                styleFor={styleFor}
+              />
+              {selected && closedCode !== selected.properties.province_code && (
+                <ProvincePopup
+                  key={selected.properties.province_code}
+                  provinceCode={selected.properties.province_code}
+                  position={[selected.properties.label_point.lat, selected.properties.label_point.lng]}
+                  onClose={() => setClosedCode(selected.properties.province_code)}
+                />
+              )}
+            </ProvinceMap>
+            {layer === 'density' && <ChoroplethLegend breaks={breaks} hasNoData={hasNoData} />}
+          </div>
+          <p className="text-xs text-ink-500">
+            CRS: EPSG:4326 (WGS84). Boundaries: MIT (thanglequoc/vietnamese-provinces-database). Base map: © OpenStreetMap
+            contributors (ODbL). {collection.features.length} provinces.
+            {sourceNames.length > 0 && ` Sources: ${sourceNames.join('; ')}.`}
+          </p>
+        </div>
+        <MapSidePanel
+          properties={properties}
+          layer={layer}
+          breaks={breaks}
+          selectedCode={selected ? selected.properties.province_code : null}
+          onSelect={selectProvince}
+          onClear={clearProvince}
+        />
       </div>
-      <div className="relative h-[calc(100vh-14rem)] min-h-[480px]">
-        <ProvinceMap>
-          <BoundaryLayer
-            data={collection}
-            getId={(properties) => properties.province_code}
-            selectedId={selectedCode}
-            onSelect={selectProvince}
-            styleFor={styleFor}
-          />
-          {selected && closedCode !== selected.properties.province_code && (
-            <ProvincePopup
-              key={selected.properties.province_code}
-              provinceCode={selected.properties.province_code}
-              position={[selected.properties.label_point.lat, selected.properties.label_point.lng]}
-              onClose={() => setClosedCode(selected.properties.province_code)}
-            />
-          )}
-        </ProvinceMap>
-        {layer === 'density' && <ChoroplethLegend breaks={breaks} hasNoData={hasNoData} />}
-      </div>
-      <p className="text-xs text-slate-500">
-        CRS: EPSG:4326 (WGS84). {collection.features.length} provinces.
-        {sourceNames.length > 0 && ` Sources: ${sourceNames.join('; ')}.`}
-      </p>
     </section>
   )
 }
@@ -148,7 +171,7 @@ function LayerButton({ active, onClick, children }: { active: boolean; onClick: 
       aria-pressed={active}
       onClick={onClick}
       className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-        active ? 'bg-accent-600 text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+        active ? 'bg-accent-600 text-white' : 'border border-ink-300 bg-white text-ink-700 hover:bg-ink-50'
       }`}
     >
       {children}

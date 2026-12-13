@@ -28,8 +28,11 @@ export default function AppLayout() {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 flex-col bg-navy-900 text-slate-200 md:flex">
-        <div className="px-6 py-5 text-lg font-semibold tracking-wide text-white">VIWHI</div>
+      <aside className="hidden w-60 shrink-0 flex-col bg-navy-900 text-ink-200 md:flex">
+        <div className="px-6 pb-6 pt-6">
+          <p className="text-lg font-semibold tracking-wide text-white">VIWHI</p>
+          <p className="mt-1 text-xs leading-snug text-ink-300">Worker housing market screening</p>
+        </div>
         <nav aria-label="Main" className="flex flex-col gap-1 px-3">
           {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClass}>
@@ -37,21 +40,24 @@ export default function AppLayout() {
             </NavLink>
           ))}
         </nav>
+        <p className="mt-auto border-t border-navy-700 px-6 py-5 text-xs leading-relaxed text-ink-300">
+          Population data only. Check each source and year before use.
+        </p>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-ink-200 bg-white px-6 py-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
               aria-expanded={menuOpen}
               aria-controls="mobile-nav"
               onClick={() => setMenuOpen((open) => !open)}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 md:hidden"
+              className="rounded-lg border border-ink-300 px-3 py-1.5 text-sm font-medium text-ink-700 md:hidden"
             >
               Menu
             </button>
             <div className="flex flex-col">
-              <h1 className="text-base font-semibold text-slate-900">{current.title}</h1>
+              <h1 className="text-base font-semibold text-ink-900">{current.title}</h1>
               <DataUpdateInfo />
             </div>
           </div>
@@ -61,7 +67,7 @@ export default function AppLayout() {
           <nav
             id="mobile-nav"
             aria-label="Main"
-            className="flex flex-col gap-1 bg-navy-900 p-3 text-slate-200 md:hidden"
+            className="flex flex-col gap-1 bg-navy-900 p-3 text-ink-200 md:hidden"
           >
             {navItems.map((item) => (
               <NavLink
