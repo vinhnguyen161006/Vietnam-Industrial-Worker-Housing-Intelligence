@@ -24,6 +24,7 @@ Every dataset row points to a source. Unique on `(source_name, statistical_year)
 | collection_date | date | Date the data was downloaded |
 | data_status | varchar(16) | CHECK in `official`, `derived`, `mock` |
 | notes | text | Nullable |
+| confidence_level | varchar(1) | Nullable. CHECK in `A`, `B`, `C`, `D` (see Confidence levels) |
 
 ### provinces
 
@@ -57,6 +58,57 @@ One row per province, year and source.
 | created_at | timestamptz | |
 
 Unique on `(province_code, statistical_year, source_id)`. Re-running the import updates this row and does not add a new one.
+
+### communes
+
+One row per commune or ward of the 2025 structure (3,321 rows). Keyed on `commune_code`, the five-digit code from the boundary dataset.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | integer PK | |
+| commune_code | varchar(5) | Unique |
+| province_code | varchar(2) FK | references `provinces.province_code`, ON DELETE RESTRICT, indexed |
+| commune_name, commune_name_en | varchar(255) | Vietnamese and English names |
+| unit_type | varchar(16) | CHECK in `commune`, `ward`, `special_zone` |
+| administrative_version | varchar(16) | `2025-07-01` |
+| geometry | geometry(MultiPolygon, 4326) | GiST index `idx_communes_geometry` |
+| gis_area_km2 | numeric(12,2) | Area of the boundary polygon, not a statistical area |
+| population | bigint | Nullable. Null until a verified commune population is loaded. CHECK > 0 when set |
+| population_year | integer | Reference year of `population` |
+| population_source_id | integer FK | references `data_sources.id`, ON DELETE RESTRICT, nullable |
+| geometry_source_id | integer FK | references `data_sources.id`, ON DELETE RESTRICT |
+| confidence_level | varchar(1) | Level of `population`. CHECK in `A`, `B`, `C`, `D`. Nullable |
+| created_at, updated_at | timestamptz | |
+
+Population density for a commune is `population / gis_area_km2`, computed when read. Commune population is never summed into `population_statistics`.
+
+### administrative_history
+
+Records each change of unit type or code between two administrative versions, with the source. Empty under the current single version (`2025-07-01`). Unique on `(level, code, from_version, to_version)`. CHECK on `level` in `province`, `commune`.
+
+### data_quality
+
+Results of the import checks. One row per `(check_name, scope)`, overwritten on each import so the table always shows the last run.
+
+| Column | Type | Notes |
+|---|---|---|
+| check_name | varchar(64) | `commune_total`, `commune_count`, `population_reconciliation` |
+| scope | varchar(32) | `national` or `province:XX` |
+| status | varchar(8) | CHECK in `pass`, `warn`, `fail` |
+| observed, expected, threshold | numeric | Nullable |
+| message | text | Human-readable reason |
+| run_at | timestamptz | |
+
+`population_reconciliation` compares the sum of commune population with the province total and warns when the deviation is above 5%. It also warns when no verified commune population is loaded for a locality.
+
+### Confidence levels
+
+| Level | Meaning |
+|---|---|
+| A | Official at the level needed (boundaries, codes, province areas) |
+| B | Published by an authority at an aggregate level |
+| C | Estimated by allocation (for example WorldPop sums) |
+| D | User assumption |
 
 ## Relationships
 

@@ -93,13 +93,15 @@ State lives in the URL wherever a user would want to share or return to it: map 
 |---|---|
 | Add a table keyed by province (for example industrial parks) | New model with a foreign key to `provinces.province_code`, new Alembic migration, new service and route. Document in `docs/database.md` |
 | Add a scoring indicator (industrial zones, worker demand, housing supply, accessibility) | One entry in `INDICATORS` in `services/scoring.py`, one weight field in `ScoreWeights`, a column source in `decision_support_service.score_provinces`. The weights must still sum to 1 |
-| Add commune or ward boundaries | Store in a new table with its own `level` column. Reuse `gis/geojson.py` with a different source table. The province layer stays unchanged |
+| Add commune or ward boundaries | Done in Task 8: `communes` table keyed on `commune_code`, served by `/communes` and `/geojson/communes?province=`. The province layer is unchanged |
 | Add a population year | Import with a new `statistical_year`. Every population endpoint accepts `year` and the rankings and overview use the latest year unless told otherwise |
 | Replace mock data | Mock rows must carry `data_status = 'mock'`. The API surfaces this through `has_mock_data`, and the UI shows a MOCK DATA label |
 
 ## Known limits
 
 - The boundary and population sources are `derived`. Seven province areas differ from the statistical areas by more than 2%. See `docs/data_sources.md`.
-- The ECharts chunk is about 530 KB minified. It is shared by the pages that draw charts.
+- The ECharts chunk is split: echarts about 343 KB and zrender about 180 KB minified. Both load only on pages that draw charts.
 - The MVP has no authentication and no write endpoints.
 - The administrative version is 2025-07-01. Later changes are not applied.
+- Commune population for the 308 units of Bắc Ninh, Hải Phòng and Đồng Nai is a WorldPop estimate (level C). The other 3,013 communes show `no data`. No official commune table was found (see `docs/data_sources.md`, section 5).
+- Four commune label points lie outside their province polygon in the source data. Pinned in tests, cause not verified.

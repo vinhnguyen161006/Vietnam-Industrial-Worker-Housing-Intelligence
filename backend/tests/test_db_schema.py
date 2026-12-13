@@ -128,3 +128,78 @@ def test_population_row_without_province_is_rejected(session):
     with pytest.raises(IntegrityError):
         session.commit()
     session.rollback()
+
+
+def test_commune_unknown_unit_type_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE communes SET unit_type = 'district' WHERE commune_code = '07210'"))
+        session.commit()
+    session.rollback()
+
+
+def test_duplicate_commune_code_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE communes SET commune_code = '07210' WHERE commune_code = '07228'"))
+        session.commit()
+    session.rollback()
+
+
+def test_unknown_commune_confidence_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE communes SET confidence_level = 'Z' WHERE commune_code = '07210'"))
+        session.commit()
+    session.rollback()
+
+
+def test_non_positive_commune_population_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE communes SET population = 0 WHERE commune_code = '07210'"))
+        session.commit()
+    session.rollback()
+
+
+def test_province_with_communes_cannot_be_deleted(session):
+    with pytest.raises(IntegrityError):
+        session.execute(text("DELETE FROM provinces WHERE province_code = '24'"))
+        session.commit()
+    session.rollback()
+
+
+def test_commune_without_province_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE communes SET province_code = '99' WHERE commune_code = '07210'"))
+        session.commit()
+    session.rollback()
+
+
+def test_unknown_quality_status_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(
+            text("INSERT INTO data_quality (check_name, scope, status, message) VALUES ('test', 'national', 'bad', 'x')")
+        )
+        session.commit()
+    session.rollback()
+
+
+def test_duplicate_quality_check_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(
+            text(
+                "INSERT INTO data_quality (check_name, scope, status, message) "
+                "VALUES ('commune_total', 'national', 'pass', 'duplicate')"
+            )
+        )
+        session.commit()
+    session.rollback()
+
+
+def test_unknown_history_level_is_rejected(session):
+    with pytest.raises(IntegrityError):
+        session.execute(
+            text(
+                "INSERT INTO administrative_history (level, code, from_version, to_version, change_type, source_id) "
+                "SELECT 'district', '01', '2025-07-01', '2026-09-20', 'identity', min(id) FROM data_sources"
+            )
+        )
+        session.commit()
+    session.rollback()

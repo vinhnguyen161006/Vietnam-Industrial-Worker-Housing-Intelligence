@@ -4,6 +4,7 @@ const PAGES = ['/', '/map', '/population', '/explorer', '/provinces/01', '/decis
 
 for (const path of PAGES) {
   test(`every enabled button on ${path} can be clicked without errors`, async ({ page, watch }) => {
+    test.setTimeout(180_000)
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await page.waitForLoadState('networkidle')

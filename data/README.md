@@ -13,11 +13,11 @@ Run every command from `backend/` with the virtual environment active and `backe
 
 | Step | Reads | Writes |
 |---|---|---|
-| download | Pinned boundary commit, NSO PDF | `data/raw/boundaries/` (GeoJSON, units JSON, `manifest.json`), `data/raw/nso_statistical_yearbook_2025.pdf` |
-| transform | `data/raw/boundaries/`, `data/raw/nso_population_2025_by_former_province.csv`, `data/processed/province_mapping_2025.csv` | `data/processed/provinces_2025.geojson`, `data/processed/population_2025.csv`, `data/geojson/provinces_2025.geojson` |
-| import | Processed files (after validation) | `data_sources`, `provinces`, `population_statistics` |
+| download | Pinned boundary commit, NSO PDF | `data/raw/boundaries/` (province GeoJSON, units JSON, 3,321 ward GeoJSON under `wards/<province_code>/`, `manifest.json`), `data/raw/nso_statistical_yearbook_2025.pdf` |
+| transform | `data/raw/boundaries/`, `data/raw/nso_population_2025_by_former_province.csv`, `data/processed/province_mapping_2025.csv` | `data/processed/provinces_2025.geojson`, `data/processed/population_2025.csv`, `data/geojson/provinces_2025.geojson`, `data/processed/communes_2025.geojson` (git-ignored, about 190 MB) |
+| import | Processed files and optional `data/raw/commune_population/commune_population.csv` (after validation) | `data_sources`, `provinces`, `population_statistics`, `communes`, `data_quality` |
 
-`import` is idempotent. Re-running it updates existing rows and creates no duplicates.
+`import` is idempotent. Re-running it updates existing rows and creates no duplicates. After each import it prints every check that is not `pass`. Commune population is only loaded from the optional CSV. Without it, all communes show `no data`.
 
 Folders:
 
