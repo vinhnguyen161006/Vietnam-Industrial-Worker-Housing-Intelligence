@@ -28,3 +28,6 @@ data/raw/boundaries/
 .impeccable/review/
 .impeccable/mocks/
 .impeccable/build/
+
+data/processed/communes_2025.geojson
+data/raw/worldpop/

@@ -48,3 +48,44 @@ def province_feature_collection(db: Session, tolerance: float, precision: int) -
         text(PROVINCE_FEATURE_COLLECTION_SQL),
         {"tolerance": tolerance, "precision": precision},
     ).scalar_one()
+
+
+COMMUNE_FEATURE_COLLECTION_SQL = """
+SELECT json_build_object(
+    'type', 'FeatureCollection',
+    'features', COALESCE(json_agg(features.feature ORDER BY features.code), '[]'::json)
+) AS collection
+FROM (
+    SELECT
+        c.commune_code AS code,
+        json_build_object(
+            'type', 'Feature',
+            'properties', json_build_object(
+                'commune_code', c.commune_code,
+                'commune_name', c.commune_name,
+                'unit_type', c.unit_type,
+                'province_code', c.province_code,
+                'population', c.population,
+                'population_density', CASE
+                    WHEN c.population IS NULL THEN NULL
+                    ELSE c.population::float8 / c.gis_area_km2::float8
+                END
+            ),
+            'geometry', CAST(
+                ST_AsGeoJSON(
+                    ST_SimplifyPreserveTopology(c.geometry, CAST(:tolerance AS double precision)),
+                    CAST(:precision AS integer)
+                ) AS json
+            )
+        ) AS feature
+    FROM communes c
+    WHERE c.province_code = :province
+) AS features
+"""
+
+
+def commune_feature_collection(db: Session, province: str, tolerance: float, precision: int) -> dict[str, Any]:
+    return db.execute(
+        text(COMMUNE_FEATURE_COLLECTION_SQL),
+        {"province": province, "tolerance": tolerance, "precision": precision},
+    ).scalar_one()

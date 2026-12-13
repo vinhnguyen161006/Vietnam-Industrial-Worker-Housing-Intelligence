@@ -38,6 +38,10 @@ Every request example below was run against the imported 2025 data. Response bod
 | GET | `/decision-support/rankings` | Preliminary screening scores for all provinces |
 | POST | `/decision-support/compare` | Scores for 2 to 5 selected provinces |
 | GET | `/data-sources` | Every registered data source with provenance |
+| GET | `/communes` | Paginated list of the 3,321 communes and wards, filter by `province` and `q` |
+| GET | `/communes/{commune_code}` | One commune or ward with its sources and label point |
+| GET | `/geojson/communes` | Commune boundaries of one province as a GeoJSON FeatureCollection |
+| GET | `/quality` | Import data quality checks, filter by `scope` |
 
 ## GET /health
 
@@ -103,6 +107,66 @@ curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/geojson/p
 ```
 
 The first call returns `200`. The second returns `422` with `location` `["query","tolerance"]`.
+
+## GET /communes
+
+Paginated list of the 3,321 communes and wards of the 2025 structure. Commune population is `null` until a verified source is loaded; `population_status` is then `no data`.
+
+| Parameter | Type | Default | Rules |
+|---|---|---|---|
+| `province` | string | none | Two digits. Unknown code returns 404 |
+| `q` | string | none | Up to 100 characters. Matches name (accent-insensitive) or code |
+| `page` | int | 1 | At least 1 |
+| `page_size` | int | 50 | 1 to 500 |
+| `sort` | string | `code` | `code`, `name`, or `density` (population per km² of GIS area, highest first; communes without population last) |
+
+```bash
+curl -s "http://localhost:8000/api/v1/communes?province=24&page_size=1"
+```
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/communes?province=99"
+```
+
+The first call returns `total` 99 with one item (`commune_code` 07210, `unit_type` `ward`, `population_status` `no data`). The second returns `404`.
+
+## GET /communes/{commune_code}
+
+One commune or ward, with `label_point`, `population_source` (null when no population is loaded) and `geometry_source`.
+
+```bash
+curl -s "http://localhost:8000/api/v1/communes/07210"
+```
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/communes/123"
+```
+
+The first call returns `200`. The second returns `422` (code must be five digits). An unknown five-digit code returns `404`.
+
+## GET /geojson/communes
+
+Commune boundaries of one province as a FeatureCollection. `province` is required.
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/geojson/communes?province=75"
+```
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/geojson/communes"
+```
+
+The first call returns `200`. The second returns `422`.
+
+## GET /quality
+
+Results of the last import checks. `scope` filters by `national` or `province:XX`.
+
+```bash
+curl -s "http://localhost:8000/api/v1/quality?scope=province:24"
+```
+
+Returns `commune_count` (pass, observed 99) and `population_reconciliation` (warn, no verified commune population loaded).
 
 ## GET /population
 

@@ -1,0 +1,101 @@
+from datetime import datetime, timezone
+
+import pandas as pd
+import pytest
+
+from app.etl.communes import POPULATION_COLUMNS, load_commune_population, ward_records
+from app.etl.quality import build_quality_checks
+from app.etl.validation import EXPECTED_COMMUNE_COUNTS, ValidationError, check_unique_codes
+
+RUN_AT = datetime(2026, 12, 13, tzinfo=timezone.utc)
+
+
+def synthetic_communes() -> pd.DataFrame:
+    rows = []
+    for code, count in EXPECTED_COMMUNE_COUNTS.items():
+        for index in range(count):
+            rows.append({"commune_code": f"{code}{index:03d}", "province_code": code})
+    return pd.DataFrame(rows)
+
+
+def test_ward_records_map_labels_to_unit_types():
+    units = [
+        {
+            "Code": "24",
+            "Wards": [
+                {"Code": "07210", "Name": "Bắc Giang", "NameEn": "Bac Giang", "CodeName": "bac_giang", "AdministrativeUnitShortNameEn": "Ward"},
+                {"Code": "07300", "Name": "Xã A", "NameEn": "Xa A", "CodeName": "xa_a", "AdministrativeUnitShortNameEn": "Commune"},
+                {"Code": "07400", "Name": "Đặc khu B", "NameEn": "Special B", "CodeName": "dac_khu_b", "AdministrativeUnitShortNameEn": "Special administrative region"},
+            ],
+        }
+    ]
+    records = ward_records(units)
+    assert [record["unit_type"] for record in records] == ["ward", "commune", "special_zone"]
+    assert {record["province_code"] for record in records} == {"24"}
+    assert records[0]["commune_code"] == "07210"
+
+
+def test_unique_codes_reject_duplicates():
+    with pytest.raises(ValidationError, match="duplicate"):
+        check_unique_codes(["07210", "07210"])
+
+
+def test_quality_checks_pass_when_counts_match_and_population_reconciles():
+    communes = synthetic_communes()
+    population = pd.DataFrame(
+        {"province_code": ["24", "31", "75"], "population": [1_000_000, 2_000_000, 3_000_000]}
+    )
+    commune_population = pd.DataFrame(
+        {
+            "commune_code": [code for code in communes["commune_code"] if code.startswith("24")],
+            "population": [1_000_000 // 99] * 99,
+        }
+    )
+    commune_population.loc[0, "population"] += 1_000_000 - commune_population["population"].sum()
+    rows = build_quality_checks(communes, commune_population, population, RUN_AT)
+    by_key = {(row["check_name"], row["scope"]): row for row in rows}
+    assert by_key[("commune_count", "province:24")]["status"] == "pass"
+    assert by_key[("commune_count", "province:31")]["observed"] == 114
+    assert by_key[("commune_total", "national")]["status"] == "fail"
+    assert by_key[("population_reconciliation", "province:24")]["status"] == "pass"
+
+
+def test_quality_warns_when_commune_population_deviates_above_five_percent():
+    communes = synthetic_communes()
+    population = pd.DataFrame({"province_code": ["24", "31", "75"], "population": [1_000_000, 1_000_000, 1_000_000]})
+    commune_population = pd.DataFrame({"commune_code": ["24000"], "population": [1_100_000]})
+    rows = build_quality_checks(communes, commune_population, population, RUN_AT)
+    deviation = next(row for row in rows if row["check_name"] == "population_reconciliation" and row["scope"] == "province:24")
+    assert deviation["status"] == "warn"
+    assert deviation["observed"] == pytest.approx(0.1)
+
+
+def test_quality_warns_when_no_commune_population_is_loaded():
+    communes = synthetic_communes()
+    population = pd.DataFrame({"province_code": ["24", "31", "75"], "population": [1, 1, 1]})
+    empty = pd.DataFrame(columns=POPULATION_COLUMNS)
+    rows = build_quality_checks(communes, empty, population, RUN_AT)
+    statuses = {row["scope"]: row["status"] for row in rows if row["check_name"] == "population_reconciliation"}
+    assert statuses == {"province:24": "warn", "province:31": "warn", "province:75": "warn"}
+
+
+def test_missing_population_file_yields_empty_frame(tmp_path):
+    frame = load_commune_population(tmp_path / "absent.csv", {"24000"})
+    assert frame.empty
+    assert list(frame.columns) == POPULATION_COLUMNS
+
+
+def test_population_file_with_unknown_commune_is_rejected(tmp_path):
+    path = tmp_path / "commune_population.csv"
+    row = "99999,1000,2025,Test source,Publisher,https://example.org,2026-12-13,CC BY 4.0,B,official,Test,CSV,"
+    path.write_text(",".join(POPULATION_COLUMNS) + "\n" + row + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown commune codes"):
+        load_commune_population(path, {"24000"})
+
+
+def test_population_file_with_invalid_confidence_is_rejected(tmp_path):
+    path = tmp_path / "commune_population.csv"
+    row = "24000,1000,2025,Test source,Publisher,https://example.org,2026-12-13,CC BY 4.0,Z,official,Test,CSV,"
+    path.write_text(",".join(POPULATION_COLUMNS) + "\n" + row + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="confidence_level"):
+        load_commune_population(path, {"24000"})

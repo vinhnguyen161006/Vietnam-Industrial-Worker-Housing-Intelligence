@@ -6,6 +6,7 @@ export interface SourceRef {
   administrative_version: string
   data_status: 'official' | 'derived' | 'mock'
   collection_date: string
+  license: string | null
 }
 
 export interface DataSourceItem extends SourceRef {

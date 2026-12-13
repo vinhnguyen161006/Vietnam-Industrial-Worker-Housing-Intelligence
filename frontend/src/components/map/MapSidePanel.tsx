@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAsync } from '../../hooks/useAsync'
@@ -6,24 +7,45 @@ import type { ProvinceFeatureProperties } from '../../types/province'
 import { formatArea, formatInteger } from '../../utils/format'
 import { classIndex } from '../../utils/classify'
 import { CHOROPLETH_COLORS } from './choropleth'
+import CommunePanel from './CommunePanel'
 
 interface MapSidePanelProps {
   properties: ProvinceFeatureProperties[]
   layer: 'boundaries' | 'density'
   breaks: number[]
   selectedCode: string | null
+  selectedCommune: string | null
   onSelect: (code: string) => void
   onClear: () => void
+  onSelectCommune: (code: string) => void
+  onClearCommune: () => void
 }
 
-export default function MapSidePanel({ properties, layer, breaks, selectedCode, onSelect, onClear }: MapSidePanelProps) {
+export default function MapSidePanel({
+  properties,
+  layer,
+  breaks,
+  selectedCode,
+  selectedCommune,
+  onSelect,
+  onClear,
+  onSelectCommune,
+  onClearCommune,
+}: MapSidePanelProps) {
   return (
     <aside
       aria-label="Province panel"
       className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-card lg:h-[calc(100vh-15rem)]"
     >
       {selectedCode ? (
-        <ProvinceProfile key={selectedCode} code={selectedCode} onClose={onClear} />
+        <ProvinceProfile key={selectedCode} code={selectedCode} onClose={onClear}>
+          <CommunePanel
+            provinceCode={selectedCode}
+            communeCode={selectedCommune}
+            onSelect={onSelectCommune}
+            onClose={onClearCommune}
+          />
+        </ProvinceProfile>
       ) : (
         <Ranking properties={properties} layer={layer} breaks={breaks} onSelect={onSelect} />
       )}
@@ -31,7 +53,7 @@ export default function MapSidePanel({ properties, layer, breaks, selectedCode, 
   )
 }
 
-function ProvinceProfile({ code, onClose }: { code: string; onClose: () => void }) {
+function ProvinceProfile({ code, onClose, children }: { code: string; onClose: () => void; children?: ReactNode }) {
   const detail = useAsync(() => fetchProvince(code), [code])
 
   return (
@@ -103,6 +125,7 @@ function ProvinceProfile({ code, onClose }: { code: string; onClose: () => void 
           </Link>
         </div>
       )}
+      {children}
     </div>
   )
 }
