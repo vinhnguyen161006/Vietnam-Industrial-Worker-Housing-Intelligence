@@ -89,10 +89,12 @@ def get_commune(db: Session, commune_code: str) -> CommuneDetail | None:
     )
 
 
-def list_quality_checks(db: Session, scope: str | None) -> Page[QualityCheck]:
+def list_quality_checks(db: Session, scope: str | None, status: str | None = None) -> Page[QualityCheck]:
     statement = select(DataQuality)
     if scope:
         statement = statement.where(DataQuality.scope == scope)
+    if status:
+        statement = statement.where(DataQuality.status == status)
     rows = db.scalars(statement.order_by(DataQuality.check_name, DataQuality.scope)).all()
     items = [
         QualityCheck(

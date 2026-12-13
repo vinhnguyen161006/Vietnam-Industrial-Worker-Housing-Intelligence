@@ -13,3 +13,12 @@ export const CHART_TEXT = {
 
 export const CHART_GRID = '#e8edf5'
 export const CHART_SURFACE = '#ffffff'
+
+export const CRITERION_COLORS: Record<string, string> = {
+  allocated_gap: '#257de0',
+  access: '#f47230',
+  labour_pool: '#00b894',
+  rent: '#f2a600',
+  competition: '#ee7fac',
+  confidence: '#6a4ce2',
+}

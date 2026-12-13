@@ -21,12 +21,14 @@ flowchart LR
     F --> H[(PostgreSQL 17 + PostGIS 3.5)]
     H --> I[FastAPI<br/>/api/v1]
     I -->|JSON| J[React SPA<br/>Vite dev :5173]
-    J -->|Leaflet tiles| K[OpenStreetMap]
+    J -->|Leaflet tiles| K[Esri Light Gray]
+    L[Nominatim<br/>OpenStreetMap] -->|geocode| M[data/raw CSV files]
+    M --> F
 ```
 
 - **Raw data** (`data/raw/`) is downloaded or transcribed. Large files are git-ignored and recreated by `download`.
 - **ETL** (`backend/app/etl/`) cleans and validates, then writes `data/processed/` and `data/geojson/`, then imports into the database. Validation runs before and after transform. See `data/README.md`.
-- **Database** holds three tables: `data_sources`, `provinces` and `population_statistics`. Schema and constraints are in `docs/database.md`.
+- **Database** holds `data_sources`, `provinces`, `population_statistics`, `communes`, `data_quality`, `administrative_history`, `industrial_parks`, `housing_projects`, `rental_prices`, `province_workers` and `etl_runs`. Schema and constraints are in `docs/database.md`.
 - **API** serves everything under `/api/v1`. The frontend never reads files or the database directly.
 
 ## Backend layers
@@ -64,20 +66,27 @@ Errors raised anywhere in the service layer map to one response shape through ha
 
 | Folder | Contents |
 |---|---|
-| `pages/` | One component per route. Pages compose components and read URL state with `useSearchParams` |
-| `layouts/` | `AppLayout`: sidebar, header with title and search, main outlet, mobile menu |
-| `components/common/` | `AsyncBlock` (loading, error with Retry, empty, not found), `StatusPanel`, `DatasetMeta`, `ProvincePicker` |
-| `components/charts/` | ECharts wrappers. `echarts.ts` registers only the chart types used, to keep the bundle smaller |
-| `components/map/` | Leaflet map, boundary layer, popup, choropleth colours and legend |
-| `components/dashboard/`, `tables/`, `province/` | KPI cards, chart cards, the sortable population table, planned data placeholders |
+| `pages/` | One component per route: `MapPage` (`/`), `AnalyticsPage` (`/analytics`), `ScoringPage` (`/scoring`), `NotFoundPage`. Old routes redirect in `App.tsx` |
+| `layouts/` | `AppLayout`: blue top bar with the three tabs and a mobile menu. The map route is full-bleed; the other routes sit in a centred column |
+| `components/common/` | `StatusPanel` (loading, error with retry, empty) |
+| `components/charts/` | ECharts wrappers: treemap, scatter, box plot, stacked bars, lollipop, donut, radar, tornado. `ChartFrame` adds the title and the table view. `echarts.ts` registers only the chart types used |
+| `components/map/` | Leaflet map, boundary, commune and point layers, choropleth ramps and legend, and `MapInfoPanel`, the floating panel for the country, a province or a commune |
 | `services/` | Axios client and one module per API area. `api.ts` turns error bodies into `ApiError` with `status` |
 | `hooks/` | `useAsync` (data, loading, error and status), `useDebouncedValue` |
 | `types/` | TypeScript types mirroring the API schemas |
-| `utils/` | Formatting, quantile classes, query parameter parsing |
+| `utils/` | Number formatting (`vi-VN`), quantile classes, Vietnamese labels for API keys (`labels.ts`), the plain-language score explanation (`scoringText.ts`) |
 
 Pages are loaded with `React.lazy`, so each route is its own chunk. Data flows one way: services fetch, hooks hold state, pages and components render. Charts read values from the API responses, never from constants.
 
-State lives in the URL wherever a user would want to share or return to it: map province and layer, explorer filters and page, analytics metric and comparison, decision-support weight and comparison.
+State lives in the URL wherever a user would want to share or return to it: map province, commune, layer and overlays.
+
+The interface is in Vietnamese. The API keeps English keys and labels, and `utils/labels.ts` maps them. Sources and confidence levels are not shown: the map carries one attribution line, and estimated figures are prefixed with "≈".
+
+## Demand and scoring model
+
+Pure functions hold the model so it can be tested by hand: `services/demand_model.py` (park workers, demand, gap, distance weights, allocation) and `services/commune_scoring.py` (percentile scaling, six criteria, weights, sensitivity). `services/demand_service.py` and `services/scoring_service.py` load inputs with SQL (PostGIS `geography` distances) and call them. Slider scenarios are computed per request and never stored, so every response carries the parameters it used. The province screening score in `services/scoring.py` is separate and unchanged.
+
+Chain: park workers `W_k` (level C) → demand `D_k = W_k * m * r` and gap `G_k = max(0, D_k - S_k)` → gap allocated to communes with `g(t) = max(0, 1 - t * k / T)` → six criteria (allocated gap, access, labour pool, rent, competing supply, data confidence) → weighted score and sensitivity. `r`, `T`, `k` and persons per unit are level D assumptions shown as sliders.
 
 ## Conventions
 
@@ -95,13 +104,16 @@ State lives in the URL wherever a user would want to share or return to it: map 
 | Add a scoring indicator (industrial zones, worker demand, housing supply, accessibility) | One entry in `INDICATORS` in `services/scoring.py`, one weight field in `ScoreWeights`, a column source in `decision_support_service.score_provinces`. The weights must still sum to 1 |
 | Add commune or ward boundaries | Done in Task 8: `communes` table keyed on `commune_code`, served by `/communes` and `/geojson/communes?province=`. The province layer is unchanged |
 | Add a population year | Import with a new `statistical_year`. Every population endpoint accepts `year` and the rankings and overview use the latest year unless told otherwise |
-| Replace mock data | Mock rows must carry `data_status = 'mock'`. The API surfaces this through `has_mock_data`, and the UI shows a MOCK DATA label |
+| Replace mock data | Mock rows must carry `data_status = 'mock'`. The API surfaces this through `has_mock_data`. A normal `import` deletes them |
+| Add parks or housing projects | Add rows to the CSV files in `data/raw/`, run `python -m app.etl geocode` for missing coordinates, then `import` |
 
 ## Known limits
 
 - The boundary and population sources are `derived`. Seven province areas differ from the statistical areas by more than 2%. See `docs/data_sources.md`.
-- The ECharts chunk is split: echarts about 343 KB and zrender about 180 KB minified. Both load only on pages that draw charts.
+- The ECharts chunk is about 432 KB minified and loads only with pages that draw charts.
 - The MVP has no authentication and no write endpoints.
+- Park lists for Bắc Ninh and Hải Phòng come from OpenStreetMap and are incomplete. Only six housing projects are entered. The Đồng Nai worker total is a lower-bound proxy. See `docs/data_sources.md`, section 7.
+- The commune score ranks communes under level D assumptions and a level C population. It is a screening score, not a feasibility assessment.
 - The administrative version is 2025-07-01. Later changes are not applied.
 - Commune population for the 308 units of Bắc Ninh, Hải Phòng and Đồng Nai is a WorldPop estimate (level C). The other 3,013 communes show `no data`. No official commune table was found (see `docs/data_sources.md`, section 5).
 - Four commune label points lie outside their province polygon in the source data. Pinned in tests, cause not verified.

@@ -13,9 +13,10 @@ interface CommuneLayerProps {
   onSelect: (code: string) => void
   styleFor: (properties: CommuneFeatureProperties, selected: boolean) => PathOptions
   forceVisible: boolean
+  tooltipFor?: (properties: CommuneFeatureProperties) => string
 }
 
-export default function CommuneLayer({ data, selectedCode, onSelect, styleFor, forceVisible }: CommuneLayerProps) {
+export default function CommuneLayer({ data, selectedCode, onSelect, styleFor, forceVisible, tooltipFor }: CommuneLayerProps) {
   const map = useMap()
   const [zoom, setZoom] = useState(map.getZoom())
   useMapEvents({
@@ -30,6 +31,8 @@ export default function CommuneLayer({ data, selectedCode, onSelect, styleFor, f
       selectedId={selectedCode}
       onSelect={onSelect}
       styleFor={styleFor}
+      tooltipFor={tooltipFor}
+      fitSelected={false}
     />
   )
 }

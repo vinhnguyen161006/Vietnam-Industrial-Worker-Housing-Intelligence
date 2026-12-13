@@ -1,42 +1,42 @@
 import { formatInteger } from '../../utils/format'
-import { CHOROPLETH_COLORS, NO_DATA_COLOR } from './choropleth'
+import { classColor, NO_DATA_COLOR, type Ramp } from './choropleth'
 
 interface ChoroplethLegendProps {
+  title: string
   breaks: number[]
   hasNoData: boolean
+  ramp?: Ramp
+  format?: (value: number) => string
 }
 
-export default function ChoroplethLegend({ breaks, hasNoData }: ChoroplethLegendProps) {
-  const classes = CHOROPLETH_COLORS.map((color, index) => {
+export default function ChoroplethLegend({ title, breaks, hasNoData, ramp = 'teal', format = formatInteger }: ChoroplethLegendProps) {
+  const classCount = breaks.length + 1
+  const classes = Array.from({ length: classCount }, (_, index) => {
     let label: string
-    if (index === 0) {
-      label = `≤ ${formatInteger(breaks[0])}`
-    } else if (index === CHOROPLETH_COLORS.length - 1) {
-      label = `> ${formatInteger(breaks[index - 1])}`
-    } else {
-      label = `${formatInteger(breaks[index - 1])} – ${formatInteger(breaks[index])}`
-    }
-    return { color, label }
+    if (breaks.length === 0) label = 'Tất cả'
+    else if (index === 0) label = `≤ ${format(breaks[0])}`
+    else if (index === classCount - 1) label = `> ${format(breaks[index - 1])}`
+    else label = `${format(breaks[index - 1])} – ${format(breaks[index])}`
+    return { color: classColor(index, classCount, ramp), label }
   })
 
   return (
-    <div className="absolute bottom-4 left-4 z-[1000] rounded-xl border border-ink-200 bg-white/95 p-3 text-xs text-ink-700 shadow-card">
-      <p className="mb-1 font-semibold text-ink-900">Population density (persons/km²)</p>
-      <p className="mb-2 text-ink-500">Quantile classes, 5 bands</p>
+    <figure aria-label="Chú giải" className="flex flex-col gap-1.5 text-xs text-ink-700">
+      <figcaption className="font-semibold text-ink-900">{title}</figcaption>
       <ul className="flex flex-col gap-1">
         {classes.map((item) => (
           <li key={item.label} className="flex items-center gap-2">
-            <span className="inline-block h-3 w-5 rounded-sm border border-ink-200" style={{ backgroundColor: item.color }} aria-hidden="true" />
+            <span className="inline-block h-3 w-6 rounded-sm" style={{ backgroundColor: item.color }} aria-hidden="true" />
             <span>{item.label}</span>
           </li>
         ))}
         {hasNoData && (
           <li className="flex items-center gap-2">
-            <span className="inline-block h-3 w-5 rounded-sm border border-ink-300" style={{ backgroundColor: NO_DATA_COLOR }} aria-hidden="true" />
-            <span>No data</span>
+            <span className="inline-block h-3 w-6 rounded-sm" style={{ backgroundColor: NO_DATA_COLOR }} aria-hidden="true" />
+            <span>Không có dữ liệu</span>
           </li>
         )}
       </ul>
-    </div>
+    </figure>
   )
 }

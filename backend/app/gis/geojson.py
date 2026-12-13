@@ -89,3 +89,49 @@ def commune_feature_collection(db: Session, province: str, tolerance: float, pre
         text(COMMUNE_FEATURE_COLLECTION_SQL),
         {"province": province, "tolerance": tolerance, "precision": precision},
     ).scalar_one()
+
+
+POINT_FEATURE_COLLECTION_SQL = """
+SELECT json_build_object(
+    'type', 'FeatureCollection',
+    'features', COALESCE(json_agg(features.feature ORDER BY features.code), '[]'::json)
+) AS collection
+FROM (
+    SELECT
+        t.{code_column} AS code,
+        json_build_object(
+            'type', 'Feature',
+            'properties', {properties},
+            'geometry', CAST(ST_AsGeoJSON(t.location, 6) AS json)
+        ) AS feature
+    FROM {table} t
+    WHERE t.province_code = :province
+) AS features
+"""
+
+STATUS_SQL = "(SELECT s.data_status FROM data_sources s WHERE s.id = t.source_id)"
+
+PARK_PROPERTIES = (
+    "json_build_object('park_code', t.park_code, 'name', t.name, 'province_code', t.province_code, "
+    "'status', t.status, 'area_ha', t.area_ha::float8, 'occupancy', t.occupancy::float8, "
+    "'notes', t.notes, 'confidence_level', t.confidence_level, 'data_status', {status})"
+)
+HOUSING_PROPERTIES = (
+    "json_build_object('project_code', t.project_code, 'name', t.name, 'province_code', t.province_code, "
+    "'commune_code', t.commune_code, 'units', t.units, 'status', t.status, "
+    "'rent_vnd_month', t.rent_vnd_month, 'confidence_level', t.confidence_level, 'data_status', {status})"
+)
+
+
+def park_feature_collection(db: Session, province: str) -> dict[str, Any]:
+    sql = POINT_FEATURE_COLLECTION_SQL.format(
+        code_column="park_code", properties=PARK_PROPERTIES.format(status=STATUS_SQL), table="industrial_parks"
+    )
+    return db.execute(text(sql), {"province": province}).scalar_one()
+
+
+def housing_feature_collection(db: Session, province: str) -> dict[str, Any]:
+    sql = POINT_FEATURE_COLLECTION_SQL.format(
+        code_column="project_code", properties=HOUSING_PROPERTIES.format(status=STATUS_SQL), table="housing_projects"
+    )
+    return db.execute(text(sql), {"province": province}).scalar_one()

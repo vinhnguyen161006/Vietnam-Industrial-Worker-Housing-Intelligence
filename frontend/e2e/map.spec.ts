@@ -1,42 +1,83 @@
-import { expect, test } from './helpers'
+import { expect, formatInteger, getJson, test } from './helpers'
 
-test('clicking a province opens a popup whose link opens its detail page', async ({ page, watch }) => {
-  await page.goto('/map')
-  const paths = page.locator('path.leaflet-interactive')
-  await expect(paths).toHaveCount(34)
-  const largest = await paths.evaluateAll((elements) => {
-    let best = 0
-    let bestArea = -1
-    elements.forEach((element, index) => {
-      const box = element.getBoundingClientRect()
-      const area = box.width * box.height
-      if (area > bestArea) {
-        bestArea = area
-        best = index
-      }
-    })
-    return best
-  })
-  await paths.nth(largest).dispatchEvent('click')
-  const popup = page.locator('.leaflet-popup-content')
-  await expect(popup).toBeVisible()
-  await popup.getByRole('link', { name: 'View details' }).click()
-  await expect(page).toHaveURL(/\/provinces\/\d{2}$/)
-  await expect(page.getByRole('heading', { level: 2 })).toBeVisible()
+interface Page<T> {
+  items: T[]
+  total: number
+}
+
+interface Province {
+  province_code: string
+  province_name: string
+  population: number | null
+}
+
+test('the national panel shows the sum of province populations from the API', async ({ page, request, watch }) => {
+  const provinces = await getJson<Page<Province>>(request, '/provinces?page_size=100')
+  const total = provinces.items.reduce((sum, item) => sum + (item.population ?? 0), 0)
+  await page.goto('/')
+  const panel = page.getByRole('complementary', { name: 'Thông tin' })
+  await expect(panel.getByRole('heading', { name: 'Việt Nam' })).toBeVisible()
+  await expect(panel.getByText(formatInteger(total), { exact: true })).toBeVisible()
 })
 
-test('population density layer colours the map and shows the legend', async ({ page, watch }) => {
-  await page.goto('/map')
-  await page.getByRole('button', { name: 'Population density' }).click()
-  await expect(page).toHaveURL(/layer=density/)
-  await expect(page.getByRole('button', { name: 'Population density' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText('Population density (persons/km²)')).toBeVisible()
-  const fills = await page.locator('path.leaflet-interactive').evaluateAll((elements) =>
-    elements.map((element) => element.getAttribute('fill')),
-  )
-  expect(new Set(fills).size).toBeGreaterThanOrEqual(5)
+test('choosing a locality opens its profile with the park count from the API', async ({ page, request, watch }) => {
+  const parks = await getJson<Page<unknown>>(request, '/parks?province=24&page_size=500')
+  await page.goto('/')
+  await page.getByLabel('Khu vực').selectOption('24')
+  await expect(page).toHaveURL(/province=24/)
+  const panel = page.getByRole('complementary', { name: 'Thông tin' })
+  await expect(panel.getByRole('heading', { name: 'Bắc Ninh' })).toBeVisible()
+  const parkStat = panel.locator('div', { has: page.getByText('Khu công nghiệp', { exact: true }) }).last()
+  await expect(parkStat.locator('dd')).toHaveText(String(parks.total))
+  await panel.getByRole('button', { name: 'Toàn quốc' }).click()
+  await expect(page).not.toHaveURL(/province=/)
+})
 
-  await page.getByRole('button', { name: 'Boundaries' }).click()
-  await expect(page).not.toHaveURL(/layer=density/)
-  await expect(page.getByRole('button', { name: 'Boundaries' })).toHaveAttribute('aria-pressed', 'true')
+test('layer radios change the url and the legend', async ({ page, watch }) => {
+  await page.goto('/?province=31')
+  await page.getByRole('radio', { name: 'Thiếu hụt nhà ở' }).click()
+  await expect(page).toHaveURL(/layer=gap/)
+  await expect(page.getByRole('figure', { name: 'Chú giải' })).toContainText('Thiếu hụt nhà ở (người)')
+  await page.getByRole('radio', { name: 'Mật độ dân số' }).click()
+  await expect(page).not.toHaveURL(/layer=/)
+})
+
+test('commune layers ask for a locality at national level', async ({ page, watch }) => {
+  await page.goto('/?layer=score')
+  await expect(page.getByText('Chọn Bắc Ninh, Hải Phòng hoặc Đồng Nai để xem lớp này.')).toBeVisible()
+  await page.getByRole('complementary', { name: 'Thông tin' }).getByRole('button', { name: 'Đồng Nai' }).click()
+  await expect(page).toHaveURL(/province=75/)
+})
+
+test('a highlighted commune opens its score explanation and can be closed', async ({ page, request, watch }) => {
+  const response = await request.post('http://localhost:8000/api/v1/score', { data: { top_n: 1, province: '24' } })
+  const top = (await response.json()).items[0]
+  await page.goto('/?province=24&layer=score')
+  const panel = page.getByRole('complementary', { name: 'Thông tin' })
+  await panel.getByRole('button', { name: new RegExp(top.commune_name) }).first().click()
+  await expect(page).toHaveURL(new RegExp(`commune=${top.commune_code}`))
+  await expect(panel.getByRole('heading', { name: top.commune_name })).toBeVisible()
+  await expect(panel.getByText('Vì sao có điểm này')).toBeVisible()
+  await expect(panel.getByText(`${Math.round(top.score)} · hạng ${top.rank}/`)).toBeVisible()
+  await panel.getByRole('button', { name: 'Bắc Ninh' }).click()
+  await expect(page).not.toHaveURL(/commune=/)
+})
+
+test('overlay checkboxes toggle in the url', async ({ page, watch }) => {
+  await page.goto('/?province=75')
+  await page.getByRole('checkbox', { name: 'Nhà ở công nhân' }).click()
+  await expect(page).toHaveURL(/overlays=parks/)
+  await page.getByRole('checkbox', { name: 'Khu công nghiệp' }).click()
+  await expect(page).toHaveURL(/overlays=none/)
+  await page.getByRole('checkbox', { name: 'Khu công nghiệp' }).click()
+  await expect(page).toHaveURL(/overlays=parks/)
+})
+
+test('the layer panel collapses and expands', async ({ page, watch }) => {
+  await page.goto('/')
+  const toggle = page.getByRole('region', { name: 'Lớp bản đồ' }).getByRole('button', { name: /Mật độ dân số/ })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('radio', { name: 'Dân số', exact: true })).toHaveCount(0)
 })
