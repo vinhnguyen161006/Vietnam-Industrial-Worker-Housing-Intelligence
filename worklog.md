@@ -1,6 +1,6 @@
 VIWHI Basic MVP Worklog
 
-Goal: deliver a working, tested Basic MVP (map, population analytics, data explorer, dashboard, decision support, province detail). Each major task below is done on its own branch created from `main`, merged only after its exit criteria pass. Update the checkboxes and the status column as work progresses.
+Goal: deliver a working, tested Basic MVP (map, population analytics, data explorer, dashboard, decision support, province detail), then the commune-level advanced scope. Tasks 1 to 6 are the Basic MVP and are done. Task 7 is an interface redesign. Tasks 8 to 12 are the advanced scope (communes, industrial parks, housing demand and gap, commune scoring), planned for about five weeks. Each major task below is done on its own branch created from `main`, merged only after its exit criteria pass. Update the checkboxes and the status column as work progresses.
 
 | Task | Branch | Status |
 |------|--------|--------|
@@ -10,6 +10,12 @@ Goal: deliver a working, tested Basic MVP (map, population analytics, data explo
 | 4. Dashboard and data explorer | `feature/phase-4-dashboard-explorer` | Done |
 | 5. Decision support | `feature/phase-5-decision-support` | Done |
 | 6. Integration, testing, and documentation | `feature/phase-6-integration-testing` | Done (open items listed under Task 6) |
+| 7. Interface redesign | `feature/phase-7-ui-redesign` | Not started |
+| 8. Administrative foundation and communes | `feature/phase-8-communes` | Not started |
+| 9. Industrial parks, housing and price data | `feature/phase-9-parks-housing-data` | Not started |
+| 10. Access, demand and gap | `feature/phase-10-demand-gap` | Not started |
+| 11. Commune scoring and sensitivity | `feature/phase-11-commune-scoring` | Not started |
+| 12. Hardening, documentation and demo | `feature/phase-12-hardening-demo` | Not started |
 
 Status values: Not started, In progress, Blocked, Done.
 
@@ -136,9 +142,135 @@ Open items (Task 6):
 
 Exit criteria: a fresh clone can be set up from the README and the full MVP can be demonstrated end to end.
 
-Deferred after the MVP
+Task 7. Interface redesign
 
-- Commune and ward boundaries.
-- Industrial parks, enterprises, factories.
-- Housing projects, housing demand, candidate sites.
-- Extended investment scoring and worker population data.
+Branch: `feature/phase-7-ui-redesign`
+
+Direction: a map-first workspace in the style of ArcGIS Business Analyst (large map, side panel with the selected province profile, ranked list, comparison), with the open-data clarity of WorldPop (clean density choropleth, readable legend with unit and class breaks, source, year and licence always visible). Simpler than both. Keeps the dark navy sidebar, light content area and blue/teal accents unless the redesign finds a reason to change them.
+
+- [ ] Record design context for the redesign (users, tone, tokens) before editing.
+- [ ] Define colour and type tokens. Validate chart and choropleth palettes for contrast and colour-blind separation.
+- [ ] Redesign the shell: sidebar, topbar with search and data-update info, mobile menu.
+- [ ] Redesign the Map page as a workspace: map, province profile side panel (rank, population, density, source), layer and legend controls. Keep search, popup, layer toggle and URL state.
+- [ ] Restyle Overview, Population Analytics, Data Explorer, Decision Support and Province detail with the same tokens.
+- [ ] Restyle charts and tables. Keep units, labels, and the loading, empty and error states.
+- [ ] Check desktop and mobile layouts, keyboard focus and contrast.
+- [ ] Keep `pytest` and `npm run test:e2e` green. Change a spec only when a selector or visible text changed, and say why.
+- [ ] Split the ECharts chunk so `npm run build` prints no 500 KB warning (Task 6 open item).
+- [ ] Take screenshots of every page (desktop and mobile) under `docs/screenshots/` and link them from `README.md`.
+
+Exit criteria: every page uses the same tokens, the map workspace shows province details beside the map, and all existing tests pass.
+
+Task 8. Administrative foundation and communes
+
+Branch: `feature/phase-8-communes`
+
+- [ ] Reconcile the 34 province areas with Resolution 202/2025/QH15 and explain or fix the seven provinces that differ by more than 2% (Task 6 open item). Record the result in `docs/data_sources.md`.
+- [x] Check the boundary release before importing (13 December 2026, decision D1): the pinned commit has ward polygons for the three localities (99, 114, 95) and release v5.2.0 keeps 34 units with unchanged codes.
+- [ ] Re-pin to the v5.2.0 tag, count the 3,321 wards at import, and apply the identity mapping with `administrative_version` `2026-09-20` (Bắc Ninh becomes a city, 27 provinces and 7 cities). Update `province_mapping_2025.csv`, the tests that expect 6 cities or `2025-07-01`, and the docs listed under D1.
+- [ ] Alembic migration for `communes` and `administrative_history`. Add confidence level to `data_sources` or the data tables as designed in `docs/database.md`.
+- [ ] Import commune boundaries and codes nationwide. Pin the release version and record checksums.
+- [ ] Load population and area for the 308 communes of Bắc Ninh, Hải Phòng and Đồng Nai from the official proposal documents (level A or B). Fallback: sum a WorldPop raster over the boundaries, labelled level C with its reference year.
+- [ ] Checks: exactly 99, 114 and 95 communes; valid geometries; commune population reconciles with the province total (flag above 5%).
+- [ ] Endpoints `/communes?province=` and per-province commune GeoJSON.
+- [ ] Commune layer on the map, loaded by province on zoom (MapLibre GL JS with pg_tileserv tiles, or simplified GeoJSON per province as fallback). Communes outside the three localities show "no data".
+- [ ] Commune search, density choropleth, top-communes chart and a two-area comparison.
+- [ ] Tests for constraints, geography and API contract, plus Playwright specs for the commune layer.
+- [ ] Update `docs/database.md`, `docs/data_sources.md`, `docs/api.md`, `docs/architecture.md`.
+
+Exit criteria: the three localities show 99, 114 and 95 communes with sourced population, province totals reconcile or are flagged, and the map loads communes by province without slowing the province view.
+
+Task 9. Industrial parks, housing and price data
+
+Branch: `feature/phase-9-parks-housing-data`
+
+- [ ] List about 30 industrial parks (the 10 largest per locality): name, status, area, occupancy, location point, source, confidence level. Park polygons only if time allows (cut first).
+- [ ] Record province-level worker totals as level B anchors, with source and date. Enterprises only where a source gives worker counts.
+- [ ] Enter about 30 housing projects and the official rent bands by hand in CSV files with source, date and licence. No scraping of listing sites.
+- [ ] Keep both values when sources disagree and record the reason.
+- [ ] Alembic migration for `industrial_parks` (point required, polygon optional), `enterprises`, `housing_projects`, `rental_prices`, `etl_runs`, `data_quality`.
+- [ ] ETL Bronze and Silver steps as sub-steps of `python -m app.etl`. Re-running must not create duplicates. Log each step in `etl_runs`.
+- [ ] Quality checks written to `data_quality`: commune counts, valid geometry, each park inside exactly one province, park overlap, weights sum.
+- [ ] Parks and housing projects as map layers with detail panels.
+- [ ] Attribution for OpenStreetMap, WorldPop and the boundary dataset on the UI.
+- [ ] Tests and docs for every new table and endpoint.
+
+Exit criteria: every park and project row has a source, access date and confidence level, and the quality checks run from the CLI and are stored.
+
+Task 10. Access, demand and gap
+
+Branch: `feature/phase-10-demand-gap`
+
+- [ ] `commune_access`: straight-line and estimated distance from each commune to each park (PostGIS `geography`, tortuosity factor `k` as a parameter).
+- [ ] Workers per park by area times occupancy (`W_k`), documented as level C. Handle Đồng Nai, which has no verified total, as an explicit level D assumption.
+- [ ] `housing_demand` per park and scenario: demand `D_k = W_k * m_p * r` and gap `G_k = max(0, D_k - S_k)`. Supply `S_k` in persons from project units and an assumed persons per unit, with shared projects split by the same distance weights.
+- [ ] Allocate each park gap to communes (`U_i`). Report parks with no commune inside the threshold as unallocated.
+- [ ] Verify that the sum of `U_i` never exceeds the total gap. Cross-check the Long Bình cluster for plausibility only.
+- [ ] Endpoints `/parks` and `/demand?scenario=`. Industrial Parks and Housing screens: demand, supply, gap, rents, a scenario slider for `r`.
+- [ ] Unit tests with hand-calculated values. Reference case from the plan: `W = 40,000`, `m = 0.64`, `r = 0.6`, `S = 5,000` gives `D = 15,360`, `G = 10,360`; two communes at 10 km and 20 km with `T = 30 km` get weights 2/3 and 1/3, so `U` is about 6,907 and 3,453.
+- [ ] Update docs.
+
+Exit criteria: scenario changes move demand and gap as the formulas say, allocated gap never exceeds total gap, and every assumption is labelled level D in the UI.
+
+Task 11. Commune scoring and sensitivity
+
+Branch: `feature/phase-11-commune-scoring`
+
+- [ ] Compute the six criteria per commune: allocated gap, access, labour pool, reference rent, competing supply, data confidence (A 1.0, B 0.75, C 0.5, D 0.25 averaged over the inputs used).
+- [ ] Scale with the 5th and 95th percentile bounds over the 308 communes, invert lower-is-better criteria, weighted sum with weights summing to 1. Keep the existing province `min_max` and its tests unchanged.
+- [ ] Tables `investment_scores` and `score_details`. Endpoints `POST /score`, `/communes/{code}/breakdown`, `/sensitivity`, `/quality`.
+- [ ] Scoring screen: top N ranking, weight sliders that call the API on release, contribution chart per criterion, data confidence next to every score, tornado chart for sensitivity, optional two-commune comparison.
+- [ ] Sources and quality tab listing the checks, including the failed ones.
+- [ ] Label the score as a preliminary screening score. List the level D assumptions next to it.
+- [ ] Unit tests: scaling and clipping, weights sum to 100%, direction of lower-is-better criteria, sensitivity rescaling.
+- [ ] Feature freeze at the end of this task.
+
+Exit criteria: changing a weight changes the ranking, weights always sum to 100%, and every score can be explained criterion by criterion.
+
+Task 12. Hardening, documentation and demo
+
+Branch: `feature/phase-12-hardening-demo`
+
+- [ ] Replace the crash-only button sweep with tests that check each button's effect (Task 6 open item).
+- [ ] Re-run all tests on a clean clone following `README.md`.
+- [ ] Update `README.md`, `docs/`, screenshots and `CLAUDE.md` commands for the new tables, endpoints and scripts.
+- [ ] Write the report and slides. Prepare the demo script: national map, Bắc Ninh parks and workers, gap layer with scenario `r`, weight sliders and top 10, one commune breakdown with sensitivity, optional two-commune comparison, then the Sources and quality tab with failed checks.
+- [ ] Rehearse the demo twice on a clean machine without editing code. Record a backup video.
+- [ ] Optional, only if time remains: one-page PDF report, growth chart (needs two or more reference years), labour structure chart, a single Airflow DAG over the CLI steps, OSRM routing.
+
+Exit criteria: the demo script runs end to end from a fresh clone and every limit of the data is stated in the UI or the report.
+
+Decisions made (planning, 13 December 2026)
+
+D1. Boundary release and administrative version [Task 8]. Checked against the dataset repository (`thanglequoc/vietnamese-provinces-database`, MIT licence):
+- The commit already pinned in this repo (`8b78ba5`) contains ward polygons: `json/geojson/<province>/wards/<ward_code>_<name>.geojson`. Counts per folder: Bắc Ninh 99, Hải Phòng 114, Đồng Nai 95, which match the plan (308). Each file is one MultiPolygon feature with `code`, `name`, `fullName`, `codeName` and `areaKm2`. The release also ships `json/vn_provinces_wards_geojson.zip` (about 50 MB).
+- Release v5.2.0 (published 21 September 2026) keeps 34 provinces/cities, 3,321 wards and every province and ward code and boundary. It changes attributes only: Bắc Ninh `unit_type` becomes city (province code `24`), and 12 Bắc Ninh wards change from commune to ward. So no code mapping is needed, but the province list is no longer 28 provinces and 6 cities; it becomes 27 and 7.
+- The total of 3,321 was not counted file by file. Task 8 must count it at import.
+- Decision: re-pin to the v5.2.0 tag in Task 8 and use one new `administrative_version`, `2026-09-20`, for provinces and communes together. The mapping from `2025-07-01` is an identity on codes and geometry, with `unit_type` of code `24` changed. Replace the old rows instead of keeping two versions side by side. Statistical year 2025 population stays as it is.
+- Impact to handle in Task 8: `data/processed/province_mapping_2025.csv` (source of `unit_type`), `backend/tests/test_api_population.py` (expects 6 cities), `docs/data_sources.md` ("28 provinces and 6 cities"), `docs/api.md` examples with `administrative_version`, and any test or spec that pins `2025-07-01`.
+
+D2. Đồng Nai and unverified province worker totals [Task 9 and 10]. Never store an unverified total as data. Park workers per province are a scenario input per locality. Bắc Ninh and Hải Phòng are prefilled from sourced figures (level B). Đồng Nai has no prefilled province total. Proposed default: the sourced Long Bình cluster figure (more than 250,000 workers in six parks) used as a lower bound, shown as level D with the label "cluster lower bound, not a province total", and only if the source is re-checked in Task 9. If it cannot be re-checked, Đồng Nai outputs that depend on worker counts are shown as "no verified data" and need a user-entered value. The out-of-province share `m_p` is verified for Bắc Ninh only. Other localities use the Bắc Ninh value as a level D default, labelled "borrowed from Bắc Ninh", adjustable by slider. Every Đồng Nai result carries an "assumption-dependent" badge, and the sensitivity view includes these two inputs.
+
+D3. Equal values in scaling [Task 11]. The province `min_max` keeps returning 0 (its tests pin it). The commune model returns a neutral 50 for a criterion with no spread, and the breakdown marks that criterion "no spread". Document both in `docs/database.md`.
+
+D4. Keys and tables [Task 8]. New tables reference `provinces.province_code` and a new `communes.commune_code`, not `provinces(code)`. `population_statistics` stays and keeps serving the province pages and scoring. Commune population goes in `communes`.
+
+D5. Database driver and schemas [Task 8 and 9]. Keep psycopg 3 and GeoAlchemy2. Keep one `public` schema. Layers are expressed by process, not by schema: Bronze is the raw file under `data/raw` plus its `data_sources` row, Silver is the cleaned tables (`communes`, `industrial_parks`, `housing_projects`, `rental_prices`), Gold is the computed tables (`commune_access`, `housing_demand`, `investment_scores`, `score_details`). Extra schemas would force changes to Alembic filtering, GeoAlchemy2 models and the test fixtures for no gain at this size.
+
+D6. Park workers per hectare [Task 10]. Parks without an occupancy rate use 1, labelled level D. The UI states that allocating by area times occupancy assumes equal worker density per hectare, which differs between industries.
+
+Still open
+
+1. [Task 8] Province population in Resolution 202/2025/QH15 and in the NSO 2025 yearbook (already in the database) have different reference years and methods. Use 202/2025/QH15 only as a reconciliation anchor and document the expected difference.
+2. [Task 9] The Hải Phòng total includes economic zones as well as industrial parks, so the units to divide it over must include those zones.
+3. [Task 11] The starting weights (30, 15, 20, 10, 15, 10) are a team choice with no source. Say so on the UI. Criterion 4 (rent) is nearly constant inside a province when only province rent bands exist.
+4. [Planning] The plan assumes a team of five and about five weeks. This worklog does not assign owners. Assign them in the report if required.
+5. [Planning] Figures in the planning document come from news articles and legal texts. Record each in `docs/data_sources.md` with URL and access date when it is used. None are copied into this worklog.
+
+Out of scope and deferred
+
+- Login and permissions, chatbot, machine learning, mobile app, project profit analysis.
+- Scraping classified-ad or rental listing sites.
+- A hexagon grid, drive-time analysis and a `candidate_sites` table (replaced by the 308 communes as the unit of analysis).
+- Commune-level population, labour and worker data outside Bắc Ninh, Hải Phòng and Đồng Nai.
+- Detailed enterprise and factory tables beyond what a source gives.
