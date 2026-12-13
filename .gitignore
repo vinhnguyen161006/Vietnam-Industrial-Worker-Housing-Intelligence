@@ -31,3 +31,7 @@ data/raw/boundaries/
 
 data/processed/communes_2025.geojson
 data/raw/worldpop/
+
+data/**
+!data/README.md
+!data/**/.gitkeep
