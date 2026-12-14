@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { useAsync } from '../../hooks/useAsync'
+import { DEFAULT_DEMAND_PARAMS, fetchProvinceDemand } from '../../services/parkService'
 import { fetchProvince } from '../../services/provinceService'
 import type { CommuneFeatureProperties } from '../../types/commune'
 import type { DemandResponse } from '../../types/park'
@@ -8,7 +9,6 @@ import type { ProvinceFeatureProperties } from '../../types/province'
 import type { ScoreResponse } from '../../types/scoring'
 import { formatArea, formatInteger } from '../../utils/format'
 import { UNIT_TYPE_LABELS } from '../../utils/labels'
-import { LOCALITIES } from '../../utils/localities'
 import { strengthText, weaknessText } from '../../utils/scoringText'
 import CriteriaRadar from '../charts/CriteriaRadar'
 import ShareDonut from '../charts/ShareDonut'
@@ -110,7 +110,14 @@ const totalPopulation = (provinces: ProvinceFeatureProperties[]) => provinces.re
 function NationalView({ provinces, layer, onSelectProvince }: MapInfoPanelProps) {
   const population = totalPopulation(provinces)
   const area = provinces.reduce((sum, item) => sum + (item.population && item.population_density ? item.population / item.population_density : 0), 0)
+  const housing = layer === 'gap' || layer === 'score'
+  const provinceDemand = useAsync(() => (housing ? fetchProvinceDemand(DEFAULT_DEMAND_PARAMS) : Promise.resolve(null)), [housing])
   const metric = layer === 'population' ? 'population' : 'population_density'
+  const topGap = (provinceDemand.data?.items ?? [])
+    .filter((item) => item.total_gap > 0)
+    .sort((a, b) => b.total_gap - a.total_gap)
+    .slice(0, 5)
+    .map((item) => ({ code: item.province_code, name: item.province_name, value: item.total_gap }))
   const top = [...provinces]
     .filter((item) => item[metric] !== null)
     .sort((a, b) => (b[metric] ?? 0) - (a[metric] ?? 0))
@@ -123,20 +130,15 @@ function NationalView({ provinces, layer, onSelectProvince }: MapInfoPanelProps)
         <Stat label="Dân số" value={formatInteger(population)} />
         <Stat label="Mật độ (người/km²)" value={formatInteger(area > 0 ? population / area : null)} />
       </dl>
-      {layer === 'gap' || layer === 'score' ? (
-        <Section title="Địa phương có phân tích nhà ở">
-          <div className="flex flex-wrap gap-2">
-            {LOCALITIES.map((item) => (
-              <button
-                key={item.code}
-                type="button"
-                onClick={() => onSelectProvince(item.code)}
-                className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-500"
-              >
-                {item.name}
-              </button>
-            ))}
-          </div>
+      {housing ? (
+        <Section title="Thiếu chỗ ở nhiều nhất">
+          {provinceDemand.error ? (
+            <p className="text-sm text-danger-600">Không tải được nhu cầu theo tỉnh.</p>
+          ) : provinceDemand.loading ? (
+            <p className="text-sm text-ink-500">Đang tính...</p>
+          ) : (
+            <RankList items={topGap} onSelect={onSelectProvince} format={(value) => `≈${formatInteger(value)}`} />
+          )}
         </Section>
       ) : (
         <Section title={layer === 'population' ? 'Đông dân nhất' : 'Mật độ cao nhất'}>
@@ -150,7 +152,6 @@ function NationalView({ provinces, layer, onSelectProvince }: MapInfoPanelProps)
 
 function ProvinceView({ provinces, province, layer, communes, demand, scores, onSelectProvince, onSelectCommune }: MapInfoPanelProps & { province: ProvinceFeatureProperties }) {
   const detail = useAsync(() => fetchProvince(province.province_code), [province.province_code])
-  const isLocality = LOCALITIES.some((item) => item.code === province.province_code)
   const ready = demand?.status === 'ok'
   const supplyShare = ready && demand.total_demand > 0 ? Math.min(demand.total_supply / demand.total_demand, 1) : 0
   const highlights = (() => {
@@ -193,7 +194,7 @@ function ProvinceView({ provinces, province, layer, communes, demand, scores, on
           color="#1565c0"
         />
       </div>
-      {isLocality && ready && (
+      {ready && (
         <Section title="Nhà ở công nhân">
           <dl className="grid grid-cols-2 gap-3">
             <Stat label="Khu công nghiệp" value={formatInteger(demand.parks.length)} />
@@ -207,11 +208,18 @@ function ProvinceView({ provinces, province, layer, communes, demand, scores, on
             </div>
             <p className="text-xs text-ink-600">Nguồn cung hiện có đáp ứng {Math.round(supplyShare * 100)}% nhu cầu</p>
           </div>
+          {demand.total_supply === 0 && (
+            <p className="text-xs text-ink-500">Chưa có dữ liệu nhà ở công nhân của tỉnh này, nên thiếu hụt có thể cao hơn thực tế.</p>
+          )}
         </Section>
       )}
-      {isLocality && demand && !ready && (
+      {demand && !ready && (
         <Section title="Nhà ở công nhân">
-          <p className="text-xs text-ink-600">Chưa có số lao động khu công nghiệp cho địa phương này.</p>
+          <p className="text-xs text-ink-600">
+            {demand.status === 'no parks'
+              ? 'Chưa có khu công nghiệp nào của tỉnh này trong dữ liệu.'
+              : 'Chưa có số lao động khu công nghiệp cho tỉnh này.'}
+          </p>
         </Section>
       )}
       {highlights.length > 0 && (
@@ -222,11 +230,6 @@ function ProvinceView({ provinces, province, layer, communes, demand, scores, on
             format={layer === 'gap' ? (value) => `≈${formatInteger(value)}` : formatInteger}
           />
         </Section>
-      )}
-      {!isLocality && (
-        <p className="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
-          Phân tích nhà ở công nhân có cho Bắc Ninh, Hải Phòng và Đồng Nai.
-        </p>
       )}
     </>
   )
@@ -260,7 +263,7 @@ function CommuneView({ communes, communeCode, provinceName, demand, scores, onSe
       )}
       {!scored && (
         <p className="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
-          Điểm đầu tư chỉ tính cho xã, phường của Bắc Ninh, Hải Phòng và Đồng Nai.
+          Chưa có điểm đầu tư cho xã, phường này.
         </p>
       )}
     </>

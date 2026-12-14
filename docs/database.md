@@ -149,7 +149,17 @@ One row per ETL step and run: `step`, `started_at`, `finished_at`, `status` CHEC
 
 ### Commune scoring and scenarios
 
-Scores and the demand model are computed in Python (`services/demand_model.py`, `services/commune_scoring.py`) from the tables above and the request parameters. Nothing is stored for them. The planned Gold tables (`commune_access`, `housing_demand`, `investment_scores`, `score_details`) were not built. The default scenario is cheap to recompute (308 communes), and a table would only duplicate a result that changes with every slider. Distances come from PostGIS `ST_Distance` on `geography` between `ST_PointOnSurface` of the commune and the park point.
+Scores and the demand model are computed in Python (`services/demand_model.py`, `services/commune_scoring.py`) from the tables above and the request parameters. Results are not stored: they change with every slider. `scoring_service.gather_cached` keeps up to 32 gathered scenarios in memory, keyed on the scenario and a fingerprint of the input tables (row counts and maximum ids), so a weight change does not hit the database again.
+
+### commune_access (Gold, migration `0005_commune_access`)
+
+| Column | Type | Notes |
+|---|---|---|
+| `commune_code` | varchar(5), FK `communes.commune_code` ON DELETE CASCADE | Part of the primary key |
+| `park_code` | varchar(32), FK `industrial_parks.park_code` ON DELETE CASCADE | Part of the primary key, indexed |
+| `metres` | numeric(12,1), at least 0 | `ST_Distance` on `geography` between `ST_PointOnSurface` of the commune and the park point |
+
+Rebuilt by `import` (delete, then insert) for every commune and park of the same province within 120 km, which covers the slider maximum (T 100 km at k 1). With every province in scope, computing these distances per request made `POST /score` take several seconds. The planned `housing_demand`, `investment_scores` and `score_details` tables were not built.
 
 ### Confidence levels
 

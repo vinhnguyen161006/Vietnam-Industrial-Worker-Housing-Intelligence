@@ -14,11 +14,12 @@ Run every command from `backend/` with the virtual environment active and `backe
 ```
 .venv/Scripts/python -m app.etl worldpop
 .venv/Scripts/python -m app.etl geocode
+.venv/Scripts/python -m app.etl osmparks
 .venv/Scripts/python -m app.etl mock
 .venv/Scripts/python -m app.etl import --mock
 ```
 
-`worldpop` downloads the WorldPop raster and writes the commune population CSV. `geocode` needs the province boundaries written by `transform`. It fills empty `latitude` and `longitude` in `industrial_parks.csv` and `housing_projects.csv`, and empty `area_ha` for parks, from Nominatim (OpenStreetMap, ODbL), then writes both files back in place. A park match must be tagged `landuse=industrial`, lie inside its province and carry the park name; anything else is skipped with a warning, never guessed. Park area is the OpenStreetMap polygon area in EPSG:3405. Responses are cached under `raw/nominatim/`, and requests are spaced 1.2 seconds apart. Run `import` afterwards. `mock` writes a synthetic set under `data/mock/`, and `import --mock` loads it with `data_status = 'mock'`. A normal `import` removes every row that belongs to a mock source, and replaces the rows of the four input tables, so a row deleted from a CSV also leaves the database.
+`worldpop` downloads the WorldPop raster and writes the commune population CSV. `geocode` needs the province boundaries written by `transform`. It fills empty `latitude` and `longitude` in `industrial_parks.csv` and `housing_projects.csv`, and empty `area_ha` for parks, from Nominatim (OpenStreetMap, ODbL), then writes both files back in place. A park match must be tagged `landuse=industrial`, lie inside its province and carry the park name; anything else is skipped with a warning, never guessed. Park area is the OpenStreetMap polygon area in EPSG:3405. Responses are cached under `raw/nominatim/`, and requests are spaced 1.2 seconds apart. `osmparks` reads `raw/osm/vietnam-latest.osm.pbf` (downloaded from Geofabrik if missing) and writes `raw/industrial_parks_osm.csv`: named `landuse=industrial` polygons starting with "Khu công nghiệp" or "KCN", at least 10 ha, inside a province, and not already in `industrial_parks.csv`. `import` reads both park files and adds a level D worker total for each province with parks and no row in `province_workers.csv`. Run `import` afterwards. `mock` writes a synthetic set under `data/mock/`, and `import --mock` loads it with `data_status = 'mock'`. A normal `import` removes every row that belongs to a mock source, and replaces the rows of the four input tables, so a row deleted from a CSV also leaves the database.
 
 | Step | Reads | Writes |
 |---|---|---|

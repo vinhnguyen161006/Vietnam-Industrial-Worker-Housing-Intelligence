@@ -1,5 +1,6 @@
 from app.models.administrative_history import AdministrativeHistory
 from app.models.commune import Commune
+from app.models.commune_access import CommuneAccess
 from app.models.data_quality import DataQuality
 from app.models.data_source import DataSource
 from app.models.etl_run import EtlRun
@@ -13,6 +14,7 @@ from app.models.rental_price import RentalPrice
 __all__ = [
     "AdministrativeHistory",
     "Commune",
+    "CommuneAccess",
     "DataQuality",
     "DataSource",
     "EtlRun",

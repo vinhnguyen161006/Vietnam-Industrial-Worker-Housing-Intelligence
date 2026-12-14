@@ -23,6 +23,7 @@ flowchart LR
     I -->|JSON| J[React SPA<br/>Vite dev :5173]
     J -->|Leaflet tiles| K[Esri Light Gray]
     L[Nominatim<br/>OpenStreetMap] -->|geocode| M[data/raw CSV files]
+    N[Geofabrik<br/>OSM extract] -->|osmparks| M
     M --> F
 ```
 
@@ -112,8 +113,8 @@ Chain: park workers `W_k` (level C) → demand `D_k = W_k * m * r` and gap `G_k 
 - The boundary and population sources are `derived`. Seven province areas differ from the statistical areas by more than 2%. See `docs/data_sources.md`.
 - The ECharts chunk is about 432 KB minified and loads only with pages that draw charts.
 - The MVP has no authentication and no write endpoints.
-- Park lists for Bắc Ninh and Hải Phòng come from OpenStreetMap and are incomplete. Only six housing projects are entered. The Đồng Nai worker total is a lower-bound proxy. See `docs/data_sources.md`, section 7.
+- Park lists for Bắc Ninh and Hải Phòng come from OpenStreetMap and are incomplete. Only six housing projects are entered. The Đồng Nai worker total is a lower-bound proxy. Other provinces take their parks from the OpenStreetMap extract and a level D worker estimate; six provinces have no park in the data. See `docs/data_sources.md`, section 7.
 - The commune score ranks communes under level D assumptions and a level C population. It is a screening score, not a feasibility assessment.
 - The administrative version is 2025-07-01. Later changes are not applied.
-- Commune population for the 308 units of Bắc Ninh, Hải Phòng and Đồng Nai is a WorldPop estimate (level C). The other 3,013 communes show `no data`. No official commune table was found (see `docs/data_sources.md`, section 5).
+- Commune population for the 3,319 communes and wards with residential cells is a WorldPop estimate (level C). Hoàng Sa and Trường Sa show `no data`. Demand, gap and score cover every province; outside the three localities parks come from OpenStreetMap and worker totals are level D estimates. No official commune table was found (see `docs/data_sources.md`, section 5).
 - Four commune label points lie outside their province polygon in the source data. Pinned in tests, cause not verified.

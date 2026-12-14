@@ -5,7 +5,14 @@ from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.common import ErrorResponse
-from app.schemas.scoring import ScoredCommune, ScoreRequest, ScoreResponse, SensitivityRequest, SensitivityResponse
+from app.schemas.scoring import (
+    ProvinceScoreList,
+    ScoredCommune,
+    ScoreRequest,
+    ScoreResponse,
+    SensitivityRequest,
+    SensitivityResponse,
+)
 from app.services import scoring_service
 
 router = APIRouter(tags=["scoring"])
@@ -14,6 +21,11 @@ router = APIRouter(tags=["scoring"])
 @router.post("/score", response_model=ScoreResponse)
 def score_communes(request: ScoreRequest, db: Session = Depends(get_db)) -> ScoreResponse:
     return scoring_service.score(db, request)
+
+
+@router.post("/score/provinces", response_model=ProvinceScoreList)
+def score_provinces(request: ScoreRequest, db: Session = Depends(get_db)) -> ProvinceScoreList:
+    return scoring_service.province_scores(db, request)
 
 
 @router.get(

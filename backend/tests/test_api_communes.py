@@ -132,10 +132,17 @@ def test_list_rejects_unknown_sort(client):
     assert response.status_code == 422
 
 
-def test_communes_outside_localities_have_no_population(client):
+def test_communes_in_every_province_have_worldpop_population(client):
     response = client.get("/api/v1/communes", params={"province": "01", "page_size": 500})
     items = response.json()["items"]
     assert len(items) > 0
+    assert all(item["population"] > 0 and item["population_status"] == "loaded" for item in items)
+
+
+def test_special_zone_islands_have_no_population(client):
+    response = client.get("/api/v1/communes", params={"q": "Hoàng Sa", "page_size": 5})
+    items = response.json()["items"]
+    assert items
     assert all(item["population"] is None and item["population_status"] == "no data" for item in items)
 
 
