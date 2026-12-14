@@ -4,6 +4,8 @@ param(
     [string]$DatabaseUrl,
     [Parameter(Mandatory = $true)]
     [string]$CorsOrigins,
+    [string]$GoogleClientId,
+    [string]$JwtSecret,
     [string]$ProjectName = "viwhi-api",
     [switch]$LoadData,
     [switch]$Prod
@@ -45,7 +47,10 @@ $requirements = @(
     "psycopg[binary]>=3.2",
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
-    "numpy>=1.26"
+    "numpy>=1.26",
+    "google-auth>=2.30",
+    "requests>=2.32",
+    "PyJWT>=2.9"
 )
 [System.IO.File]::WriteAllText((Join-Path $stage "requirements.txt"), (($requirements -join "`n") + "`n"))
 
@@ -63,6 +68,14 @@ try {
     $CorsOrigins | vercel env add CORS_ORIGINS production --force
     $sqlalchemyUrl | vercel env add DATABASE_URL preview --force
     $CorsOrigins | vercel env add CORS_ORIGINS preview --force
+    if ($GoogleClientId) {
+        $GoogleClientId | vercel env add GOOGLE_CLIENT_ID production --force
+        $GoogleClientId | vercel env add GOOGLE_CLIENT_ID preview --force
+    }
+    if ($JwtSecret) {
+        $JwtSecret | vercel env add JWT_SECRET production --force
+        $JwtSecret | vercel env add JWT_SECRET preview --force
+    }
 
     $deployArgs = @("deploy", "--yes")
     if ($Prod) { $deployArgs += "--prod" }

@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     database_url: str = "postgresql+psycopg://viwhi:viwhi@localhost:5433/viwhi"
     cors_origins: str = "http://localhost:5173"
+    google_client_id: str = ""
+    jwt_secret: str = ""
+    jwt_ttl_hours: int = 168
 
     @property
     def cors_origin_list(self) -> list[str]:

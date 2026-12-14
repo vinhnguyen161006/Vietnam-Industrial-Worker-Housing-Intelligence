@@ -1,10 +1,12 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
+import GoogleSignIn from '../components/common/GoogleSignIn'
 import StatusPanel from '../components/common/StatusPanel'
+import { useAuth } from '../hooks/useAuth'
 import { fetchDataSources } from '../services/provinceService'
 
-const navItems = [
+const allNavItems = [
   { to: '/', label: 'Bản đồ' },
   { to: '/analytics', label: 'Phân tích' },
   { to: '/scoring', label: 'Chấm điểm' },
@@ -12,6 +14,9 @@ const navItems = [
 
 export default function AppLayout() {
   const { pathname } = useLocation()
+  const { status, user, signOut } = useAuth()
+  const signedIn = status === 'signed-in'
+  const navItems = signedIn ? allNavItems : allNavItems.slice(0, 1)
   const [menuOpen, setMenuOpen] = useState(false)
   const fullBleed = pathname === '/'
   const [hasMockData, setHasMockData] = useState(false)
@@ -34,31 +39,53 @@ export default function AppLayout() {
           <span className="text-lg font-semibold tracking-wide">VIWHI</span>
           <span className="hidden text-xs text-white/75 sm:inline">Nhà ở công nhân</span>
         </NavLink>
-        <nav aria-label="Chính" className="hidden items-center gap-1 md:flex">
-          {navItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClass}>
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-        {hasMockData && (
-          <span
-            title="Đang dùng dữ liệu mẫu tổng hợp, không phải dữ liệu thật"
-            className="rounded bg-amber-300 px-2 py-0.5 text-xs font-semibold text-amber-950 md:ml-auto"
-          >
-            MOCK DATA · Dữ liệu mẫu
-          </span>
+        {signedIn && (
+          <nav aria-label="Chính" className="hidden items-center gap-1 md:flex">
+            {navItems.map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClass}>
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
         )}
-        <button
-          type="button"
-          aria-expanded={menuOpen}
-          aria-controls="mobile-nav"
-          onClick={() => setMenuOpen((open) => !open)}
-          className="ml-auto rounded-md border border-white/40 px-3 py-1 text-sm font-medium md:hidden"
-        >
-          Menu
-        </button>
-        {menuOpen && (
+        <div className="ml-auto flex items-center gap-3">
+          {hasMockData && (
+            <span
+              title="Đang dùng dữ liệu mẫu tổng hợp, không phải dữ liệu thật"
+              className="rounded bg-amber-300 px-2 py-0.5 text-xs font-semibold text-amber-950"
+            >
+              MOCK DATA · Dữ liệu mẫu
+            </span>
+          )}
+          {status === 'anonymous' && <GoogleSignIn />}
+          {signedIn && user && (
+            <div className="flex items-center gap-2">
+              {user.picture && (
+                <img src={user.picture} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full" />
+              )}
+              <span className="hidden max-w-40 truncate text-sm md:inline">{user.name ?? user.email}</span>
+              <button
+                type="button"
+                onClick={signOut}
+                className="rounded-md border border-white/40 px-3 py-1 text-sm font-medium hover:bg-white/10"
+              >
+                Đăng xuất
+              </button>
+            </div>
+          )}
+          {signedIn && (
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="rounded-md border border-white/40 px-3 py-1 text-sm font-medium md:hidden"
+            >
+              Menu
+            </button>
+          )}
+        </div>
+        {signedIn && menuOpen && (
           <nav
             id="mobile-nav"
             aria-label="Chính"
