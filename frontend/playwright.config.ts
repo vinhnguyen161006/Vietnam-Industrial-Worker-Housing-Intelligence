@@ -13,11 +13,13 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: 'retain-on-failure',
+    launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   webServer: {
     command: 'npm run dev',
     url: BASE_URL,
     reuseExistingServer: true,
+    env: { VITE_WEMAP_ACCESS_TOKEN: 'e2e-token' },
   },
   projects: [
     {

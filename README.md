@@ -147,7 +147,7 @@ npm run build
 |---|---|---|
 | PostgreSQL / PostGIS | localhost:5433 | `docker-compose.yml`, `backend/.env` (`DATABASE_URL`) |
 | FastAPI | http://localhost:8010, prefix `/api/v1` | `backend/.env` (`CORS_ORIGINS` must include the frontend origin) |
-| Vite dev server | http://localhost:5173 | `frontend/.env` (`VITE_API_BASE_URL`) |
+| Vite dev server | http://localhost:5173 | `frontend/.env` (`VITE_API_BASE_URL`, `VITE_WEMAP_ACCESS_TOKEN`) |
 
 Configuration comes only from environment variables. Real `.env` files are git-ignored. Only `.env.example` is committed.
 
@@ -165,7 +165,7 @@ Configuration comes only from environment variables. Real `.env` files are git-i
 - Workers per park, occupancy where not published, rent bands converted to a 30 m² room, the Đồng Nai worker total and the out-of-province share of Hải Phòng and Đồng Nai are estimates. The interface marks them with "≈". The methods are in `docs/data_sources.md`.
 - Only six worker housing projects are entered. Supply is therefore low and gaps are large.
 - Enterprises, wages and detailed factory data are not in the database.
-- The commune score uses level D assumptions (share who rent, distance threshold, tortuosity, persons per unit) and a level C population (WorldPop). Starting weights are the team's choice. It is a screening score, not an investment feasibility assessment.
+- The commune score uses level D assumptions (share who rent, distance threshold, persons per unit; the road factor is measured from WeMap routes, level C, unless the user overrides it) and a level C population (WorldPop). Starting weights are the team's choice. It is a screening score, not an investment feasibility assessment.
 - Seven province areas differ from the statistical areas by more than 2%. All seven are coastal: the boundary polygons draw the sea, islands and reefs differently from the statistical natural area (Trường Sa reefs add 4,208 km² to Khánh Hòa). Analysis in `docs/data_sources.md`, section 6. Densities use the statistical area and are not affected.
 - No authentication and no write endpoints in the API.
 

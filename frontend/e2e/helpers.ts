@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test as base, type APIRequestContext, type Page, type Route } from '@playwright/test'
 
 export const API_BASE = 'http://localhost:8010/api/v1'
 
@@ -31,9 +31,21 @@ export function signInToken(): string {
   return `${head}.${body}.${signature}`
 }
 
+export function fulfillJson(route: Route, body: object, status = 200) {
+  return route.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*' } })
+}
+
+const BLANK_STYLE = {
+  version: 8,
+  name: 'e2e-blank',
+  sources: {},
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#eef1f5' } }],
+}
+
 export const test = base.extend<{ watch: Watch; signedIn: boolean }>({
   signedIn: [true, { option: true }],
   page: async ({ page, signedIn }, use) => {
+    await page.route('**/apis.wemap.asia/**', (route) => fulfillJson(route, BLANK_STYLE))
     if (signedIn) {
       const token = signInToken()
       await page.addInitScript((value) => localStorage.setItem('viwhi_token', value), token)

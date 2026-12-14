@@ -5,7 +5,7 @@ import geopandas as gpd
 import pandas as pd
 
 from app.database.session import SessionLocal
-from app.etl import download, geocode, mock_data, osm_parks, worldpop
+from app.etl import download, geocode, mock_data, osm_parks, road_calibration, worldpop
 from app.etl.boundaries import build_boundaries, gis_area_series, write_boundaries
 from app.etl.communes import build_communes, load_commune_population, write_communes
 from app.etl.import_data import import_all
@@ -20,10 +20,12 @@ from app.etl.paths import (
     PARKS_PATH,
     POPULATION_OUTPUT_PATH,
     RENT_PATH,
+    ROAD_CALIBRATION_PATH,
     WORKERS_PATH,
 )
 from app.etl.population import build_population, write_population
 from app.etl.quality import build_input_checks, build_quality_checks
+from app.etl.road_calibration import load_road_calibration
 from app.etl.worker_estimates import estimate_rent_prices, estimate_worker_totals
 from app.etl.validation import (
     area_warnings,
@@ -76,6 +78,9 @@ def load_into_database(mock: bool = False) -> None:
     housing = load_housing(housing_path, province_codes)
     rent = load_rental_prices(rent_path, province_codes)
     workers = load_worker_totals(workers_path, province_codes)
+    roads = load_road_calibration(ROAD_CALIBRATION_PATH, province_codes) if not mock else pd.DataFrame()
+    if not mock and roads.empty:
+        print("WARNING input: road_calibration.csv missing or empty in data/processed; existing road calibration rows kept")
     if not mock:
         osm = load_parks(PARKS_OSM_PATH, province_codes)
         if not osm.empty:
@@ -104,7 +109,7 @@ def load_into_database(mock: bool = False) -> None:
     ]
     with SessionLocal() as session:
         counts, all_rows = import_all(
-            session, boundaries, population, communes, commune_population, quality_rows, parks, housing, rent, workers, mock
+            session, boundaries, population, communes, commune_population, quality_rows, parks, housing, rent, workers, mock, roads
         )
     print(f"imported {len(boundaries)} provinces, {len(communes)} communes and {len(population)} population rows")
     print(f"imported {counts['parks']} parks, {counts['housing']} housing projects, {counts['rent']} rent rows, {counts['workers']} worker totals")
@@ -115,7 +120,7 @@ def load_into_database(mock: bool = False) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.etl")
-    parser.add_argument("step", choices=["download", "transform", "import", "all", "worldpop", "mock", "geocode", "osmparks"])
+    parser.add_argument("step", choices=["download", "transform", "import", "all", "worldpop", "mock", "geocode", "osmparks", "roadcal"])
     parser.add_argument("--mock", action="store_true", help="import MOCK DATA from data/mock instead of data/raw")
     arguments = parser.parse_args()
     if arguments.step == "worldpop":
@@ -124,6 +129,8 @@ def main() -> None:
         geocode.run()
     elif arguments.step == "osmparks":
         osm_parks.run()
+    elif arguments.step == "roadcal":
+        road_calibration.run()
     elif arguments.step == "mock":
         print(mock_data.build())
     elif arguments.step == "download":

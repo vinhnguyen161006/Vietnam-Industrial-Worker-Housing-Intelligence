@@ -32,11 +32,12 @@ def read_commune_geojson(
     province: Annotated[str, Query(pattern=r"^\d{2}$", description="Two-digit province code")],
     tolerance: Annotated[float, Query(ge=0, le=0.05, description="Simplification tolerance in degrees")] = 0.0005,
     precision: Annotated[int, Query(ge=3, le=7, description="Decimal digits per coordinate")] = 5,
+    outline: Annotated[bool, Query(description="Include the province outline built from the simplified communes")] = True,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     ensure_province(db, province)
     response.headers["Cache-Control"] = "public, max-age=3600"
-    return commune_feature_collection(db, province, tolerance, precision)
+    return commune_feature_collection(db, province, tolerance, precision, outline)
 
 
 @router.get("/parks")

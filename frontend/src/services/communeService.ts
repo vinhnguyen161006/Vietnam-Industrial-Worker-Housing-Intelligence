@@ -23,7 +23,7 @@ export async function fetchCommune(communeCode: string): Promise<CommuneDetail> 
 
 export async function fetchCommuneGeoJson(provinceCode: string): Promise<CommuneFeatureCollection> {
   const response = await api.get<CommuneFeatureCollection>('/geojson/communes', {
-    params: { province: provinceCode },
+    params: { province: provinceCode, outline: true },
   })
   return response.data
 }
