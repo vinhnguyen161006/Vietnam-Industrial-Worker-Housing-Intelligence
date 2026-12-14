@@ -21,7 +21,6 @@ import type { ProvinceFeatureProperties } from '../types/province'
 import { classIndex, quantileBreaks } from '../utils/classify'
 import { formatDecimal, formatInteger } from '../utils/format'
 import { HOUSING_STATUS_LABELS } from '../utils/labels'
-import { LOCALITIES } from '../utils/localities'
 
 export type MapLayer = 'population' | 'density' | 'gap' | 'score'
 
@@ -55,26 +54,30 @@ export default function MapPage() {
   const overlays = (searchParams.get('overlays') ?? 'parks,housing').split(',')
   const showParks = overlays.includes('parks')
   const showHousing = overlays.includes('housing')
-  const isLocality = LOCALITIES.some((locality) => locality.code === selectedCode)
+  const hasProvince = selectedCode !== null
   const [controlsOpen, setControlsOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
 
   const boundaries = useAsync(fetchProvinceGeoJson, [])
   const communes = useAsync<CommuneFeatureCollection | null>(
     () => (selectedCode ? fetchCommuneGeoJson(selectedCode) : Promise.resolve(null)),
     [selectedCode],
+    true,
   )
-  const parkPoints = useAsync(() => (isLocality && selectedCode ? fetchParkGeoJson(selectedCode) : Promise.resolve(null)), [selectedCode])
+  const parkPoints = useAsync(() => (selectedCode ? fetchParkGeoJson(selectedCode) : Promise.resolve(null)), [selectedCode], true)
   const housingPoints = useAsync(
-    () => (isLocality && selectedCode ? fetchHousingGeoJson(selectedCode) : Promise.resolve(null)),
+    () => (selectedCode ? fetchHousingGeoJson(selectedCode) : Promise.resolve(null)),
     [selectedCode],
+    true,
   )
   const demand = useAsync(
-    () => (isLocality && selectedCode ? fetchDemand(selectedCode, DEFAULT_DEMAND_PARAMS) : Promise.resolve(null)),
+    () => (selectedCode ? fetchDemand(selectedCode, DEFAULT_DEMAND_PARAMS) : Promise.resolve(null)),
     [selectedCode],
+    true,
   )
   const scores = useAsync(
-    () => (isLocality && selectedCode ? fetchScores({ top_n: 400, province: selectedCode }) : Promise.resolve(null)),
+    () => (selectedCode ? fetchScores({ top_n: 400, province: selectedCode }) : Promise.resolve(null)),
     [selectedCode],
+    true,
   )
 
   const update = useCallback(
@@ -220,7 +223,7 @@ export default function MapPage() {
     )
   }
 
-  const needsLocality = layerInfo.communeOnly && !isLocality
+  const needsLocality = layerInfo.communeOnly && !hasProvince
 
   return (
     <div className="absolute inset-0">
@@ -323,27 +326,17 @@ export default function MapPage() {
                 className="rounded-md border border-ink-200 bg-white px-2 py-1.5 text-sm text-ink-900"
               >
                 <option value="">Toàn quốc</option>
-                <optgroup label="Địa phương trọng điểm">
-                  {LOCALITIES.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.name}
+                {provinceFeatures
+                  .map((f) => f.properties)
+                  .sort((a, b) => a.province_name.localeCompare(b.province_name, 'vi'))
+                  .map((item) => (
+                    <option key={item.province_code} value={item.province_code}>
+                      {item.province_name}
                     </option>
                   ))}
-                </optgroup>
-                <optgroup label="Tỉnh, thành khác">
-                  {provinceFeatures
-                    .map((f) => f.properties)
-                    .filter((item) => !LOCALITIES.some((locality) => locality.code === item.province_code))
-                    .sort((a, b) => a.province_name.localeCompare(b.province_name, 'vi'))
-                    .map((item) => (
-                      <option key={item.province_code} value={item.province_code}>
-                        {item.province_name}
-                      </option>
-                    ))}
-                </optgroup>
               </select>
             </label>
-            {isLocality && (
+            {hasProvince && (
               <div className="flex flex-col gap-1.5 text-sm text-ink-800">
                 <OverlayToggle color={PARK_COLOR} checked={showParks} onChange={() => toggleOverlay('parks')}>
                   Khu công nghiệp
@@ -354,7 +347,7 @@ export default function MapPage() {
               </div>
             )}
             {needsLocality ? (
-              <p className="text-xs text-ink-600">Chọn Bắc Ninh, Hải Phòng hoặc Đồng Nai để xem lớp này.</p>
+              <p className="text-xs text-ink-600">Chọn một tỉnh, thành phố để xem lớp này.</p>
             ) : (
               <ChoroplethLegend
                 title={layerInfo.legend}

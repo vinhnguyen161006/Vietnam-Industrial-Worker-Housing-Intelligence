@@ -3,21 +3,21 @@ from dataclasses import dataclass
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.models import Commune, DataSource, HousingProject, IndustrialPark, ProvinceWorker
+from app.models import Commune, DataSource, HousingProject, IndustrialPark, Province, ProvinceWorker
 from app.schemas.data_source import SourceRef
-from app.schemas.demand import Assumption, CommuneDemand, DemandResponse, ParkDemand
+from app.schemas.demand import Assumption, CommuneDemand, DemandResponse, ParkDemand, ProvinceDemandList, ProvinceDemandSummary
 from app.services.commune_service import ensure_province
 from app.services.demand_model import ParkInput, Scenario, run_scenario
 
 BORROWED_PROVINCE = "24"
+NO_PARKS = "no industrial parks with a location are loaded for this province"
 COMMUNE_PARK_DISTANCE_SQL = text(
-    "SELECT c.commune_code, p.park_code, "
-    "ST_Distance(ST_PointOnSurface(c.geometry)::geography, p.location::geography) AS metres "
-    "FROM communes c JOIN industrial_parks p ON p.province_code = c.province_code WHERE c.province_code = :province"
+    "SELECT a.commune_code, a.park_code, a.metres FROM commune_access a "
+    "JOIN industrial_parks p ON p.park_code = a.park_code WHERE p.province_code = :province"
 )
 PROJECT_PARK_DISTANCE_SQL = text(
     "SELECT h.project_code, p.park_code, ST_Distance(h.location::geography, p.location::geography) AS metres "
-    "FROM housing_projects h JOIN industrial_parks p ON p.province_code = h.province_code WHERE h.province_code = :province"
+    "FROM housing_projects h JOIN industrial_parks p ON p.province_code = h.province_code WHERE h.province_code = :province AND h.status != 'planned'"
 )
 
 
@@ -79,7 +79,7 @@ def assumptions_for(parameters: DemandParameters, share: float | None, share_ori
 def empty_response(province: str, message: str, parameters: DemandParameters) -> DemandResponse:
     return DemandResponse(
         province_code=province,
-        status="no verified data",
+        status="no parks" if message == NO_PARKS else "no verified data",
         message=message,
         workers_total=None,
         workers_year=None,
@@ -116,7 +116,7 @@ def load_scenario_inputs(db: Session, province: str, parameters: DemandParameter
     ensure_province(db, province)
     parks = db.scalars(select(IndustrialPark).where(IndustrialPark.province_code == province).order_by(IndustrialPark.park_code)).all()
     if not parks:
-        return "no industrial parks with a location are loaded for this province"
+        return NO_PARKS
     own = latest_workers(db, province)
     workers_total = parameters.workers if parameters.workers is not None else (float(own.workers) if own else None)
     share, share_origin = resolve_share(db, province, own, parameters.out_of_province_share)
@@ -134,7 +134,9 @@ def load_scenario_inputs(db: Session, province: str, parameters: DemandParameter
     project_units = {
         row.project_code: row.units
         for row in db.execute(
-            select(HousingProject.project_code, HousingProject.units).where(HousingProject.province_code == province)
+            select(HousingProject.project_code, HousingProject.units).where(
+                HousingProject.province_code == province, HousingProject.status != "planned"
+            )
         )
     }
     from_own = own is not None and parameters.workers is None
@@ -213,3 +215,23 @@ def compute_demand(db: Session, province: str, parameters: DemandParameters) -> 
         total_allocated=result.total_allocated,
         unallocated_parks=result.unallocated_parks,
     )
+
+
+def province_summaries(db: Session, parameters: DemandParameters) -> ProvinceDemandList:
+    items = []
+    for province in db.scalars(select(Province).order_by(Province.province_code)).all():
+        result = compute_demand(db, province.province_code, parameters)
+        items.append(
+            ProvinceDemandSummary(
+                province_code=province.province_code,
+                province_name=province.province_name,
+                status=result.status,
+                parks=len(result.parks),
+                workers_total=result.workers_total,
+                workers_level=result.workers_level,
+                total_demand=result.total_demand,
+                total_supply=result.total_supply,
+                total_gap=result.total_gap,
+            )
+        )
+    return ProvinceDemandList(items=items)

@@ -1,6 +1,6 @@
 # VIWHI: Vietnam Industrial Worker Housing Intelligence
 
-A GIS-based market screening tool for foreign investors who look at worker housing locations in Vietnam. It shows the 34 provincial-level units and 3,321 communes and wards of the 2025 administrative structure on a map, and for Bắc Ninh, Hải Phòng and Đồng Nai it estimates worker housing demand around real industrial parks and scores the 308 communes and wards as candidate locations.
+A GIS-based market screening tool for foreign investors who look at worker housing locations in Vietnam. It shows the 34 provincial-level units and 3,321 communes and wards of the 2025 administrative structure on a map, and for every province it estimates worker housing demand around real industrial parks (hand-checked for Bắc Ninh, Hải Phòng and Đồng Nai, from OpenStreetMap elsewhere) and scores every commune and ward against the whole country. Estimates are marked "≈".
 
 The commune score is a preliminary market screening score. It is not an investment feasibility assessment.
 
@@ -69,8 +69,11 @@ Run each step from the repository root unless a step says otherwise.
    .venv/Scripts/python -m app.etl all
    .venv/Scripts/python -m app.etl worldpop
    .venv/Scripts/python -m app.etl geocode
+   .venv/Scripts/python -m app.etl osmparks
    .venv/Scripts/python -m app.etl import
    ```
+
+   `osmparks` downloads the OpenStreetMap Vietnam extract from Geofabrik (about 340 MB, once) and writes the industrial parks of every province to `data/raw/industrial_parks_osm.csv`. `import` then adds an estimated worker total (level D) for each province without a sourced one.
 
    `geocode` fills missing park and housing coordinates (and park areas) from OpenStreetMap through Nominatim, about one request per second. Responses are cached under `data/raw/nominatim/`, so a second run needs no network. Set `NOMINATIM_USER_AGENT` to identify your client if you run it often.
 
@@ -81,10 +84,10 @@ Run each step from the repository root unless a step says otherwise.
    .venv/Scripts/python -m app.etl import --mock
    ```
 
-5. Start the API on port **8000**. Keep this terminal open. Swagger UI is at http://localhost:8000/docs:
+5. Start the API on port **8010**. Keep this terminal open. Swagger UI is at http://localhost:8010/docs:
 
    ```
-   .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
+   .venv/Scripts/python -m uvicorn app.main:app --reload --port 8010
    ```
 
 6. In a second terminal, prepare and start the frontend on port **5173**:
@@ -143,7 +146,7 @@ npm run build
 | Service | Address | Configured by |
 |---|---|---|
 | PostgreSQL / PostGIS | localhost:5433 | `docker-compose.yml`, `backend/.env` (`DATABASE_URL`) |
-| FastAPI | http://localhost:8000, prefix `/api/v1` | `backend/.env` (`CORS_ORIGINS` must include the frontend origin) |
+| FastAPI | http://localhost:8010, prefix `/api/v1` | `backend/.env` (`CORS_ORIGINS` must include the frontend origin) |
 | Vite dev server | http://localhost:5173 | `frontend/.env` (`VITE_API_BASE_URL`) |
 
 Configuration comes only from environment variables. Real `.env` files are git-ignored. Only `.env.example` is committed.
@@ -152,7 +155,7 @@ Configuration comes only from environment variables. Real `.env` files are git-i
 
 - **`/api/v1/health` reports `degraded`.** The database container is not running or not reachable. Run `docker compose ps`, then `docker compose up -d`.
 - **Port 5433 is already in use.** Stop the process that uses it, or change the left side of the port mapping in `docker-compose.yml` and the port in `DATABASE_URL`.
-- **The map or tables show an error panel.** Check that the API is running on port 8000 and that `frontend/.env` points to it.
+- **The map or tables show an error panel.** Check that the API is running on port 8010 and that `frontend/.env` points to it.
 - **`app.etl` fails while downloading.** The boundary dataset and the NSO PDF are fetched from the internet. Re-run `download` when the network is available. `data/README.md` lists each step.
 - **Browser errors in Playwright on first run.** Run `npx playwright install chromium` again.
 

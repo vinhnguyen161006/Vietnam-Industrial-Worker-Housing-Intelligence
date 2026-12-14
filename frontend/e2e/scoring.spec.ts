@@ -42,10 +42,10 @@ test('a preset reorders the ranking like the API', async ({ page, request, watch
   await expect(page.getByTestId('weight-total')).toHaveText('100%')
 })
 
-test('the locality filter keeps only that locality', async ({ page, request, watch }) => {
+test('the province filter keeps only that province', async ({ page, request, watch }) => {
   const expected = await score(request, { ...DEFAULT, province: '31' })
   await page.goto('/scoring')
-  await page.getByRole('group', { name: 'Địa phương' }).getByRole('button', { name: 'Hải Phòng' }).click()
+  await page.getByRole('combobox', { name: 'Tỉnh, thành phố' }).selectOption('31')
   const list = page.getByRole('region', { name: 'Xếp hạng' }).locator('li')
   await expect(list.first()).toContainText(expected[0].commune_name)
   await expect(list).toHaveCount(expected.length)
@@ -77,4 +77,13 @@ test('changing an assumption recomputes the scores and reset restores them', asy
   await recomputed
   await page.getByRole('button', { name: 'Đặt lại' }).click()
   await expect(slider).toHaveValue('0.6')
+})
+
+test('a province outside the three localities can be scored', async ({ page, request, watch }) => {
+  const expected = await score(request, { ...DEFAULT, province: '38' })
+  await page.goto('/scoring')
+  await page.getByRole('combobox', { name: 'Tỉnh, thành phố' }).selectOption('38')
+  const list = page.getByRole('region', { name: 'Xếp hạng' }).locator('li')
+  await expect(list.first()).toContainText(expected[0].commune_name)
+  for (const text of await list.allInnerTexts()) expect(text).toContain('Thanh Hoá')
 })

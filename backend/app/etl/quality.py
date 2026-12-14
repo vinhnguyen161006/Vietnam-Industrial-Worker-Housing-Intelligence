@@ -57,7 +57,7 @@ def build_quality_checks(
             )
         )
     totals = province_population.set_index("province_code")["population"]
-    for code in EXPECTED_COMMUNE_COUNTS:
+    for code in totals.index:
         scope = f"province:{code}"
         loaded = commune_population[commune_population["commune_code"].isin(communes.loc[communes["province_code"] == code, "commune_code"])]
         if loaded.empty:

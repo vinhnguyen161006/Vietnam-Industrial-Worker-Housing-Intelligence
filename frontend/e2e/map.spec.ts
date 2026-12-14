@@ -1,4 +1,4 @@
-import { expect, formatInteger, getJson, test } from './helpers'
+import { API_BASE, expect, formatInteger, getJson, test } from './helpers'
 
 interface Page<T> {
   items: T[]
@@ -73,15 +73,19 @@ test('layer radios change the url and the legend', async ({ page, watch }) => {
   await expect(page).not.toHaveURL(/layer=/)
 })
 
-test('commune layers ask for a locality at national level', async ({ page, watch }) => {
+test('commune layers ask for a province and list the largest gaps at national level', async ({ page, request, watch }) => {
+  const summary = await (await request.get(`${API_BASE}/demand/provinces`)).json()
+  const largest = [...summary.items].sort((a: { total_gap: number }, b: { total_gap: number }) => b.total_gap - a.total_gap)[0]
   await page.goto('/?layer=score')
-  await expect(page.getByText('Chọn Bắc Ninh, Hải Phòng hoặc Đồng Nai để xem lớp này.')).toBeVisible()
-  await page.getByRole('complementary', { name: 'Thông tin' }).getByRole('button', { name: 'Đồng Nai' }).click()
-  await expect(page).toHaveURL(/province=75/)
+  await expect(page.getByText('Chọn một tỉnh, thành phố để xem lớp này.')).toBeVisible()
+  const panel = page.getByRole('complementary', { name: 'Thông tin' })
+  await expect(panel.getByText('Thiếu chỗ ở nhiều nhất')).toBeVisible()
+  await panel.getByRole('button', { name: new RegExp(largest.province_name) }).first().click()
+  await expect(page).toHaveURL(new RegExp(`province=${largest.province_code}`))
 })
 
 test('a highlighted commune opens its score explanation and can be closed', async ({ page, request, watch }) => {
-  const response = await request.post('http://localhost:8000/api/v1/score', { data: { top_n: 1, province: '24' } })
+  const response = await request.post('http://localhost:8010/api/v1/score', { data: { top_n: 1, province: '24' } })
   const top = (await response.json()).items[0]
   await page.goto('/?province=24&layer=score')
   const panel = page.getByRole('complementary', { name: 'Thông tin' })
@@ -111,4 +115,29 @@ test('the layer panel collapses and expands', async ({ page, watch }) => {
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('radio', { name: 'Dân số', exact: true })).toHaveCount(0)
+})
+
+test('switching province drops the previous province communes while the new ones load', async ({ page, watch }) => {
+  await page.route('**/geojson/communes?province=31*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    await route.continue()
+  })
+  await page.goto('/?province=24')
+  await expect(page.getByRole('complementary', { name: 'Thông tin' }).getByRole('heading', { name: 'Bắc Ninh' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  const withCommunes = await page.locator('path.leaflet-interactive').count()
+  await page.getByLabel('Khu vực').selectOption('31')
+  await expect(page).toHaveURL(/province=31/)
+  await expect.poll(() => page.locator('path.leaflet-interactive').count()).toBeLessThan(withCommunes - 50)
+  await page.waitForLoadState('networkidle')
+  await expect.poll(() => page.locator('path.leaflet-interactive').count()).toBeGreaterThan(withCommunes - 50)
+})
+
+test('the score layer works for a province outside the three localities', async ({ page, watch }) => {
+  await page.goto('/?province=38&layer=score')
+  const panel = page.getByRole('complementary', { name: 'Thông tin' })
+  await expect(panel.getByRole('heading', { name: 'Thanh Hoá' })).toBeVisible()
+  await expect(page.getByText('Điểm đầu tư (0–100)')).toBeVisible()
+  await expect(panel.getByText('Điểm đầu tư cao nhất')).toBeVisible()
+  await expect(page.getByText('Chọn một tỉnh, thành phố để xem lớp này.')).toHaveCount(0)
 })
