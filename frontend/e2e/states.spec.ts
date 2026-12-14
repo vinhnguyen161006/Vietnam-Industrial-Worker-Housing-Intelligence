@@ -14,7 +14,9 @@ for (const [path, message] of PAGES) {
   test(`${path} shows an error state when the API fails and recovers when it returns`, async ({ page, watch }) => {
     watch.allowed.push(/\/api\/v1\//)
     await page.route('**/api/v1/**', (route) =>
-      route.fulfill({ status: 503, contentType: 'application/json', body: SERVICE_DOWN }),
+      route.request().url().includes('/auth/me')
+        ? route.continue()
+        : route.fulfill({ status: 503, contentType: 'application/json', body: SERVICE_DOWN }),
     )
     await page.goto(path)
     await expect(page.getByText(message).first()).toBeVisible()

@@ -12,6 +12,7 @@ import PlaceSearch from '../components/map/PlaceSearch'
 import ProvinceMap from '../components/map/ProvinceMap'
 import PointLayer from '../components/map/PointLayer'
 import { useAsync } from '../hooks/useAsync'
+import { useAuth } from '../hooks/useAuth'
 import { fetchCommuneGeoJson } from '../services/communeService'
 import { DEFAULT_DEMAND_PARAMS, fetchDemand, fetchHousingGeoJson, fetchParkGeoJson } from '../services/parkService'
 import { fetchProvinceGeoJson } from '../services/provinceService'
@@ -46,14 +47,15 @@ function fill(value: number | null, breaks: number[], ramp: Ramp, opacity = 0.8)
 
 export default function MapPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const signedIn = useAuth().status === 'signed-in'
   const selectedCode = searchParams.get('province')
   const selectedCommune = searchParams.get('commune')
   const layerParam = searchParams.get('layer')
-  const layer: MapLayer = LAYERS.some((item) => item.key === layerParam) ? (layerParam as MapLayer) : 'density'
+  const layer: MapLayer = signedIn && LAYERS.some((item) => item.key === layerParam) ? (layerParam as MapLayer) : 'density'
   const layerInfo = LAYERS.find((item) => item.key === layer) ?? LAYERS[1]
   const overlays = (searchParams.get('overlays') ?? 'parks,housing').split(',')
-  const showParks = overlays.includes('parks')
-  const showHousing = overlays.includes('housing')
+  const showParks = signedIn && overlays.includes('parks')
+  const showHousing = signedIn && overlays.includes('housing')
   const hasProvince = selectedCode !== null
   const [controlsOpen, setControlsOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
 
@@ -63,20 +65,24 @@ export default function MapPage() {
     [selectedCode],
     true,
   )
-  const parkPoints = useAsync(() => (selectedCode ? fetchParkGeoJson(selectedCode) : Promise.resolve(null)), [selectedCode], true)
+  const parkPoints = useAsync(
+    () => (selectedCode && signedIn ? fetchParkGeoJson(selectedCode) : Promise.resolve(null)),
+    [selectedCode, signedIn],
+    true,
+  )
   const housingPoints = useAsync(
-    () => (selectedCode ? fetchHousingGeoJson(selectedCode) : Promise.resolve(null)),
-    [selectedCode],
+    () => (selectedCode && signedIn ? fetchHousingGeoJson(selectedCode) : Promise.resolve(null)),
+    [selectedCode, signedIn],
     true,
   )
   const demand = useAsync(
-    () => (selectedCode ? fetchDemand(selectedCode, DEFAULT_DEMAND_PARAMS) : Promise.resolve(null)),
-    [selectedCode],
+    () => (selectedCode && signedIn ? fetchDemand(selectedCode, DEFAULT_DEMAND_PARAMS) : Promise.resolve(null)),
+    [selectedCode, signedIn],
     true,
   )
   const scores = useAsync(
-    () => (selectedCode ? fetchScores({ top_n: 400, province: selectedCode }) : Promise.resolve(null)),
-    [selectedCode],
+    () => (selectedCode && signedIn ? fetchScores({ top_n: 400, province: selectedCode }) : Promise.resolve(null)),
+    [selectedCode, signedIn],
     true,
   )
 
@@ -284,94 +290,98 @@ export default function MapPage() {
         )}
       </ProvinceMap>
 
-      <section
-        aria-label="Lớp bản đồ"
-        className="absolute left-3 right-3 top-3 z-[1000] rounded-xl bg-white/95 shadow-lg backdrop-blur md:right-auto md:w-64"
-      >
-        <div className="px-3 pt-3">
-          <PlaceSearch provinces={provinceFeatures.map((f) => f.properties)} onSelect={selectPlace} />
-        </div>
-        <button
-          type="button"
-          onClick={() => setControlsOpen((open) => !open)}
-          aria-expanded={controlsOpen}
-          className="flex w-full items-center justify-between px-4 py-2.5 text-sm font-semibold text-ink-900"
+      {signedIn && (
+        <section
+          aria-label="Lớp bản đồ"
+          className="absolute left-3 right-3 top-3 z-[1000] rounded-xl bg-white/95 shadow-lg backdrop-blur md:right-auto md:w-64"
         >
-          {layerInfo.label}
-          <span aria-hidden="true" className="text-ink-400">
-            {controlsOpen ? '▴' : '▾'}
-          </span>
-        </button>
-        {controlsOpen && (
-          <div className="flex flex-col gap-4 border-t border-ink-100 px-4 pb-4 pt-3">
-            <div role="radiogroup" aria-label="Chỉ số" className="flex flex-col gap-1">
-              {LAYERS.map((item) => (
-                <label key={item.key} className="flex cursor-pointer items-center gap-2 text-sm text-ink-800">
-                  <input
-                    type="radio"
-                    name="map-layer"
-                    checked={layer === item.key}
-                    onChange={() => setLayer(item.key)}
-                    className="accent-brand-600"
-                  />
-                  {item.label}
-                </label>
-              ))}
-            </div>
-            <label className="flex flex-col gap-1 text-xs font-medium text-ink-600">
-              Khu vực
-              <select
-                value={selectedCode ?? ''}
-                onChange={(event) => selectProvince(event.target.value || null)}
-                className="rounded-md border border-ink-200 bg-white px-2 py-1.5 text-sm text-ink-900"
-              >
-                <option value="">Toàn quốc</option>
-                {provinceFeatures
-                  .map((f) => f.properties)
-                  .sort((a, b) => a.province_name.localeCompare(b.province_name, 'vi'))
-                  .map((item) => (
-                    <option key={item.province_code} value={item.province_code}>
-                      {item.province_name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            {hasProvince && (
-              <div className="flex flex-col gap-1.5 text-sm text-ink-800">
-                <OverlayToggle color={PARK_COLOR} checked={showParks} onChange={() => toggleOverlay('parks')}>
-                  Khu công nghiệp
-                </OverlayToggle>
-                <OverlayToggle color={HOUSING_COLOR} checked={showHousing} onChange={() => toggleOverlay('housing')}>
-                  Nhà ở công nhân
-                </OverlayToggle>
-              </div>
-            )}
-            {needsLocality ? (
-              <p className="text-xs text-ink-600">Chọn một tỉnh, thành phố để xem lớp này.</p>
-            ) : (
-              <ChoroplethLegend
-                title={layerInfo.legend}
-                breaks={legendBreaks}
-                hasNoData={legendNoData}
-                ramp={layerInfo.ramp}
-                format={format}
-              />
-            )}
+          <div className="px-3 pt-3">
+            <PlaceSearch provinces={provinceFeatures.map((f) => f.properties)} onSelect={selectPlace} />
           </div>
-        )}
-      </section>
+          <button
+            type="button"
+            onClick={() => setControlsOpen((open) => !open)}
+            aria-expanded={controlsOpen}
+            className="flex w-full items-center justify-between px-4 py-2.5 text-sm font-semibold text-ink-900"
+          >
+            {layerInfo.label}
+            <span aria-hidden="true" className="text-ink-400">
+              {controlsOpen ? '▴' : '▾'}
+            </span>
+          </button>
+          {controlsOpen && (
+            <div className="flex flex-col gap-4 border-t border-ink-100 px-4 pb-4 pt-3">
+              <div role="radiogroup" aria-label="Chỉ số" className="flex flex-col gap-1">
+                {LAYERS.map((item) => (
+                  <label key={item.key} className="flex cursor-pointer items-center gap-2 text-sm text-ink-800">
+                    <input
+                      type="radio"
+                      name="map-layer"
+                      checked={layer === item.key}
+                      onChange={() => setLayer(item.key)}
+                      className="accent-brand-600"
+                    />
+                    {item.label}
+                  </label>
+                ))}
+              </div>
+              <label className="flex flex-col gap-1 text-xs font-medium text-ink-600">
+                Khu vực
+                <select
+                  value={selectedCode ?? ''}
+                  onChange={(event) => selectProvince(event.target.value || null)}
+                  className="rounded-md border border-ink-200 bg-white px-2 py-1.5 text-sm text-ink-900"
+                >
+                  <option value="">Toàn quốc</option>
+                  {provinceFeatures
+                    .map((f) => f.properties)
+                    .sort((a, b) => a.province_name.localeCompare(b.province_name, 'vi'))
+                    .map((item) => (
+                      <option key={item.province_code} value={item.province_code}>
+                        {item.province_name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {hasProvince && (
+                <div className="flex flex-col gap-1.5 text-sm text-ink-800">
+                  <OverlayToggle color={PARK_COLOR} checked={showParks} onChange={() => toggleOverlay('parks')}>
+                    Khu công nghiệp
+                  </OverlayToggle>
+                  <OverlayToggle color={HOUSING_COLOR} checked={showHousing} onChange={() => toggleOverlay('housing')}>
+                    Nhà ở công nhân
+                  </OverlayToggle>
+                </div>
+              )}
+              {needsLocality ? (
+                <p className="text-xs text-ink-600">Chọn một tỉnh, thành phố để xem lớp này.</p>
+              ) : (
+                <ChoroplethLegend
+                  title={layerInfo.legend}
+                  breaks={legendBreaks}
+                  hasNoData={legendNoData}
+                  ramp={layerInfo.ramp}
+                  format={format}
+                />
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
-      <MapInfoPanel
-        provinces={provinceFeatures.map((f) => f.properties)}
-        layer={layer}
-        provinceCode={selectedCode}
-        communeCode={selectedCommune}
-        communes={communeFeatures.map((f) => f.properties)}
-        demand={demand.data}
-        scores={scores.data}
-        onSelectProvince={selectProvince}
-        onSelectCommune={selectCommune}
-      />
+      {signedIn && (
+        <MapInfoPanel
+          provinces={provinceFeatures.map((f) => f.properties)}
+          layer={layer}
+          provinceCode={selectedCode}
+          communeCode={selectedCommune}
+          communes={communeFeatures.map((f) => f.properties)}
+          demand={demand.data}
+          scores={scores.data}
+          onSelectProvince={selectProvince}
+          onSelectCommune={selectCommune}
+        />
+      )}
     </div>
   )
 }

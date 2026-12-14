@@ -426,3 +426,25 @@ curl -s -X POST http://localhost:8010/api/v1/sensitivity \
 ```
 
 The body is the `/score` body with `commune` required. Directions are `minus` and `plus`. An unknown commune returns 404.
+
+## POST /auth/google
+
+Exchanges a Google ID token (from Google Identity Services) for an API token. The server checks the signature, the audience (`GOOGLE_CLIENT_ID`) and `email_verified`, creates or updates the row in `users`, and returns an HS256 JWT valid for `JWT_TTL_HOURS` (default 168). An invalid credential returns 401. A server without `GOOGLE_CLIENT_ID` and `JWT_SECRET` returns 503.
+
+```bash
+curl -s -X POST http://localhost:8010/api/v1/auth/google \
+  -H "Content-Type: application/json" \
+  -d '{"credential": "<google id token>"}'
+```
+
+The response holds `access_token`, `token_type` and `user` (`email`, `name`, `picture`).
+
+## GET /auth/me
+
+Returns the user of the token, or 401 when the token is missing, expired or forged.
+
+```bash
+curl -s http://localhost:8010/api/v1/auth/me -H "Authorization: Bearer <access_token>"
+```
+
+Only the web interface hides the Phân tích and Chấm điểm tabs from signed-out visitors. Every data endpoint stays public.
