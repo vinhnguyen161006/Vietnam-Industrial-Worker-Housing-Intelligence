@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$ApiUrl,
+    [string]$GoogleClientId,
     [string]$ProjectName = "viwhi",
     [switch]$Prod,
     [switch]$SkipChecks
@@ -33,6 +34,7 @@ try {
 
     if (-not $SkipChecks) {
         $env:VITE_API_BASE_URL = $ApiUrl
+        $env:VITE_GOOGLE_CLIENT_ID = $GoogleClientId
         npx tsc -b
         if ($LASTEXITCODE -ne 0) { throw "Type check failed" }
         npm run build
@@ -45,6 +47,7 @@ try {
     }
 
     $deployArgs = @("deploy", "--yes", "--build-env", "VITE_API_BASE_URL=$ApiUrl")
+    if ($GoogleClientId) { $deployArgs += @("--build-env", "VITE_GOOGLE_CLIENT_ID=$GoogleClientId") }
     if ($Prod) { $deployArgs += "--prod" }
 
     Write-Host "Deploying to Vercel ($(if ($Prod) { 'production' } else { 'preview' })), API: $ApiUrl"
