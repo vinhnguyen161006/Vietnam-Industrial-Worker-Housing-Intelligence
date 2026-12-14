@@ -1,6 +1,6 @@
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test'
 
-export const API_BASE = 'http://localhost:8000/api/v1'
+export const API_BASE = 'http://localhost:8010/api/v1'
 
 export interface Watch {
   pageErrors: string[]

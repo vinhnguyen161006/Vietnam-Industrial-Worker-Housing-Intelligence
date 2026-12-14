@@ -10,8 +10,9 @@ export interface AsyncState<T> {
   reload: () => void
 }
 
-export function useAsync<T>(load: () => Promise<T>, deps: DependencyList): AsyncState<T> {
+export function useAsync<T>(load: () => Promise<T>, deps: DependencyList, discardStale = false): AsyncState<T> {
   const [data, setData] = useState<T | null>(null)
+  const [loadedDeps, setLoadedDeps] = useState<DependencyList | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [errorStatus, setErrorStatus] = useState<number | null>(null)
@@ -24,7 +25,10 @@ export function useAsync<T>(load: () => Promise<T>, deps: DependencyList): Async
     setErrorStatus(null)
     load()
       .then((result) => {
-        if (active) setData(result)
+        if (active) {
+          setData(result)
+          setLoadedDeps(deps)
+        }
       })
       .catch((err: unknown) => {
         if (active) {
@@ -43,5 +47,7 @@ export function useAsync<T>(load: () => Promise<T>, deps: DependencyList): Async
 
   const reload = useCallback(() => setVersion((value) => value + 1), [])
 
-  return { data, loading, error, errorStatus, reload }
+  const fresh = !discardStale || (loadedDeps !== null && loadedDeps.length === deps.length && loadedDeps.every((value, index) => Object.is(value, deps[index])))
+
+  return { data: fresh ? data : null, loading, error, errorStatus, reload }
 }

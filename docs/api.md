@@ -1,6 +1,6 @@
 # API reference
 
-Base URL: `http://localhost:8000/api/v1`. Interactive reference (generated from the code): `http://localhost:8000/docs`.
+Base URL: `http://localhost:8010/api/v1`. Interactive reference (generated from the code): `http://localhost:8010/docs`.
 
 Every request example below was run against the imported 2025 data. Response bodies are shortened with `…`.
 
@@ -52,6 +52,7 @@ Every request example below was run against the imported 2025 data. Response bod
 | GET | `/demand` | Park workers, demand, supply, gap and the gap allocated to communes |
 | POST | `/score` | Commune scores for the 308 communes of the three localities |
 | GET | `/communes/{commune_code}/breakdown` | One commune score criterion by criterion |
+| POST | `/score/provinces` | Per-province mean, median and top-100 count of commune scores |
 | POST | `/sensitivity` | Score and rank change for each weight moved by 10 points |
 
 ## GET /health
@@ -59,7 +60,7 @@ Every request example below was run against the imported 2025 data. Response bod
 Returns `ok` when the database answers, `degraded` otherwise. The HTTP status is 200 in both cases.
 
 ```bash
-curl -s http://localhost:8000/api/v1/health
+curl -s http://localhost:8010/api/v1/health
 ```
 
 ```json
@@ -75,7 +76,7 @@ curl -s http://localhost:8000/api/v1/health
 | `page_size` | int | 50 | 1 to 100 |
 
 ```bash
-curl -s "http://localhost:8000/api/v1/provinces?q=ha%20noi&page_size=2"
+curl -s "http://localhost:8010/api/v1/provinces?q=ha%20noi&page_size=2"
 ```
 
 ```json
@@ -87,7 +88,7 @@ curl -s "http://localhost:8000/api/v1/provinces?q=ha%20noi&page_size=2"
 `province_code` is two digits. Any other format returns 422. Unknown codes return 404.
 
 ```bash
-curl -s http://localhost:8000/api/v1/provinces/01
+curl -s http://localhost:8010/api/v1/provinces/01
 ```
 
 ```json
@@ -95,7 +96,7 @@ curl -s http://localhost:8000/api/v1/provinces/01
 ```
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/api/v1/provinces/99
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8010/api/v1/provinces/99
 ```
 
 Returns `404` with `"message": "Province 99 not found"`.
@@ -110,18 +111,18 @@ Returns a FeatureCollection with 34 MultiPolygon features. Each feature carries 
 | `precision` | int | 5 | 3 to 7 decimal digits per coordinate |
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/geojson/provinces?tolerance=0.01"
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/geojson/provinces?tolerance=0.01"
 ```
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/geojson/provinces?tolerance=5"
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/geojson/provinces?tolerance=5"
 ```
 
 The first call returns `200`. The second returns `422` with `location` `["query","tolerance"]`.
 
 ## GET /communes
 
-Paginated list of the 3,321 communes and wards of the 2025 structure. Commune population is `null` until a verified source is loaded; `population_status` is then `no data`.
+Paginated list of the 3,321 communes and wards of the 2025 structure. Commune population is a WorldPop estimate (level C) for every commune except Hoàng Sa and Trường Sa, whose `population` is `null` and `population_status` is `no data`.
 
 | Parameter | Type | Default | Rules |
 |---|---|---|---|
@@ -132,25 +133,25 @@ Paginated list of the 3,321 communes and wards of the 2025 structure. Commune po
 | `sort` | string | `code` | `code`, `name`, or `density` (population per km² of GIS area, highest first; communes without population last) |
 
 ```bash
-curl -s "http://localhost:8000/api/v1/communes?province=24&page_size=1"
+curl -s "http://localhost:8010/api/v1/communes?province=24&page_size=1"
 ```
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/communes?province=99"
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/communes?province=99"
 ```
 
-The first call returns `total` 99 with one item (`commune_code` 07210, `unit_type` `ward`, `population_status` `no data`). The second returns `404`.
+The first call returns `total` 99 with one item (`commune_code` 07210, `unit_type` `ward`, `population` 123090, `population_status` `loaded`). The second returns `404`.
 
 ## GET /communes/{commune_code}
 
 One commune or ward, with `label_point`, `population_source` (null when no population is loaded) and `geometry_source`.
 
 ```bash
-curl -s "http://localhost:8000/api/v1/communes/07210"
+curl -s "http://localhost:8010/api/v1/communes/07210"
 ```
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/communes/123"
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/communes/123"
 ```
 
 The first call returns `200`. The second returns `422` (code must be five digits). An unknown five-digit code returns `404`.
@@ -160,11 +161,11 @@ The first call returns `200`. The second returns `422` (code must be five digits
 Commune boundaries of one province as a FeatureCollection. `province` is required.
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/geojson/communes?province=75"
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/geojson/communes?province=75"
 ```
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/geojson/communes"
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/geojson/communes"
 ```
 
 The first call returns `200`. The second returns `422`.
@@ -174,7 +175,7 @@ The first call returns `200`. The second returns `422`.
 Results of the last import checks. `scope` filters by `national` or `province:XX`.
 
 ```bash
-curl -s "http://localhost:8000/api/v1/quality?scope=province:24"
+curl -s "http://localhost:8010/api/v1/quality?scope=province:24"
 ```
 
 Returns `commune_count` (pass, observed 99) and `population_reconciliation` (warn, no verified commune population loaded).
@@ -196,7 +197,7 @@ Returns `commune_count` (pass, observed 99) and `population_reconciliation` (war
 Null values sort last in both directions. Ranks (`population_rank`, `density_rank`) are computed over all provinces before any filter, so a province keeps its rank whatever the list shows.
 
 ```bash
-curl -s "http://localhost:8000/api/v1/population?sort_by=population&order=desc&page_size=2"
+curl -s "http://localhost:8010/api/v1/population?sort_by=population&order=desc&page_size=2"
 ```
 
 ```json
@@ -204,7 +205,7 @@ curl -s "http://localhost:8000/api/v1/population?sort_by=population&order=desc&p
 ```
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/population?sort_by=foo"
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/population?sort_by=foo"
 ```
 
 Returns `422`.
@@ -219,7 +220,7 @@ Returns `422`.
 | `year` | int | latest | 1900 to 2100 |
 
 ```bash
-curl -s "http://localhost:8000/api/v1/population/rankings?metric=population_density&limit=2"
+curl -s "http://localhost:8010/api/v1/population/rankings?metric=population_density&limit=2"
 ```
 
 ```json
@@ -231,7 +232,7 @@ curl -s "http://localhost:8000/api/v1/population/rankings?metric=population_dens
 Totals and distribution across the 34 units for the chosen year.
 
 ```bash
-curl -s http://localhost:8000/api/v1/population/statistics
+curl -s http://localhost:8010/api/v1/population/statistics
 ```
 
 ```json
@@ -247,7 +248,7 @@ curl -s http://localhost:8000/api/v1/population/statistics
 | `year` | int | latest |
 
 ```bash
-curl -s http://localhost:8000/api/v1/dashboard/overview
+curl -s http://localhost:8010/api/v1/dashboard/overview
 ```
 
 ```json
@@ -265,7 +266,7 @@ Preliminary market screening scores. Each indicator is min-max scaled to 0–100
 | `year` | int | latest | 1900 to 2100 |
 
 ```bash
-curl -s "http://localhost:8000/api/v1/decision-support/rankings?population_weight=0.6&density_weight=0.4"
+curl -s "http://localhost:8010/api/v1/decision-support/rankings?population_weight=0.6&density_weight=0.4"
 ```
 
 ```json
@@ -275,7 +276,7 @@ curl -s "http://localhost:8000/api/v1/decision-support/rankings?population_weigh
 The result is preliminary. It is not an investment feasibility assessment. Population alone does not capture industrial demand, housing supply or accessibility.
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/decision-support/rankings?population_weight=0.9&density_weight=0"
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/decision-support/rankings?population_weight=0.9&density_weight=0"
 ```
 
 Returns `422` because the weights do not sum to 1.
@@ -293,7 +294,7 @@ Body fields:
 Scores use the national scale, so the same province has the same score here as in the rankings.
 
 ```bash
-curl -s -X POST http://localhost:8000/api/v1/decision-support/compare \
+curl -s -X POST http://localhost:8010/api/v1/decision-support/compare \
   -H "Content-Type: application/json" \
   -d '{"province_codes":["79","01"],"weights":{"population_weight":0.5,"density_weight":0.5}}'
 ```
@@ -303,7 +304,7 @@ curl -s -X POST http://localhost:8000/api/v1/decision-support/compare \
 ```
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8000/api/v1/decision-support/compare \
+curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8010/api/v1/decision-support/compare \
   -H "Content-Type: application/json" -d '{"province_codes":["79","99"]}'
 ```
 
@@ -314,7 +315,7 @@ Returns `422` because `99` is not a province.
 Every registered source with its provenance fields. Use it to show where each dataset came from.
 
 ```bash
-curl -s http://localhost:8000/api/v1/data-sources
+curl -s http://localhost:8010/api/v1/data-sources
 ```
 
 ```json
@@ -328,33 +329,33 @@ curl -s http://localhost:8000/api/v1/data-sources
 Every row carries `confidence_level`, a `source` object and `notes`. Rows from the MOCK DATA set (`python -m app.etl import --mock`) have `source.data_status` equal to `mock`. The example below comes from the real data set.
 
 ```bash
-curl -s "http://localhost:8000/api/v1/parks?province=24&page_size=1"
-curl -s "http://localhost:8000/api/v1/parks/75-01"
-curl -s "http://localhost:8000/api/v1/housing-projects?province=24&status=operating"
-curl -s "http://localhost:8000/api/v1/rental-prices?province=24"
-curl -s "http://localhost:8000/api/v1/province-workers?province=24"
-curl -s "http://localhost:8000/api/v1/geojson/parks?province=24"
-curl -s "http://localhost:8000/api/v1/geojson/housing?province=24"
+curl -s "http://localhost:8010/api/v1/parks?province=24&page_size=1"
+curl -s "http://localhost:8010/api/v1/parks/75-01"
+curl -s "http://localhost:8010/api/v1/housing-projects?province=24&status=operating"
+curl -s "http://localhost:8010/api/v1/rental-prices?province=24"
+curl -s "http://localhost:8010/api/v1/province-workers?province=24"
+curl -s "http://localhost:8010/api/v1/geojson/parks?province=24"
+curl -s "http://localhost:8010/api/v1/geojson/housing?province=24"
 ```
 
 ```json
 {"items":[{"park_code":"24-01","name":"Gia Bình I","province_code":"24","status":"operating","area_ha":316.7,"occupancy":0.86,"latitude":21.062051,"longitude":106.149764,"notes":"Occupancy is a province average (estimate). Coordinates from OpenStreetMap via Nominatim (ODbL), place_id 237803931. Area estimated from the OpenStreetMap polygon.","confidence_level":"C","source":{"source_name":"OpenStreetMap - named industrial land use (Khu công nghiệp)","publisher":"OpenStreetMap contributors","source_url":"https://www.openstreetmap.org/","…":"…","data_status":"derived","license":"ODbL 1.0"}}],"total":22,"page":1,"page_size":1}
 ```
 
-Only the three localities (`24`, `31`, `75`) are valid for the GeoJSON routes. Other provinces return an empty collection. Parks without a stored coordinate are not imported and are reported by the `park_missing_location` quality check. An unknown `park_code` returns 404.
+Every province code is valid for the GeoJSON routes. Parks come from `industrial_parks.csv` (three localities, hand-checked) and from `industrial_parks_osm.csv` (OpenStreetMap, all provinces). Parks without a stored coordinate are not imported and are reported by the `park_missing_location` quality check. An unknown `park_code` returns 404.
 
 ## GET /demand
 
 Workers, demand, supply and gap per park, and the gap allocated to each commune.
 
 ```bash
-curl -s "http://localhost:8000/api/v1/demand?province=24&r=0.6&T=30&k=1.3&persons_per_unit=2.5"
-curl -s "http://localhost:8000/api/v1/demand?province=75&workers=120000&m=0.5"
+curl -s "http://localhost:8010/api/v1/demand?province=24&r=0.6&T=30&k=1.3&persons_per_unit=2.5"
+curl -s "http://localhost:8010/api/v1/demand?province=75&workers=120000&m=0.5"
 ```
 
 | Parameter | Range | Default | Meaning |
 |---|---|---|---|
-| `province` | two-digit code | required | Province. Only `24`, `31` and `75` have parks and communes in scope; any other code returns `no verified data` |
+| `province` | two-digit code | required | Any of the 34 provinces. A province with no park returns `no parks` |
 | `r` | 0 to 1 | 0.6 | Share of out-of-province workers who rent (level D) |
 | `T` | above 0, up to 100 | 30 | Distance threshold in km (level D) |
 | `k` | 1 to 3 | 1.3 | Road tortuosity factor (level D) |
@@ -364,14 +365,24 @@ curl -s "http://localhost:8000/api/v1/demand?province=75&workers=120000&m=0.5"
 
 Model: `W_k = W_p * A_k * o_k / sum(A_j * o_j)`, `D_k = W_k * m * r`, `G_k = max(0, D_k - S_k)`, and the gap of park `k` goes to commune `i` with weight `g(t) = max(0, 1 - t * k / T)` normalised over the communes. A park with a gap and no commune inside `T` is listed in `unallocated_parks`. The sum of allocated gap never exceeds the total gap.
 
-The response has `status` (`ok` or `no verified data`), `message`, `workers_total`, `workers_level`, `workers_source`, `share_origin`, `assumptions` (each with `level` and `origin`), `parks`, `communes`, `unallocated_parks`, `total_demand`, `total_supply`, `total_gap` and `total_allocated`. When no verified worker total exists and none is supplied, `status` is `no verified data`, `message` says why and the numbers are empty. Out-of-range parameters return 422.
+The response has `status` (`ok`, `no verified data` or `no parks`), `message`, `workers_total`, `workers_level`, `workers_source`, `share_origin`, `assumptions` (each with `level` and `origin`), `parks`, `communes`, `unallocated_parks`, `total_demand`, `total_supply`, `total_gap` and `total_allocated`. When no verified worker total exists and none is supplied, `status` is `no verified data`, `message` says why and the numbers are empty. Out-of-range parameters return 422.
+
+## GET /demand/provinces
+
+The default scenario of `/demand` for each of the 34 provinces, in one call. Accepts `r`, `T`, `k` and `persons_per_unit`.
+
+```bash
+curl -s "http://localhost:8010/api/v1/demand/provinces"
+```
+
+Each item has `province_code`, `province_name`, `status`, `parks`, `workers_total`, `workers_level`, `total_demand`, `total_supply` and `total_gap`.
 
 ## POST /score
 
-Preliminary screening score for the 308 communes. It is not an investment feasibility assessment.
+Preliminary screening score for every commune and ward of the country. It is not an investment feasibility assessment.
 
 ```bash
-curl -s -X POST http://localhost:8000/api/v1/score \
+curl -s -X POST http://localhost:8010/api/v1/score \
   -H "Content-Type: application/json" \
   -d '{"top_n": 5, "weights": {"allocated_gap": 30, "access": 15, "labour_pool": 20, "rent": 10, "competition": 15, "confidence": 10}, "scenario": {"r": 0.6, "T": 30, "k": 1.3, "persons_per_unit": 2.5}}'
 ```
@@ -381,17 +392,27 @@ curl -s -X POST http://localhost:8000/api/v1/score \
 | `weights` | Any non-negative numbers. They are rescaled to sum to 1 and the response returns the rescaled values. All zero or a negative value returns 422. Default 30, 15, 20, 10, 15, 10 (team choice, not sourced) |
 | `scenario` | `r`, `T`, `k`, `persons_per_unit`, optional `m` and `workers` (a map from province code to total). Same ranges as `/demand` |
 | `top_n` | 1 to 400, default 10. The map asks for 400 to colour every commune |
-| `province` | Limits the returned items to one locality. Scaling still uses all 308 communes |
+| `province` | Limits the returned items to one province. Scaling and ranks still use every commune of the country |
 | `commune` | Returns that commune as `selected` even when outside the top N |
 
-Each item has `rank`, `score` (0 to 100), `confidence` (0.25 to 1), `missing` and one `criteria` entry per criterion with `raw`, `scaled`, `weight`, `contribution`, `no_spread` and `missing`. The contributions add up to the score. Criteria are scaled with the 5th and 95th percentile over the 308 communes, clipped to 0 to 100. Competing supply is inverted (lower is better). A criterion with no spread scores 50 and is marked `no_spread`. A commune missing a criterion has its weights renormalised over the other criteria.
+Each item has `rank`, `score` (0 to 100), `confidence` (0.25 to 1), `missing` and one `criteria` entry per criterion with `raw`, `scaled`, `weight`, `contribution`, `no_spread` and `missing`. The contributions add up to the score. Criteria are scaled with the 5th and 95th percentile over all scored communes, clipped to 0 to 100. The response also has `total` (communes scored) and `histogram`, the national count of communes per 5-point score band (20 bins). Competing supply is inverted (lower is better). A criterion with no spread scores 50 and is marked `no_spread`. A commune missing a criterion has its weights renormalised over the other criteria.
+
+## POST /score/provinces
+
+Per-province summary of the commune scores, for the Analytics tab. It takes the same body as `POST /score` (`weights`, `scenario`; `top_n`, `province` and `commune` are ignored) and scores every commune of the country first.
+
+```bash
+curl -s -X POST http://localhost:8010/api/v1/score/provinces -H "Content-Type: application/json" -d '{}'
+```
+
+Each of the 34 items has `province_code`, `communes` (communes scored), `mean_score`, `median_score`, `max_score`, `top_100` (communes of the province in the national top 100), `criteria` (mean scaled value 0 to 100 per criterion, null when no commune of the province has the criterion) and `histogram` (20 bins of 5 points). The response also returns the rescaled `weights`.
 
 ## GET /communes/{commune_code}/breakdown
 
-The `selected` entry of `/score` for one commune with the default weights and scenario. Returns 404 for a commune outside the three localities.
+The `selected` entry of `/score` for one commune with the default weights and scenario. Returns 404 for an unknown commune code.
 
 ```bash
-curl -s http://localhost:8000/api/v1/communes/25195/breakdown
+curl -s http://localhost:8010/api/v1/communes/25195/breakdown
 ```
 
 ## POST /sensitivity
@@ -399,7 +420,7 @@ curl -s http://localhost:8000/api/v1/communes/25195/breakdown
 Moves each weight by plus and minus 10 points, rescales the others, and reports the new score, the change, the rank and whether the commune stays in the top N.
 
 ```bash
-curl -s -X POST http://localhost:8000/api/v1/sensitivity \
+curl -s -X POST http://localhost:8010/api/v1/sensitivity \
   -H "Content-Type: application/json" \
   -d '{"commune": "25195", "top_n": 10}'
 ```

@@ -349,6 +349,21 @@ def upsert_worker_totals(session: Session, workers: pd.DataFrame) -> int:
     return len(rows)
 
 
+ACCESS_RADIUS_M = 120000
+BUILD_COMMUNE_ACCESS_SQL = text(
+    "INSERT INTO commune_access (commune_code, park_code, metres) "
+    "SELECT c.commune_code, p.park_code, round(ST_Distance(c.label::geography, p.location::geography)::numeric, 1) "
+    "FROM (SELECT commune_code, province_code, ST_PointOnSurface(geometry) AS label FROM communes) c "
+    "JOIN industrial_parks p ON p.province_code = c.province_code "
+    "WHERE ST_DWithin(c.label::geography, p.location::geography, :radius)"
+)
+
+
+def build_commune_access(session: Session) -> int:
+    session.execute(text("DELETE FROM commune_access"))
+    return session.execute(BUILD_COMMUNE_ACCESS_SQL, {"radius": ACCESS_RADIUS_M}).rowcount
+
+
 def log_etl_run(session: Session, step: str, started_at: datetime, rows: int, message: str | None = None) -> None:
     session.add(EtlRun(step=step, started_at=started_at, finished_at=datetime.now(timezone.utc), status="success", rows=rows, message=message))
 
@@ -410,6 +425,8 @@ def import_all(
         clear_input_rows(session, INPUT_TABLES[step], mock)
         counts[step] = writer(session, upsert_csv_sources(session, table))
         log_etl_run(session, step, step_started, counts[step])
+    access_started = datetime.now(timezone.utc)
+    log_etl_run(session, "commune_access", access_started, build_commune_access(session))
     spatial_rows = build_spatial_checks(session, datetime.now(timezone.utc))
     all_rows = [*quality_rows, *spatial_rows]
     upsert_quality(session, all_rows)

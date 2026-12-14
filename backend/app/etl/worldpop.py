@@ -16,7 +16,6 @@ WORLDPOP_URL = "https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A
 WORLDPOP_SHA256 = "21f403884d5a2d3a0961f75ef66dea51c43fcc9e2e99d4e43cbcceafd6774540"
 WORLDPOP_PATH = RAW_DIR / "worldpop" / "vnm_pop_2025_CN_100m_R2025A_v1.tif"
 WORLDPOP_REFERENCE_YEAR = 2025
-LOCALITY_CODES = ("24", "31", "75")
 
 
 def ensure_raster(path: Path = WORLDPOP_PATH) -> Path:
@@ -34,7 +33,10 @@ def zonal_population(raster_path: Path, geometries: dict[str, BaseGeometry]) -> 
     totals: dict[str, float] = {}
     with rasterio.open(raster_path) as source:
         for code, geometry in geometries.items():
-            values, _ = mask(source, [geometry], crop=True, nodata=source.nodata, filled=True)
+            try:
+                values, _ = mask(source, [geometry], crop=True, nodata=source.nodata, filled=True)
+            except ValueError:
+                continue
             cells = values[0]
             valid = np.isfinite(cells) & (cells >= 0)
             if source.nodata is not None:
@@ -43,13 +45,13 @@ def zonal_population(raster_path: Path, geometries: dict[str, BaseGeometry]) -> 
     return totals
 
 
-def locality_geometries() -> dict[str, BaseGeometry]:
-    records = [record for record in ward_records(load_units()) if record["province_code"] in LOCALITY_CODES]
+def commune_geometries() -> dict[str, BaseGeometry]:
+    records = ward_records(load_units())
     return {record["commune_code"]: read_ward(record)[0] for record in records}
 
 
 def build_commune_population(raster_path: Path, retrieved: date) -> pd.DataFrame:
-    totals = zonal_population(raster_path, locality_geometries())
+    totals = zonal_population(raster_path, commune_geometries())
     rows = [
         {
             "commune_code": code,

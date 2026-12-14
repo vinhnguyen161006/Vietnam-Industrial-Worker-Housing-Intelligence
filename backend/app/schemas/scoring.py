@@ -61,10 +61,27 @@ class ScoreResponse(BaseModel):
     weights: dict[str, float]
     assumptions: list[Assumption]
     total: int
+    histogram: list[int]
     items: list[ScoredCommune]
     selected: ScoredCommune | None
     notes: list[str]
     disclaimer: str
+
+
+class ProvinceScoreSummary(BaseModel):
+    province_code: str
+    communes: int
+    mean_score: float
+    median_score: float
+    max_score: float
+    top_100: int
+    criteria: dict[str, float | None]
+    histogram: list[int]
+
+
+class ProvinceScoreList(BaseModel):
+    weights: dict[str, float]
+    items: list[ProvinceScoreSummary]
 
 
 class SensitivityPointOut(BaseModel):
