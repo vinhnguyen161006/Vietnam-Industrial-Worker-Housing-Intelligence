@@ -5,7 +5,7 @@ export type CriterionKey = 'allocated_gap' | 'access' | 'labour_pool' | 'rent' |
 export interface ScoreScenario {
   r: number
   T: number
-  k: number
+  k: number | null
   persons_per_unit: number
 }
 

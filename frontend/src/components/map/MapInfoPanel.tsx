@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useAsync } from '../../hooks/useAsync'
+import { ApiError } from '../../services/api'
 import { DEFAULT_DEMAND_PARAMS, fetchProvinceDemand } from '../../services/parkService'
 import { fetchProvince } from '../../services/provinceService'
+import { fetchNearestPark, fetchRoadRoute } from '../../services/routeService'
 import type { CommuneFeatureProperties } from '../../types/commune'
 import type { DemandResponse } from '../../types/park'
 import type { ProvinceFeatureProperties } from '../../types/province'
+import type { RouteResult } from '../../types/route'
 import type { ScoreResponse } from '../../types/scoring'
-import { formatArea, formatInteger } from '../../utils/format'
+import { formatArea, formatDecimal, formatInteger } from '../../utils/format'
 import { UNIT_TYPE_LABELS } from '../../utils/labels'
 import { strengthText, weaknessText } from '../../utils/scoringText'
 import CriteriaRadar from '../charts/CriteriaRadar'
@@ -25,6 +29,8 @@ interface MapInfoPanelProps {
   scores: ScoreResponse | null
   onSelectProvince: (code: string | null) => void
   onSelectCommune: (code: string | null) => void
+  route: RouteResult | null
+  onRoute: (route: RouteResult | null) => void
 }
 
 export default function MapInfoPanel(props: MapInfoPanelProps) {
@@ -33,7 +39,7 @@ export default function MapInfoPanel(props: MapInfoPanelProps) {
   return (
     <aside
       aria-label="Thông tin"
-      className="absolute inset-x-3 bottom-3 z-[1000] max-h-[45%] overflow-y-auto rounded-xl bg-white/95 shadow-lg backdrop-blur md:inset-x-auto md:bottom-auto md:right-3 md:top-3 md:max-h-[calc(100%-1.5rem)] md:w-80"
+      className="absolute inset-x-3 bottom-3 z-[1000] max-h-[45%] overflow-y-auto rounded-xl bg-white/95 shadow-lg backdrop-blur md:inset-x-auto md:bottom-auto md:right-3 md:top-3 md:max-h-[calc(100%-9rem)] md:w-80"
     >
       {province && communeCode ? (
         <CommuneView {...props} provinceName={province.province_name} />
@@ -235,7 +241,7 @@ function ProvinceView({ provinces, province, layer, communes, demand, scores, on
   )
 }
 
-function CommuneView({ communes, communeCode, provinceName, demand, scores, onSelectCommune }: MapInfoPanelProps & { provinceName: string }) {
+function CommuneView({ communes, communeCode, provinceName, demand, scores, onSelectCommune, onRoute }: MapInfoPanelProps & { provinceName: string }) {
   const commune = communes.find((item) => item.commune_code === communeCode)
   const scored = scores?.items.find((item) => item.commune_code === communeCode)
   const gap = demand?.status === 'ok' ? demand.communes.find((item) => item.commune_code === communeCode)?.allocated_gap ?? 0 : null
@@ -261,11 +267,123 @@ function CommuneView({ communes, communeCode, provinceName, demand, scores, onSe
           <CriteriaRadar criteria={scored.criteria} height={210} />
         </Section>
       )}
+      {communeCode && (
+        <Section title="Đường đi">
+          <CommuneRoute communeCode={communeCode} onRoute={onRoute} />
+        </Section>
+      )}
       {!scored && (
         <p className="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
           Chưa có điểm đầu tư cho xã, phường này.
         </p>
       )}
     </>
+  )
+}
+
+const MIN_ROUTE_METRES = 1
+
+interface RouteSummary {
+  parkName: string
+  roadKm: number
+  minutes: number
+  straightKm: number
+}
+
+function CommuneRoute({ communeCode, onRoute }: { communeCode: string; onRoute: (route: RouteResult | null) => void }) {
+  const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
+  const [summary, setSummary] = useState<RouteSummary | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const controller = useRef<AbortController | null>(null)
+  const notify = useRef(onRoute)
+
+  useEffect(() => {
+    notify.current = onRoute
+  })
+  useEffect(
+    () => () => {
+      controller.current?.abort()
+      notify.current(null)
+      setStatus('idle')
+      setSummary(null)
+      setMessage(null)
+    },
+    [communeCode],
+  )
+
+  async function showRoute() {
+    controller.current?.abort()
+    const abort = new AbortController()
+    controller.current = abort
+    setStatus('loading')
+    setMessage(null)
+    try {
+      const nearest = await fetchNearestPark(communeCode)
+      if (nearest.straight_m < MIN_ROUTE_METRES) {
+        setStatus('error')
+        setMessage('Vị trí KCN trùng với xã này, không có tuyến đường để tính.')
+        return
+      }
+      const road = await fetchRoadRoute(nearest.commune, nearest.park, abort.signal)
+      if (abort.signal.aborted) return
+      onRoute({ communeCode, parkName: nearest.park_name, straightM: nearest.straight_m, road })
+      setSummary({
+        parkName: nearest.park_name,
+        roadKm: road.distanceM / 1000,
+        minutes: Math.max(1, Math.round(road.durationS / 60)),
+        straightKm: nearest.straight_m / 1000,
+      })
+      setStatus('done')
+    } catch (error) {
+      if (abort.signal.aborted) return
+      setStatus('error')
+      setMessage(
+        error instanceof ApiError && error.status === 404
+          ? 'Không có khu công nghiệp trong 120 km quanh xã này.'
+          : error instanceof Error
+            ? error.message
+            : 'Không tính được tuyến đường.',
+      )
+    }
+  }
+
+  function hideRoute() {
+    controller.current?.abort()
+    onRoute(null)
+    setSummary(null)
+    setStatus('idle')
+  }
+
+  return (
+    <div className="flex flex-col gap-2 text-sm text-ink-800">
+      {summary && status === 'done' ? (
+        <>
+          <p>
+            KCN {summary.parkName}: <span className="font-semibold">≈{formatDecimal(Math.round(summary.roadKm * 10) / 10)} km</span> đường bộ,{' '}
+            <span className="font-semibold">≈{formatInteger(summary.minutes)} phút</span> đi xe hơi
+          </p>
+          <p className="text-xs text-ink-500">Đường chim bay {formatDecimal(Math.round(summary.straightKm * 10) / 10)} km</p>
+          <button type="button" onClick={hideRoute} className="self-start rounded-md border border-ink-200 px-2.5 py-1 text-xs font-medium text-ink-700 hover:bg-ink-50">
+            Ẩn tuyến đường
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={showRoute}
+            disabled={status === 'loading'}
+            className="self-start rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-60"
+          >
+            {status === 'loading' ? 'Đang tính tuyến...' : 'Xem đường đến KCN gần nhất'}
+          </button>
+          {status === 'error' && message && (
+            <p role="alert" className="text-xs text-red-700">
+              {message}
+            </p>
+          )}
+        </>
+      )}
+    </div>
   )
 }

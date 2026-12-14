@@ -2,26 +2,31 @@ import { useEffect, useId, useMemo, useState } from 'react'
 
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { searchCommunes } from '../../services/communeService'
+import { searchPlaces } from '../../services/geocodeService'
 import type { CommuneSummary } from '../../types/commune'
 import type { ProvinceFeatureProperties } from '../../types/province'
+import type { PlacePoint } from './PlaceMarker'
 
 const UNIT_LABELS: Record<CommuneSummary['unit_type'], string> = {
   commune: 'Xã',
   ward: 'Phường',
   special_zone: 'Đặc khu',
 }
+const PLACE_MIN_LENGTH = 3
 
 interface PlaceSearchProps {
   provinces: ProvinceFeatureProperties[]
   onSelect: (provinceCode: string, communeCode: string | null) => void
+  onPlace: (place: PlacePoint) => void
 }
 
 interface Result {
   key: string
   title: string
   subtitle: string
-  provinceCode: string
+  provinceCode: string | null
   communeCode: string | null
+  point?: PlacePoint
 }
 
 function foldVietnamese(text: string): string {
@@ -34,13 +39,15 @@ function foldVietnamese(text: string): string {
     .trim()
 }
 
-export default function PlaceSearch({ provinces, onSelect }: PlaceSearchProps) {
+export default function PlaceSearch({ provinces, onSelect, onPlace }: PlaceSearchProps) {
   const listId = useId()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [communes, setCommunes] = useState<CommuneSummary[]>([])
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+  const [places, setPlaces] = useState<PlacePoint[]>([])
+  const [placeStatus, setPlaceStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   const debounced = useDebouncedValue(query.trim(), 250)
 
   useEffect(() => {
@@ -72,7 +79,7 @@ export default function PlaceSearch({ provinces, onSelect }: PlaceSearchProps) {
     [provinces],
   )
 
-  const results = useMemo<Result[]>(() => {
+  const localResults = useMemo<Result[]>(() => {
     const needle = foldVietnamese(query)
     if (needle.length < 2) return []
     const provinceResults = provinces
@@ -95,11 +102,52 @@ export default function PlaceSearch({ provinces, onSelect }: PlaceSearchProps) {
     return [...provinceResults, ...communeResults]
   }, [query, provinces, communes, provinceName])
 
+  const wantsPlaces = debounced.length >= PLACE_MIN_LENGTH && status !== 'loading' && localResults.length === 0
+
+  useEffect(() => {
+    if (!wantsPlaces) {
+      setPlaces([])
+      setPlaceStatus('idle')
+      return
+    }
+    const controller = new AbortController()
+    setPlaceStatus('loading')
+    searchPlaces(debounced, controller.signal)
+      .then((hits) => {
+        setPlaces(hits.map((hit) => ({ lng: hit.lng, lat: hit.lat, label: hit.label })))
+        setPlaceStatus('idle')
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setPlaces([])
+        setPlaceStatus('error')
+      })
+    return () => controller.abort()
+  }, [debounced, wantsPlaces])
+
+  const results = useMemo<Result[]>(
+    () => [
+      ...localResults,
+      ...places.map((place) => ({
+        key: `w-${place.lng},${place.lat}`,
+        title: place.label,
+        subtitle: 'Địa điểm (WeMap)',
+        provinceCode: null,
+        communeCode: null,
+        point: place,
+      })),
+    ],
+    [localResults, places],
+  )
+
   const expanded = open && query.trim().length >= 2
   const activeIndex = Math.min(active, Math.max(results.length - 1, 0))
+  const busy = status === 'loading' || placeStatus === 'loading'
+  const failed = status === 'error' || placeStatus === 'error'
 
   const choose = (result: Result) => {
-    onSelect(result.provinceCode, result.communeCode)
+    if (result.point) onPlace(result.point)
+    else if (result.provinceCode) onSelect(result.provinceCode, result.communeCode)
     setQuery('')
     setOpen(false)
     setActive(0)
@@ -169,7 +217,7 @@ export default function PlaceSearch({ provinces, onSelect }: PlaceSearchProps) {
           ))}
           {results.length === 0 && (
             <li role="presentation" className="px-3 py-2 text-xs text-ink-500">
-              {status === 'loading' ? 'Đang tìm...' : status === 'error' ? 'Không tìm được, thử lại sau.' : 'Không có kết quả.'}
+              {busy ? 'Đang tìm...' : failed ? 'Không tìm được, thử lại sau.' : 'Không có kết quả.'}
             </li>
           )}
         </ul>

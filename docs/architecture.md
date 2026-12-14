@@ -21,7 +21,7 @@ flowchart LR
     F --> H[(PostgreSQL 17 + PostGIS 3.5)]
     H --> I[FastAPI<br/>/api/v1]
     I -->|JSON| J[React SPA<br/>Vite dev :5173]
-    J -->|Leaflet tiles| K[Esri Light Gray]
+    J -->|WeMap GL JS| K[WeMap vector basemap]
     L[Nominatim<br/>OpenStreetMap] -->|geocode| M[data/raw CSV files]
     N[Geofabrik<br/>OSM extract] -->|osmparks| M
     M --> F
@@ -71,7 +71,7 @@ Errors raised anywhere in the service layer map to one response shape through ha
 | `layouts/` | `AppLayout`: blue top bar with the three tabs and a mobile menu. The map route is full-bleed; the other routes sit in a centred column |
 | `components/common/` | `StatusPanel` (loading, error with retry, empty) |
 | `components/charts/` | ECharts wrappers: treemap, scatter, box plot, stacked bars, lollipop, donut, radar, tornado. `ChartFrame` adds the title and the table view. `echarts.ts` registers only the chart types used |
-| `components/map/` | Leaflet map, boundary, commune and point layers, choropleth ramps and legend, `MapInfoPanel`, the floating panel for the country, a province or a commune, and `PlaceSearch`, the combobox that finds provinces and communes and writes `province` and `commune` to the URL |
+| `components/map/` | WeMap GL map, boundary, commune and point layers, choropleth ramps and legend, `MapInfoPanel`, the floating panel for the country, a province or a commune, and `PlaceSearch`, the combobox that finds provinces and communes and writes `province` and `commune` to the URL |
 | `services/` | Axios client and one module per API area. `api.ts` turns error bodies into `ApiError` with `status` |
 | `hooks/` | `useAsync` (data, loading, error and status), `useDebouncedValue` |
 | `types/` | TypeScript types mirroring the API schemas |
@@ -87,7 +87,7 @@ The interface is in Vietnamese. The API keeps English keys and labels, and `util
 
 Pure functions hold the model so it can be tested by hand: `services/demand_model.py` (park workers, demand, gap, distance weights, allocation) and `services/commune_scoring.py` (percentile scaling, six criteria, weights, sensitivity). `services/demand_service.py` and `services/scoring_service.py` load inputs with SQL (PostGIS `geography` distances) and call them. Slider scenarios are computed per request and never stored, so every response carries the parameters it used. The province screening score in `services/scoring.py` is separate and unchanged.
 
-Chain: park workers `W_k` (level C) → demand `D_k = W_k * m * r` and gap `G_k = max(0, D_k - S_k)` → gap allocated to communes with `g(t) = max(0, 1 - t * k / T)` → six criteria (allocated gap, access, labour pool, rent, competing supply, data confidence) → weighted score and sensitivity. `r`, `T`, `k` and persons per unit are level D assumptions shown as sliders.
+Chain: park workers `W_k` (level C) → demand `D_k = W_k * m * r` and gap `G_k = max(0, D_k - S_k)` → gap allocated to communes with `g(t) = max(0, 1 - t * k / T)` → six criteria (allocated gap, access, labour pool, rent, competing supply, data confidence) → weighted score and sensitivity. `r`, `T` and persons per unit are level D assumptions shown as sliders. `k` is measured per province from WeMap road routes (level C, `road_calibration`); the scoring screen switches to the measured value by default, and a manual `k` is level D.
 
 ## Conventions
 

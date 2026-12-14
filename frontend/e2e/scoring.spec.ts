@@ -16,7 +16,7 @@ async function score(request: APIRequestContext, body: object): Promise<Scored[]
   return (await response.json()).items as Scored[]
 }
 
-const DEFAULT = { top_n: 20, scenario: { r: 0.6, T: 30, k: 1.3, persons_per_unit: 2.5 } }
+const DEFAULT = { top_n: 20, scenario: { r: 0.6, T: 30, k: null, persons_per_unit: 2.5 } }
 
 test('the top three cards match the API ranking', async ({ page, request, watch }) => {
   const items = await score(request, DEFAULT)
@@ -66,6 +66,19 @@ test('opening a commune explains its score and links to the map', async ({ page,
   )
   await detail.getByRole('button', { name: 'Đóng' }).click()
   await expect(detail).toHaveCount(0)
+})
+
+test('the road factor is measured by default and a manual value overrides it', async ({ page, watch }) => {
+  await page.goto('/scoring')
+  await page.getByText('Giả định').click()
+  const auto = page.getByLabel(/Tự động: đo độ quanh co/)
+  await expect(auto).toBeChecked()
+  const manual = page.waitForRequest((req) => req.url().endsWith('/score') && req.postDataJSON()?.scenario?.k === 1.3)
+  await auto.uncheck()
+  await manual
+  await expect(page.getByLabel('Hệ số đường vòng')).toHaveValue('1.3')
+  await page.getByRole('button', { name: 'Đặt lại' }).click()
+  await expect(auto).toBeChecked()
 })
 
 test('changing an assumption recomputes the scores and reset restores them', async ({ page, watch }) => {

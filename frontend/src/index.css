@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
+@import "wemap-gl-js/wemap-gl.css";
 
 @theme {
   --color-brand-700: #0d4f9c;
@@ -48,11 +48,25 @@ body {
   outline-offset: 2px;
 }
 
-.leaflet-container {
+.mapboxgl-map {
   font-family: var(--font-sans);
   background: #eef1f5;
 }
 
-.leaflet-control-attribution {
+.mapboxgl-ctrl-bottom-right {
+  z-index: 1001;
+}
+
+.mapboxgl-ctrl-attrib {
   font-size: 10px;
+}
+
+.map-tooltip {
+  pointer-events: none;
+}
+
+.map-tooltip .mapboxgl-popup-content {
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.4;
 }

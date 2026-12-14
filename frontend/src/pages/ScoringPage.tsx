@@ -16,7 +16,8 @@ import { ASSUMPTION_LABELS, CRITERION_LABELS, CRITERION_ORDER } from '../utils/l
 import { strengthText, weaknessText } from '../utils/scoringText'
 
 type Weights = Record<CriterionKey, number>
-type Scenario = { r: number; T: number; k: number; persons_per_unit: number }
+type Scenario = { r: number; T: number; k: number | null; persons_per_unit: number }
+type SliderKey = 'r' | 'T' | 'persons_per_unit' | 'k'
 
 const PRESETS: { name: string; weights: Weights }[] = [
   { name: 'Cân bằng', weights: { allocated_gap: 30, access: 15, labour_pool: 20, rent: 10, competition: 15, confidence: 10 } },
@@ -24,13 +25,14 @@ const PRESETS: { name: string; weights: Weights }[] = [
   { name: 'Ưu tiên giá thuê', weights: { allocated_gap: 20, access: 15, labour_pool: 10, rent: 35, competition: 10, confidence: 10 } },
   { name: 'Ít cạnh tranh', weights: { allocated_gap: 25, access: 15, labour_pool: 10, rent: 5, competition: 35, confidence: 10 } },
 ]
-const DEFAULT_SCENARIO: Scenario = { r: 0.6, T: 30, k: 1.3, persons_per_unit: 2.5 }
-const SCENARIO_RANGES: Record<keyof Scenario, { min: number; max: number; step: number }> = {
+const DEFAULT_SCENARIO: Scenario = { r: 0.6, T: 30, k: null, persons_per_unit: 2.5 }
+const MANUAL_K = 1.3
+const SCENARIO_RANGES: Record<Exclude<SliderKey, 'k'>, { min: number; max: number; step: number }> = {
   r: { min: 0.1, max: 1, step: 0.05 },
   T: { min: 5, max: 60, step: 1 },
-  k: { min: 1, max: 2, step: 0.05 },
   persons_per_unit: { min: 1, max: 6, step: 0.5 },
 }
+const K_RANGE = { min: 1, max: 2, step: 0.05 }
 const LIST_SIZE = 20
 
 export default function ScoringPage() {
@@ -163,7 +165,7 @@ export default function ScoringPage() {
           <details className="group rounded-lg bg-ink-50 px-3 py-2">
             <summary className="cursor-pointer text-sm font-medium text-ink-800">Giả định</summary>
             <div className="mt-3 flex flex-col gap-3">
-              {(Object.keys(SCENARIO_RANGES) as (keyof Scenario)[]).map((key) => (
+              {(Object.keys(SCENARIO_RANGES) as (keyof typeof SCENARIO_RANGES)[]).map((key) => (
                 <div key={key} className="flex flex-col gap-1">
                   <label htmlFor={`scenario-${key}`} className="flex justify-between text-xs text-ink-700">
                     {ASSUMPTION_LABELS[key].label}
@@ -181,6 +183,35 @@ export default function ScoringPage() {
                   />
                 </div>
               ))}
+              <div className="flex flex-col gap-1">
+                <label className="flex items-center gap-2 text-xs text-ink-700">
+                  <input
+                    type="checkbox"
+                    checked={scenario.k === null}
+                    onChange={(event) => setScenario((current) => ({ ...current, k: event.target.checked ? null : MANUAL_K }))}
+                    className="accent-brand-600"
+                  />
+                  Tự động: đo độ quanh co từ tuyến đường WeMap
+                </label>
+                {scenario.k === null ? (
+                  <p className="text-xs text-ink-500">Hệ số đường vòng đo riêng cho từng tỉnh (mức C).</p>
+                ) : (
+                  <>
+                    <label htmlFor="scenario-k" className="flex justify-between text-xs text-ink-700">
+                      {ASSUMPTION_LABELS.k.label}
+                      <span className="tabular-nums">{`${scenario.k.toLocaleString('vi-VN')} ${ASSUMPTION_LABELS.k.unit}`}</span>
+                    </label>
+                    <input
+                      id="scenario-k"
+                      type="range"
+                      {...K_RANGE}
+                      value={scenario.k}
+                      onChange={(event) => setScenario((current) => ({ ...current, k: Number(event.target.value) }))}
+                      className="accent-brand-600"
+                    />
+                  </>
+                )}
+              </div>
             </div>
           </details>
           <button

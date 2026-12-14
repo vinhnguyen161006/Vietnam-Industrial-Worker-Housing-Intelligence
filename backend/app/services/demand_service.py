@@ -1,15 +1,21 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.models import Commune, DataSource, HousingProject, IndustrialPark, Province, ProvinceWorker
+from app.models import Commune, DataSource, HousingProject, IndustrialPark, Province, ProvinceWorker, RoadCalibration
 from app.schemas.data_source import SourceRef
 from app.schemas.demand import Assumption, CommuneDemand, DemandResponse, ParkDemand, ProvinceDemandList, ProvinceDemandSummary
 from app.services.commune_service import ensure_province
 from app.services.demand_model import ParkInput, Scenario, run_scenario
 
 BORROWED_PROVINCE = "24"
+DEFAULT_TORTUOSITY = 1.3
+USER_ORIGIN = "user input"
+MEASURED_ORIGIN = "measured from WeMap road routes, province median"
+NATIONAL_ORIGIN = "measured from WeMap road routes, median of provinces"
+DEFAULT_ORIGIN = "default assumption"
+MEASURED_ORIGINS = {MEASURED_ORIGIN, NATIONAL_ORIGIN}
 NO_PARKS = "no industrial parks with a location are loaded for this province"
 COMMUNE_PARK_DISTANCE_SQL = text(
     "SELECT a.commune_code, a.park_code, a.metres FROM commune_access a "
@@ -25,10 +31,25 @@ PROJECT_PARK_DISTANCE_SQL = text(
 class DemandParameters:
     rent_share: float = 0.6
     threshold_km: float = 30.0
-    tortuosity: float = 1.3
+    tortuosity: float | None = None
     persons_per_unit: float = 2.5
     out_of_province_share: float | None = None
     workers: float | None = None
+    tortuosity_origin: str | None = None
+
+
+def resolve_tortuosity(db: Session, parameters: DemandParameters, province: str) -> DemandParameters:
+    if parameters.tortuosity_origin is not None:
+        return parameters
+    if parameters.tortuosity is not None:
+        return replace(parameters, tortuosity_origin=USER_ORIGIN)
+    own = db.get(RoadCalibration, province)
+    if own is not None:
+        return replace(parameters, tortuosity=float(own.k_median), tortuosity_origin=MEASURED_ORIGIN)
+    national = db.scalar(select(func.percentile_cont(0.5).within_group(RoadCalibration.k_median)))
+    if national is not None:
+        return replace(parameters, tortuosity=float(national), tortuosity_origin=NATIONAL_ORIGIN)
+    return replace(parameters, tortuosity=DEFAULT_TORTUOSITY, tortuosity_origin=DEFAULT_ORIGIN)
 
 
 def latest_workers(db: Session, province: str) -> ProvinceWorker | None:
@@ -59,7 +80,14 @@ def assumptions_for(parameters: DemandParameters, share: float | None, share_ori
     items = [
         Assumption(name="rent_share", label="Share of out-of-province workers who rent (r)", value=parameters.rent_share, unit="share", level="D", origin="user assumption"),
         Assumption(name="threshold_km", label="Distance threshold (T)", value=parameters.threshold_km, unit="km", level="D", origin="user assumption"),
-        Assumption(name="tortuosity", label="Road tortuosity factor (k)", value=parameters.tortuosity, unit="factor", level="D", origin="user assumption"),
+        Assumption(
+            name="tortuosity",
+            label="Road tortuosity factor (k)",
+            value=float(parameters.tortuosity or DEFAULT_TORTUOSITY),
+            unit="factor",
+            level="C" if parameters.tortuosity_origin in MEASURED_ORIGINS else "D",
+            origin=parameters.tortuosity_origin or DEFAULT_ORIGIN,
+        ),
         Assumption(name="persons_per_unit", label="Persons per housing unit", value=parameters.persons_per_unit, unit="persons", level="D", origin="user assumption"),
     ]
     if share is not None:
@@ -156,6 +184,7 @@ def load_scenario_inputs(db: Session, province: str, parameters: DemandParameter
 
 
 def compute_demand(db: Session, province: str, parameters: DemandParameters) -> DemandResponse:
+    parameters = resolve_tortuosity(db, parameters, province)
     loaded = load_scenario_inputs(db, province, parameters)
     if isinstance(loaded, str):
         return empty_response(province, loaded, parameters)

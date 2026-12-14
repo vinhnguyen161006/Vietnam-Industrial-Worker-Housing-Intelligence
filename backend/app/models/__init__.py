@@ -10,6 +10,7 @@ from app.models.population_statistic import PopulationStatistic
 from app.models.province import Province
 from app.models.province_worker import ProvinceWorker
 from app.models.rental_price import RentalPrice
+from app.models.road_calibration import RoadCalibration
 from app.models.user import User
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     "Province",
     "ProvinceWorker",
     "RentalPrice",
+    "RoadCalibration",
     "User",
 ]

@@ -363,3 +363,34 @@ Out of scope and deferred
 - A hexagon grid, drive-time analysis and a `candidate_sites` table (replaced by the 308 communes as the unit of analysis).
 - Commune-level labour data from a published source. Commune population is national (Task 15); worker totals outside the three localities are level D estimates (Task 16).
 - Detailed enterprise and factory tables beyond what a source gives.
+
+## WeMap platform (branch feature/wemap-basemap, uncommitted)
+
+Done
+- Measured road factor `k`: `python -m app.etl roadcal` routes 2,252 communes to their nearest park (within 40 km) with the WeMap route API, car profile. Migration `0007_road_calibration`, table `road_calibration` (level C, per province median, quartiles, sample size). `import` loads it. 33 provinces measured, median 1.401 (per province 1.276 to 1.962). See `docs/data_sources.md` section 8.
+- `k` is optional everywhere: omitted means measured (level C), then the median of measured provinces, then 1.3 (level D default). A number is a user override (level D). API and UI updated (`/demand`, `/score`, Scoring screen "Tự động" toggle).
+- `GET /communes/{code}/nearest-park` (404 when no park within 120 km). The commune panel draws the road to that park with the WeMap route API from the browser.
+- Place search falls back to WeMap geocoding (`geocode-1`) when no province or commune matches; temporary marker on pick.
+- Map controls: scale, geolocation, fullscreen, WeMap style switcher (six styles). Data layers re-added on `style.load`. 3D toggle: commune fill-extrusion columns with pitch 50.
+- Docs: `CLAUDE.md`, `README.md`, `docs/api.md`, `docs/architecture.md`, `docs/data_sources.md`.
+
+Decisions taken without the user (auto mode)
+- Profile `car`: the route API offers only `car` (probe: `motorcycle` returns 400).
+- `geocode-1` instead of `geocode-2`: `geocode-2/search` returned 400 "Nothing to search for" for every query form tried; `geocode-1` answered 200 with CORS `*`.
+- Isochrone responded (HTTP 200, 9 s) but is not used. No commute-time feature was added.
+- Style choice is kept in component state, not in the URL (the plan said URL param; dropped to keep the change small).
+- The route is computed only for signed-in users, like the other overlays.
+
+Verification
+- Backend: `pytest` 297 passed, 16 skipped. The skips are `test_api_demand.py` fixtures that need a province with no parks and no housing projects; after the OSM import the only province without a park is Lai Châu (12), and it has one housing project, so the fixture finds no candidate. Known gap: the reference-case test is not run now.
+- `alembic check`: no new operations.
+- Live API: `/demand` with and without `k`, `/score` with `k: null`, `/communes/{code}/nearest-park` (200 and 404) checked with curl.
+- Frontend: `npm run build` passes (tsc and vite).
+- New unit tests: `tests/test_etl_road_calibration.py` (8 tests, no network), `tests/test_api_route.py` (4 tests).
+- NOT verified in a browser: route button, style switch, 3D toggle, WeMap place search, the e2e specs. Browser runs were blocked by the auto-mode classifier (a script that signs in with a test token and a plain WeMap page check were both denied). New e2e tests (`map.spec.ts` route and geocoder, `scoring.spec.ts` k toggle) are written but have not been run. Run `npm run test:e2e` before relying on them.
+- Finding for the browser: WeMap's CDN rejects the default `HeadlessChrome` user agent (the style request fails CORS). Use a normal browser user agent in any headless test.
+
+Open
+- Six commune-park pairs have the park point on the commune point (road 0 m, for example commune 04123 and park 14-01). They are excluded from k and the route button says so. Check the park coordinates.
+- WeMap quota and terms for batch routing were not checked. The run made about 2,300 requests without a 429.
+- The browser key is public (`VITE_` prefix): it is used for the basemap, route and geocoder. Restrict it in the WeMap console if possible.

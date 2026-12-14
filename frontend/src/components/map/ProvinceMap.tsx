@@ -1,34 +1,71 @@
-import type { ReactNode } from 'react'
-import { MapContainer, TileLayer, ZoomControl } from 'react-leaflet'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
-const VIETNAM_CENTER: [number, number] = [16.2, 106.5]
-const VIETNAM_BOUNDS: [[number, number], [number, number]] = [
-  [6, 98],
-  [25, 117],
-]
-const ATTRIBUTION =
-  'Nền: Esri · KCN: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Ranh giới: MIT · Dân số xã: WorldPop (CC BY 4.0)'
+import StatusPanel from '../common/StatusPanel'
+import { MapContext, StyleVersionContext } from './MapContext'
+import { hideBasemapLabels } from './mapLayerUtils'
+import { ATTRIBUTION, BASEMAP_STYLE, INITIAL_ZOOM, MAX_ZOOM, MIN_ZOOM, VIETNAM_BOUNDS, VIETNAM_CENTER } from './mapStyle'
+import wemapgl, { type WemapMap } from './wemap'
+
+const ACCESS_TOKEN = import.meta.env.VITE_WEMAP_ACCESS_TOKEN as string | undefined
+
+function initialFailure(): string | null {
+  if (!ACCESS_TOKEN) return 'Không tải được bản đồ nền: thiếu khóa truy cập WeMap.'
+  if (!wemapgl.supported()) return 'Không tải được bản đồ nền: trình duyệt không hỗ trợ WebGL.'
+  return null
+}
 
 export default function ProvinceMap({ children }: { children?: ReactNode }) {
+  const container = useRef<HTMLDivElement>(null)
+  const [map, setMap] = useState<WemapMap | null>(null)
+  const [failure, setFailure] = useState<string | null>(initialFailure)
+  const [styleVersion, setStyleVersion] = useState(0)
+
+  useEffect(() => {
+    if (failure || !container.current) return
+    const instance = new wemapgl.Map({
+      accessToken: ACCESS_TOKEN,
+      container: container.current,
+      style: BASEMAP_STYLE,
+      center: VIETNAM_CENTER,
+      zoom: INITIAL_ZOOM,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
+      maxBounds: VIETNAM_BOUNDS,
+      attributionControl: false,
+    })
+    let loaded = false
+    instance.on('error', () => {
+      if (!loaded) setFailure('Không tải được bản đồ nền. Kiểm tra khóa truy cập WeMap và kết nối mạng.')
+    })
+    instance.on('style.load', () => {
+      hideBasemapLabels(instance)
+      setStyleVersion((version) => version + 1)
+    })
+    instance.on('load', () => {
+      loaded = true
+      instance.addControl(new wemapgl.NavigationControl({ showCompass: false }), 'bottom-left')
+      instance.addControl(new wemapgl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left')
+      instance.addControl(new wemapgl.GeolocateControl({ showUserHeading: false }), 'bottom-left')
+      instance.addControl(new wemapgl.FullscreenControl(), 'bottom-right')
+      instance.addControl(new wemapgl.WeStyleSelector({ selectedId: 'osm-bright' }), 'bottom-right')
+      instance.addControl(new wemapgl.AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), 'bottom-right')
+      setMap(instance)
+    })
+    return () => {
+      setMap(null)
+      instance.remove()
+    }
+  }, [failure])
+
+  if (failure) return <StatusPanel tone="error">{failure}</StatusPanel>
+
   return (
-    <MapContainer
-      center={VIETNAM_CENTER}
-      zoom={6}
-      minZoom={5}
-      maxZoom={13}
-      maxBounds={VIETNAM_BOUNDS}
-      maxBoundsViscosity={0.8}
-      scrollWheelZoom
-      zoomControl={false}
-      className="h-full w-full"
-    >
-      <TileLayer
-        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
-        attribution={ATTRIBUTION}
-        maxZoom={16}
-      />
-      <ZoomControl position="bottomleft" />
-      {children}
-    </MapContainer>
+    <div ref={container} data-testid="map" data-ready={map ? 'true' : 'false'} className="h-full w-full">
+      {map && (
+        <MapContext.Provider value={map}>
+          <StyleVersionContext.Provider value={styleVersion}>{children}</StyleVersionContext.Provider>
+        </MapContext.Provider>
+      )}
+    </div>
   )
 }
