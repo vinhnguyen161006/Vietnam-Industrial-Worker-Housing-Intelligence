@@ -2,7 +2,7 @@
 
 About 8 minutes. The interface is in Vietnamese; tab and button names are quoted as they appear on screen.
 
-Before the demo: database running, `alembic upgrade head`, `python -m app.etl all`, `python -m app.etl worldpop`, the input CSV files in `data/raw/`, `python -m app.etl geocode`, then `python -m app.etl import`. Start the API on port 8000 and the frontend on port 5173. Do not load the MOCK DATA set for the demo.
+Before the demo: database running, `alembic upgrade head`, `python -m app.etl all`, `python -m app.etl worldpop`, the input CSV files in `data/raw/`, `python -m app.etl geocode`, then `python -m app.etl import`. Start the API on port 8010 and the frontend on port 5173. Do not load the MOCK DATA set for the demo.
 
 Say once at the start what is real and what is estimated: boundaries, province population (NSO 2025) and the 71 parks are real; commune population (WorldPop), workers per park, park areas from OpenStreetMap and rent per room are estimates, shown with "≈". Sources are in `docs/data_sources.md`, not on screen.
 

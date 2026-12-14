@@ -312,6 +312,40 @@ D5. Database driver and schemas [Task 8 and 9]. Keep psycopg 3 and GeoAlchemy2. 
 
 D6. Park workers per hectare [Task 10]. Parks without an occupancy rate use 1, labelled level D. The UI states that allocating by area times occupancy assumes equal worker density per hectare, which differs between industries.
 
+Task 15: national commune population
+
+- [x] Commune population (WorldPop R2025A, level C) for all communes and wards, not only the 308 of the three localities. `worldpop` no longer filters by locality. Hoàng Sa and Trường Sa have no raster cells and stay `no data`.
+- [x] Reconciliation check runs for all 34 provinces (`build_quality_checks` loops over the province totals). Result: 32 within 5%; Bắc Ninh −6.5% and Điện Biên −5.5% are `warn`, not corrected.
+- [x] Test `test_communes_outside_localities_have_no_population` replaced: every commune in Hà Nội has a population; Hoàng Sa has none.
+- [x] Analytics density box plot covers all 34 provinces, horizontal, sorted by median; the three localities are shown in blue. Scoring, demand and gap stay on the 308 communes (no worker data outside them).
+
+Task 16: national coverage (branch `feature/national-coverage`)
+
+User decision: every province gets parks, workers, demand, gap and scores like the three focus localities; missing figures may be estimated; scores are scaled and ranked nationally and the province selector only filters. Design in `docs/superpowers/specs/2026-12-13-national-coverage-design.md`, plan in `docs/superpowers/plans/2026-12-13-national-coverage.md`.
+
+- [x] `python -m app.etl osmparks` (`backend/app/etl/osm_parks.py`): 207 parks in 27 provinces from the Geofabrik Vietnam extract, level C, written to `data/raw/industrial_parks_osm.csv`. Overpass stays banned. 20 tests in `tests/test_etl_osm_parks.py`.
+- [x] Level D worker totals for 25 provinces (`backend/app/etl/worker_estimates.py`), 117.7 workers per effective hectare calibrated on Bắc Ninh. 6 tests in `tests/test_worker_estimates.py`.
+- [x] Gold table `commune_access` (migration `0005_commune_access`, 31,332 rows): commune–park distances within 120 km in the same province, rebuilt by `import`.
+- [x] `/demand` and `POST /score` cover all 34 provinces; national percentile scaling and ranks; `/demand/provinces`; 20-bin `histogram` on `/score`; `gather` cached per scenario and data fingerprint (national score 1.0 s cold, 0.28 s cached).
+- [x] Frontend: `ProvinceSelect` (any of 34) on Analytics and Scoring; Analytics adds a province gap ranking, criteria contribution and score distribution against the country; the map shows demand and score for any province.
+- [x] Tests: backend `pytest` 289 passed; e2e 46 passed (desktop and mobile).
+- [x] Sơn La, Lào Cai and Hà Tĩnh got parks in Task 17. Điện Biên, Lai Châu and Lạng Sơn still have no operating park in the data; their gap and access are 0.
+- [ ] The level D worker totals use gross OpenStreetMap areas and occupancy 1, so they likely overstate where parks are large and partly empty (Hồ Chí Minh ≈1.76 million) and understate where OpenStreetMap misses parks (Hà Nội ≈150,000). Replace with sourced totals when found.
+
+Task 17: complete inputs and a Power BI style Analytics tab (branch `feature/national-coverage`)
+
+User request: no empty cell in the analysis; more and more varied charts for finding insights; no focus localities, no "Đồng Nai against the country".
+
+- [x] Analytics rewritten as a dashboard: sticky filter bar, six KPI cards, computed highlights, treemap, gap ranking, bubble, concentration curve, province by criteria heatmap, box plot, top communes table, histograms; cross-filtering by clicking a chart (`?province=`). New `POST /score/provinces` (mean, median, top 100 count, criteria means, histogram per province) with 2 tests. The map panel lists the five largest gaps instead of locality buttons; `ProvinceSelect` lists all provinces without groups.
+- [x] Housing: 101 projects in 29 provinces (was 6 in 3), each with URL, date and quoted fragment, placed at the commune or park named in the article. Rows without a place or with mixed commercial units were skipped and are listed in `docs/data_sources.md` 7.2.
+- [x] Rent: 5 sourced bands added (Hà Nội, Tây Ninh, Hà Tĩnh, Vĩnh Long, Lâm Đồng); `estimate_rent_prices` adds a level D row (median of sourced bands, 1,640,000 VND for 30 m²) for the 26 provinces without one, so every province has a rent figure. 2 tests.
+- [x] Parks: Tằng Loỏng, Đông Phố Mới (Lào Cai), Gia Lách (Hà Tĩnh), Mai Sơn (Sơn La) entered by hand at commune points.
+- [x] Model rules: supply excludes `planned` projects; competition counts planned projects and is 0 when a province has no project, so no criterion is missing for any of the 34 provinces (checked on `/score/provinces`).
+- [x] Tests: backend `pytest` 293 passed; e2e 48 passed.
+- [ ] Rent bands for Đà Nẵng (79/2026/QĐ-UBND), Hồ Chí Minh and Đồng Tháp (22/2026/QĐ-UBND) exist but were not confirmed; they use the estimate. The bands for Hà Nội, Tây Ninh, Hà Tĩnh and Vĩnh Long came from search summaries and should be checked against the decisions.
+- [ ] Housing lists are incomplete (875 projects nationwide against 101 entered). Cần Thơ Aranya project at KCN An Nghiệp (1,200 units), the An Giang 13-project list and Đồng Tháp Nguyễn Tri Phương were found but not entered.
+- [ ] Điện Biên, Lai Châu, Lạng Sơn: no operating park found.
+
 Still open
 
 0. [Tasks 9 to 12] Resolved in Task 13: real inputs are loaded and the demo no longer uses the MOCK DATA set. Remaining data gaps are listed under Task 13.
@@ -327,5 +361,5 @@ Out of scope and deferred
 - Login and permissions, chatbot, machine learning, mobile app, project profit analysis.
 - Scraping classified-ad or rental listing sites.
 - A hexagon grid, drive-time analysis and a `candidate_sites` table (replaced by the 308 communes as the unit of analysis).
-- Commune-level population, labour and worker data outside Bắc Ninh, Hải Phòng and Đồng Nai.
+- Commune-level labour data from a published source. Commune population is national (Task 15); worker totals outside the three localities are level D estimates (Task 16).
 - Detailed enterprise and factory tables beyond what a source gives.

@@ -4,14 +4,15 @@ import { Link } from 'react-router-dom'
 import CriteriaRadar from '../components/charts/CriteriaRadar'
 import TornadoChart from '../components/charts/TornadoChart'
 import { CRITERION_COLORS } from '../components/charts/theme'
+import ProvinceSelect from '../components/common/ProvinceSelect'
 import StatusPanel from '../components/common/StatusPanel'
 import { useAsync } from '../hooks/useAsync'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useProvinceOptions } from '../hooks/useProvinceOptions'
 import { fetchScores, fetchSensitivity } from '../services/scoringService'
 import type { CriterionKey, ScoredCommune, ScoreRequest, SensitivityResponse } from '../types/scoring'
 import { formatInteger } from '../utils/format'
 import { ASSUMPTION_LABELS, CRITERION_LABELS, CRITERION_ORDER } from '../utils/labels'
-import { LOCALITIES } from '../utils/localities'
 import { strengthText, weaknessText } from '../utils/scoringText'
 
 type Weights = Record<CriterionKey, number>
@@ -30,7 +31,6 @@ const SCENARIO_RANGES: Record<keyof Scenario, { min: number; max: number; step: 
   k: { min: 1, max: 2, step: 0.05 },
   persons_per_unit: { min: 1, max: 6, step: 0.5 },
 }
-const PROVINCE_NAMES = new Map(LOCALITIES.map((item) => [item.code, item.name]))
 const LIST_SIZE = 20
 
 export default function ScoringPage() {
@@ -38,6 +38,7 @@ export default function ScoringPage() {
   const [scenario, setScenario] = useState<Scenario>(DEFAULT_SCENARIO)
   const [province, setProvince] = useState('')
   const [commune, setCommune] = useState<string | null>(null)
+  const { options, names } = useProvinceOptions()
 
   const request = useDebouncedValue<ScoreRequest>(
     { weights, scenario, top_n: LIST_SIZE, province: province || undefined, commune: commune ?? undefined },
@@ -69,24 +70,15 @@ export default function ScoringPage() {
           <h1 className="text-2xl font-semibold text-ink-900">Chấm điểm xã, phường</h1>
           <p className="mt-1 text-sm text-ink-600">Nơi nào phù hợp nhất để xây nhà ở cho công nhân?</p>
         </div>
-        <div role="group" aria-label="Địa phương" className="flex gap-1 rounded-lg bg-ink-100 p-1">
-          {[{ code: '', name: 'Cả ba' }, ...LOCALITIES].map((item) => (
-            <button
-              key={item.code}
-              type="button"
-              aria-pressed={province === item.code}
-              onClick={() => {
-                setProvince(item.code)
-                setCommune(null)
-              }}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                province === item.code ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-600 hover:text-ink-900'
-              }`}
-            >
-              {item.name}
-            </button>
-          ))}
-        </div>
+        <ProvinceSelect
+          value={province}
+          options={options}
+          allLabel="Cả nước"
+          onChange={(code) => {
+            setProvince(code)
+            setCommune(null)
+          }}
+        />
       </header>
 
       {scores.error && (
@@ -112,7 +104,7 @@ export default function ScoringPage() {
               <ScoreRing score={item.score} />
               <span className="min-w-0">
                 <span className="block text-xs text-ink-500">
-                  Hạng {item.rank} · {PROVINCE_NAMES.get(item.province_code)}
+                  Hạng {item.rank} cả nước · {names.get(item.province_code)}
                 </span>
                 <span className="block truncate text-lg font-semibold text-ink-900">{item.commune_name}</span>
                 <span className="block text-sm text-ink-600">{strengthText(item)}</span>
@@ -202,7 +194,13 @@ export default function ScoringPage() {
 
         <div className="flex min-w-0 flex-col gap-6">
           {commune && selected && (
-            <CommuneDetail item={selected} total={scores.data?.total ?? 0} sensitivity={sensitivity.data} onClose={() => setCommune(null)} />
+            <CommuneDetail
+              item={selected}
+              provinceName={names.get(selected.province_code) ?? ''}
+              total={scores.data?.total ?? 0}
+              sensitivity={sensitivity.data}
+              onClose={() => setCommune(null)}
+            />
           )}
           {items.length > 0 && (
             <section aria-label="Xếp hạng" className="rounded-xl border border-ink-100 bg-white p-5 shadow-card" aria-busy={scores.loading || undefined}>
@@ -221,7 +219,7 @@ export default function ScoringPage() {
                       <span className="text-right text-xs tabular-nums text-ink-500">{item.rank}</span>
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-ink-900">{item.commune_name}</span>
-                        <span className="block truncate text-xs text-ink-500">{PROVINCE_NAMES.get(item.province_code)}</span>
+                        <span className="block truncate text-xs text-ink-500">{names.get(item.province_code)}</span>
                       </span>
                       <span className="h-1.5 rounded-full bg-ink-100" aria-hidden="true">
                         <span className="block h-1.5 rounded-full bg-brand-500" style={{ width: `${item.score}%` }} />
@@ -257,11 +255,13 @@ function ScoreRing({ score, size = 64 }: { score: number; size?: number }) {
 
 function CommuneDetail({
   item,
+  provinceName,
   total,
   sensitivity,
   onClose,
 }: {
   item: ScoredCommune
+  provinceName: string
   total: number
   sensitivity: SensitivityResponse | null
   onClose: () => void
@@ -276,7 +276,7 @@ function CommuneDetail({
           <ScoreRing score={item.score} size={72} />
           <div>
             <p className="text-xs text-ink-500">
-              {PROVINCE_NAMES.get(item.province_code)} · hạng {item.rank}/{formatInteger(total)}
+              {provinceName} · hạng {item.rank}/{formatInteger(total)} cả nước
             </p>
             <h2 className="text-xl font-semibold text-ink-900">{item.commune_name}</h2>
           </div>

@@ -80,7 +80,7 @@ export interface CommuneDemand {
 
 export interface DemandResponse {
   province_code: string
-  status: 'ok' | 'no verified data'
+  status: 'ok' | 'no verified data' | 'no parks'
   message: string | null
   workers_total: number | null
   workers_year: number | null
@@ -113,4 +113,20 @@ export interface PointFeatureCollection {
     properties: Record<string, string | number | null>
     geometry: { type: 'Point'; coordinates: [number, number] }
   }[]
+}
+
+export interface ProvinceDemandSummary {
+  province_code: string
+  province_name: string
+  status: 'ok' | 'no verified data' | 'no parks'
+  parks: number
+  workers_total: number | null
+  workers_level: string | null
+  total_demand: number
+  total_supply: number
+  total_gap: number
+}
+
+export interface ProvinceDemandList {
+  items: ProvinceDemandSummary[]
 }

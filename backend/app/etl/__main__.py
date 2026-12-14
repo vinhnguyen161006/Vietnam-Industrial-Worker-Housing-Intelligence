@@ -1,11 +1,11 @@
 import argparse
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import geopandas as gpd
 import pandas as pd
 
 from app.database.session import SessionLocal
-from app.etl import download, geocode, mock_data, worldpop
+from app.etl import download, geocode, mock_data, osm_parks, worldpop
 from app.etl.boundaries import build_boundaries, gis_area_series, write_boundaries
 from app.etl.communes import build_communes, load_commune_population, write_communes
 from app.etl.import_data import import_all
@@ -16,6 +16,7 @@ from app.etl.paths import (
     COMMUNE_POPULATION_PATH,
     HOUSING_PATH,
     MOCK_DIR,
+    PARKS_OSM_PATH,
     PARKS_PATH,
     POPULATION_OUTPUT_PATH,
     RENT_PATH,
@@ -23,6 +24,7 @@ from app.etl.paths import (
 )
 from app.etl.population import build_population, write_population
 from app.etl.quality import build_input_checks, build_quality_checks
+from app.etl.worker_estimates import estimate_rent_prices, estimate_worker_totals
 from app.etl.validation import (
     area_warnings,
     check_boundaries,
@@ -74,6 +76,20 @@ def load_into_database(mock: bool = False) -> None:
     housing = load_housing(housing_path, province_codes)
     rent = load_rental_prices(rent_path, province_codes)
     workers = load_worker_totals(workers_path, province_codes)
+    if not mock:
+        osm = load_parks(PARKS_OSM_PATH, province_codes)
+        if not osm.empty:
+            parks = pd.concat([parks, osm], ignore_index=True)
+            duplicated = parks["park_code"][parks["park_code"].duplicated()].tolist()
+            if duplicated:
+                raise ValueError(f"park_code appears in both park files: {duplicated[:5]}")
+        located = parks[parks["latitude"].notna() & parks["longitude"].notna()] if not parks.empty else parks
+        estimates = estimate_worker_totals(located, workers, date.today())
+        if not estimates.empty:
+            workers = pd.concat([workers, estimates], ignore_index=True)
+        rent_estimates = estimate_rent_prices(rent, province_codes, date.today())
+        if not rent_estimates.empty:
+            rent = pd.concat([rent, rent_estimates], ignore_index=True)
     for name, table in (("industrial_parks", parks), ("housing_projects", housing), ("rental_prices", rent), ("province_workers", workers)):
         if table.empty:
             print(f"WARNING input: {name}.csv missing or empty in data/raw; table left empty")
@@ -99,13 +115,15 @@ def load_into_database(mock: bool = False) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.etl")
-    parser.add_argument("step", choices=["download", "transform", "import", "all", "worldpop", "mock", "geocode"])
+    parser.add_argument("step", choices=["download", "transform", "import", "all", "worldpop", "mock", "geocode", "osmparks"])
     parser.add_argument("--mock", action="store_true", help="import MOCK DATA from data/mock instead of data/raw")
     arguments = parser.parse_args()
     if arguments.step == "worldpop":
         worldpop.run()
     elif arguments.step == "geocode":
         geocode.run()
+    elif arguments.step == "osmparks":
+        osm_parks.run()
     elif arguments.step == "mock":
         print(mock_data.build())
     elif arguments.step == "download":
