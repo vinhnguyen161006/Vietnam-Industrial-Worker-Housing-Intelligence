@@ -1,6 +1,7 @@
 import { lazy } from 'react'
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 
+import RequireAuth from './components/common/RequireAuth'
 import AppLayout from './layouts/AppLayout'
 import NotFoundPage from './pages/NotFoundPage'
 
@@ -18,8 +19,8 @@ export default function App() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<MapPage />} />
-        <Route path="analytics" element={<AnalyticsPage />} />
-        <Route path="scoring" element={<ScoringPage />} />
+        <Route path="analytics" element={<RequireAuth><AnalyticsPage /></RequireAuth>} />
+        <Route path="scoring" element={<RequireAuth><ScoringPage /></RequireAuth>} />
         <Route path="map" element={<Navigate to="/" replace />} />
         <Route path="population" element={<Navigate to="/analytics" replace />} />
         <Route path="explorer" element={<Navigate to="/analytics" replace />} />

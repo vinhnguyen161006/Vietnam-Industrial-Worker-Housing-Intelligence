@@ -1,9 +1,10 @@
 from fastapi import APIRouter
 
-from app.api.v1 import communes, dashboard, demand, data_sources, decision_support, geojson, health, parks, population, provinces, quality, scoring
+from app.api.v1 import auth, communes, dashboard, demand, data_sources, decision_support, geojson, health, parks, population, provinces, quality, scoring
 
 api_router = APIRouter()
 api_router.include_router(health.router)
+api_router.include_router(auth.router)
 api_router.include_router(provinces.router)
 api_router.include_router(communes.router)
 api_router.include_router(quality.router)
