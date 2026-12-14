@@ -1,4 +1,3 @@
-import type { PathOptions } from 'leaflet'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -8,9 +7,14 @@ import ChoroplethLegend from '../components/map/ChoroplethLegend'
 import CommuneLayer from '../components/map/CommuneLayer'
 import { CHOROPLETH_CLASSES, classColor, NO_DATA_COLOR, type Ramp, SELECTED_STROKE } from '../components/map/choropleth'
 import MapInfoPanel from '../components/map/MapInfoPanel'
+import MapPitch from '../components/map/MapPitch'
+import OutlineLayer from '../components/map/OutlineLayer'
+import PlaceMarker, { type PlacePoint } from '../components/map/PlaceMarker'
 import PlaceSearch from '../components/map/PlaceSearch'
-import ProvinceMap from '../components/map/ProvinceMap'
 import PointLayer from '../components/map/PointLayer'
+import ProvinceMap from '../components/map/ProvinceMap'
+import RouteLayer from '../components/map/RouteLayer'
+import type { PathStyle } from '../components/map/mapStyle'
 import { useAsync } from '../hooks/useAsync'
 import { useAuth } from '../hooks/useAuth'
 import { fetchCommuneGeoJson } from '../services/communeService'
@@ -19,6 +23,7 @@ import { fetchProvinceGeoJson } from '../services/provinceService'
 import { fetchScores } from '../services/scoringService'
 import type { CommuneFeatureCollection, CommuneFeatureProperties } from '../types/commune'
 import type { ProvinceFeatureProperties } from '../types/province'
+import type { RouteResult } from '../types/route'
 import { classIndex, quantileBreaks } from '../utils/classify'
 import { formatDecimal, formatInteger } from '../utils/format'
 import { HOUSING_STATUS_LABELS } from '../utils/labels'
@@ -34,13 +39,13 @@ export const LAYERS: { key: MapLayer; label: string; legend: string; ramp: Ramp;
 
 const PARK_COLOR = '#b45309'
 const HOUSING_COLOR = '#7c3aed'
-const OUTLINE: PathOptions = { color: '#7d8ba1', weight: 0.8, fillColor: '#ffffff', fillOpacity: 0.15 }
+const OUTLINE: PathStyle = { color: '#7d8ba1', weight: 0.8, fillColor: '#ffffff', fillOpacity: 0.15 }
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 }
 
-function fill(value: number | null, breaks: number[], ramp: Ramp, opacity = 0.8): PathOptions {
+function fill(value: number | null, breaks: number[], ramp: Ramp, opacity = 0.8): PathStyle {
   if (value === null) return { color: '#ffffff', weight: 0.8, fillColor: NO_DATA_COLOR, fillOpacity: 0.7 }
   return { color: '#ffffff', weight: 0.8, fillColor: classColor(classIndex(value, breaks), breaks.length + 1, ramp), fillOpacity: opacity }
 }
@@ -58,6 +63,9 @@ export default function MapPage() {
   const showHousing = signedIn && overlays.includes('housing')
   const hasProvince = selectedCode !== null
   const [controlsOpen, setControlsOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
+  const [route, setRoute] = useState<RouteResult | null>(null)
+  const [place, setPlace] = useState<PlacePoint | null>(null)
+  const [extruded, setExtruded] = useState(false)
 
   const boundaries = useAsync(fetchProvinceGeoJson, [])
   const communes = useAsync<CommuneFeatureCollection | null>(
@@ -173,6 +181,7 @@ export default function MapPage() {
   const provinceFeatures = boundaries.data?.features ?? []
   const communeFeatures = communes.data?.features ?? []
   const showCommunes = selectedCode !== null && communeFeatures.length > 0
+  const hasOutline = Boolean(communes.data?.outline)
   const provinceBreaks = useMemo(
     () => quantileBreaks(provinceFeatures.map((f) => provinceValue(f.properties)).filter((v): v is number => v !== null), CHOROPLETH_CLASSES),
     [provinceFeatures, provinceValue],
@@ -189,15 +198,15 @@ export default function MapPage() {
     : provinceFeatures.some((f) => provinceValue(f.properties) === null)
 
   const provinceStyle = useCallback(
-    (item: ProvinceFeatureProperties, selected: boolean): PathOptions => {
-      if (selected && showCommunes) return { color: SELECTED_STROKE, weight: 2.5, fillOpacity: 0 }
+    (item: ProvinceFeatureProperties, selected: boolean): PathStyle => {
+      if (selected && showCommunes) return { color: SELECTED_STROKE, weight: hasOutline ? 0 : 3, fillOpacity: 0 }
       const base = layerInfo.communeOnly ? OUTLINE : fill(provinceValue(item), provinceBreaks, layerInfo.ramp, 0.75)
       return selected ? { ...base, color: SELECTED_STROKE, weight: 2.5 } : base
     },
-    [layerInfo, provinceValue, provinceBreaks, showCommunes],
+    [layerInfo, provinceValue, provinceBreaks, showCommunes, hasOutline],
   )
   const communeStyle = useCallback(
-    (item: CommuneFeatureProperties, selected: boolean): PathOptions => {
+    (item: CommuneFeatureProperties, selected: boolean): PathStyle => {
       const base = fill(communeValue(item), communeBreaks, layerInfo.ramp, 0.82)
       return selected ? { ...base, color: SELECTED_STROKE, weight: 2.5 } : base
     },
@@ -251,12 +260,18 @@ export default function MapPage() {
             selectedCode={selectedCommune}
             onSelect={selectCommune}
             styleFor={communeStyle}
-            forceVisible
             tooltipFor={communeTooltip}
+            extrudeBy={communeValue}
+            extruded={extruded}
           />
         )}
+        {showCommunes && communes.data?.outline && <OutlineLayer key={`outline-${selectedCode}`} geometry={communes.data.outline} color={SELECTED_STROKE} />}
+        <MapPitch enabled={extruded && showCommunes} />
+        <RouteLayer coordinates={route && route.communeCode === selectedCommune ? route.road.coordinates : null} />
+        <PlaceMarker place={place} />
         {showParks && parkPoints.data && (
           <PointLayer
+            layerId="parks"
             data={parkPoints.data}
             color={PARK_COLOR}
             radius={6}
@@ -276,6 +291,7 @@ export default function MapPage() {
         )}
         {showHousing && housingPoints.data && (
           <PointLayer
+            layerId="housing"
             data={housingPoints.data}
             color={HOUSING_COLOR}
             radius={6}
@@ -296,7 +312,7 @@ export default function MapPage() {
           className="absolute left-3 right-3 top-3 z-[1000] rounded-xl bg-white/95 shadow-lg backdrop-blur md:right-auto md:w-64"
         >
           <div className="px-3 pt-3">
-            <PlaceSearch provinces={provinceFeatures.map((f) => f.properties)} onSelect={selectPlace} />
+            <PlaceSearch provinces={provinceFeatures.map((f) => f.properties)} onSelect={selectPlace} onPlace={setPlace} />
           </div>
           <button
             type="button"
@@ -351,6 +367,12 @@ export default function MapPage() {
                   <OverlayToggle color={HOUSING_COLOR} checked={showHousing} onChange={() => toggleOverlay('housing')}>
                     Nhà ở công nhân
                   </OverlayToggle>
+                  {communeFeatures.length > 0 && (
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input type="checkbox" checked={extruded} onChange={() => setExtruded((value) => !value)} className="accent-brand-600" />
+                      Cột 3D theo {layerInfo.label.toLowerCase()}
+                    </label>
+                  )}
                 </div>
               )}
               {needsLocality ? (
@@ -380,6 +402,8 @@ export default function MapPage() {
           scores={scores.data}
           onSelectProvince={selectProvince}
           onSelectCommune={selectCommune}
+          route={route}
+          onRoute={setRoute}
         />
       )}
     </div>

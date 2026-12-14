@@ -8,6 +8,7 @@ EMPTY_PROVINCES_SQL = text(
     "SELECT p.province_code FROM provinces p "
     "WHERE NOT EXISTS (SELECT 1 FROM industrial_parks i WHERE i.province_code = p.province_code) "
     "AND NOT EXISTS (SELECT 1 FROM province_workers w WHERE w.province_code = p.province_code) "
+    "AND NOT EXISTS (SELECT 1 FROM housing_projects h WHERE h.province_code = p.province_code) "
     "AND EXISTS (SELECT 1 FROM communes c WHERE c.province_code = p.province_code) ORDER BY 1"
 )
 

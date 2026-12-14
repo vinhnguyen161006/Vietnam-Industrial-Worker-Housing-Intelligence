@@ -53,7 +53,20 @@ def province_feature_collection(db: Session, tolerance: float, precision: int) -
 COMMUNE_FEATURE_COLLECTION_SQL = """
 SELECT json_build_object(
     'type', 'FeatureCollection',
-    'features', COALESCE(json_agg(features.feature ORDER BY features.code), '[]'::json)
+    'features', COALESCE(json_agg(features.feature ORDER BY features.code), '[]'::json),
+    'outline', CASE WHEN CAST(:outline AS boolean) THEN (
+        SELECT CAST(
+            ST_AsGeoJSON(ST_Collect(ST_MakePolygon(ST_ExteriorRing(parts.geom))), CAST(:precision AS integer)) AS json
+        )
+        FROM (
+            SELECT (ST_Dump(ST_UnaryUnion(ST_Collect(
+                ST_SimplifyPreserveTopology(o.geometry, CAST(:tolerance AS double precision))
+            )))).geom AS geom
+            FROM communes o
+            WHERE o.province_code = :province
+        ) AS parts
+        WHERE ST_GeometryType(parts.geom) = 'ST_Polygon'
+    ) END
 ) AS collection
 FROM (
     SELECT
@@ -84,11 +97,16 @@ FROM (
 """
 
 
-def commune_feature_collection(db: Session, province: str, tolerance: float, precision: int) -> dict[str, Any]:
-    return db.execute(
+def commune_feature_collection(
+    db: Session, province: str, tolerance: float, precision: int, outline: bool = True
+) -> dict[str, Any]:
+    collection = db.execute(
         text(COMMUNE_FEATURE_COLLECTION_SQL),
-        {"province": province, "tolerance": tolerance, "precision": precision},
+        {"province": province, "tolerance": tolerance, "precision": precision, "outline": outline},
     ).scalar_one()
+    if not outline:
+        collection.pop("outline", None)
+    return collection
 
 
 POINT_FEATURE_COLLECTION_SQL = """

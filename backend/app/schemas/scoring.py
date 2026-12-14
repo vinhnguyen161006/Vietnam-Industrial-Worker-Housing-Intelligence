@@ -6,7 +6,7 @@ from app.schemas.demand import Assumption
 class ScenarioParams(BaseModel):
     r: float = Field(0.6, ge=0, le=1)
     T: float = Field(30.0, gt=0, le=100)
-    k: float = Field(1.3, ge=1, le=3)
+    k: float | None = Field(None, ge=1, le=3)
     persons_per_unit: float = Field(2.5, gt=0, le=10)
     m: float | None = Field(None, ge=0, le=1)
     workers: dict[str, float] | None = None

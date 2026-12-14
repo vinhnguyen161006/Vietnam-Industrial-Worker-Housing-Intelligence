@@ -1,4 +1,4 @@
-import { API_BASE, expect, formatInteger, getJson, test } from './helpers'
+import { API_BASE, expect, formatInteger, fulfillJson, getJson, test } from './helpers'
 
 interface Page<T> {
   items: T[]
@@ -10,6 +10,63 @@ interface Province {
   province_name: string
   population: number | null
 }
+
+test('the map canvas becomes ready', async ({ page, watch }) => {
+  await page.goto('/')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true')
+})
+
+test('an invalid token shows a Vietnamese error panel', async ({ page, watch }) => {
+  watch.allowed.push(/apis\.wemap\.asia/)
+  await page.route('**/apis.wemap.asia/**', (route) => fulfillJson(route, {}, 401))
+  await page.goto('/')
+  await expect(page.getByText('Không tải được bản đồ nền')).toBeVisible()
+})
+
+test('all 34 province polygons render', async ({ page, watch }) => {
+  await page.goto('/')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-provinces-features', '34')
+})
+
+test('selecting a province marks it on the map', async ({ page, watch }) => {
+  await page.goto('/')
+  await page.getByLabel('Khu vực').selectOption('24')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-selected-provinces', '24')
+})
+
+test('a tooltip shows province names as text, not markup', async ({ page, watch }) => {
+  const feature = {
+    type: 'Feature',
+    properties: {
+      province_code: '99',
+      province_name: 'A & <b>B</b>',
+      province_name_en: 'A',
+      unit_type: 'province',
+      population: 1000,
+      population_density: 10,
+      label_point: { lat: 16, lng: 106 },
+    },
+    geometry: { type: 'Polygon', coordinates: [[[100, 10], [112, 10], [112, 22], [100, 22], [100, 10]]] },
+  }
+  await page.route('**/geojson/provinces*', (route) => fulfillJson(route, { type: 'FeatureCollection', features: [feature] }))
+  await page.goto('/')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-provinces-features', '1')
+  await page.getByTestId('map').hover()
+  const tooltip = page.locator('.mapboxgl-popup-content')
+  await expect(tooltip).toContainText('A & <b>B</b>')
+  await expect(tooltip.locator('b')).toHaveCount(0)
+})
+
+test('park and housing points render for a province', async ({ page, request, watch }) => {
+  const parks = await getJson<{ features: unknown[] }>(request, '/geojson/parks?province=24')
+  const housing = await getJson<{ features: unknown[] }>(request, '/geojson/housing?province=24')
+  await page.goto('/?province=24')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-parks-features', String(parks.features.length))
+  await expect(map).toHaveAttribute('data-housing-features', String(housing.features.length))
+  await page.getByRole('checkbox', { name: 'Khu công nghiệp' }).click()
+  await expect(map).toHaveAttribute('data-parks-features', '0')
+})
 
 test('the national panel shows the sum of province populations from the API', async ({ page, request, watch }) => {
   const provinces = await getJson<Page<Province>>(request, '/provinces?page_size=100')
@@ -124,13 +181,14 @@ test('switching province drops the previous province communes while the new ones
   })
   await page.goto('/?province=24')
   await expect(page.getByRole('complementary', { name: 'Thông tin' }).getByRole('heading', { name: 'Bắc Ninh' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  const withCommunes = await page.locator('path.leaflet-interactive').count()
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-communes-features', /^[1-9]\d*$/)
+  const withCommunes = Number(await map.getAttribute('data-communes-features'))
   await page.getByLabel('Khu vực').selectOption('31')
   await expect(page).toHaveURL(/province=31/)
-  await expect.poll(() => page.locator('path.leaflet-interactive').count()).toBeLessThan(withCommunes - 50)
-  await page.waitForLoadState('networkidle')
-  await expect.poll(() => page.locator('path.leaflet-interactive').count()).toBeGreaterThan(withCommunes - 50)
+  await expect(map).toHaveAttribute('data-communes-features', '0')
+  await expect(map).toHaveAttribute('data-communes-features', /^[1-9]\d*$/)
+  expect(Number(await map.getAttribute('data-communes-features'))).not.toBe(withCommunes)
 })
 
 test('the score layer works for a province outside the three localities', async ({ page, watch }) => {
@@ -140,4 +198,39 @@ test('the score layer works for a province outside the three localities', async 
   await expect(page.getByText('Điểm đầu tư (0–100)')).toBeVisible()
   await expect(panel.getByText('Điểm đầu tư cao nhất')).toBeVisible()
   await expect(page.getByText('Chọn một tỉnh, thành phố để xem lớp này.')).toHaveCount(0)
+})
+
+test('the commune route button draws the road to the nearest park', async ({ page, watch }) => {
+  const nearest = {
+    commune_code: '04123',
+    commune_name: 'Chiềng Mung',
+    park_code: '14-01',
+    park_name: 'Mai Sơn',
+    straight_m: 5000,
+    commune: { lat: 21.27, lng: 104.04 },
+    park: { lat: 21.28, lng: 104.1 },
+  }
+  await page.route('**/communes/04123/nearest-park', (route) => fulfillJson(route, nearest))
+  await page.route('**/apis.wemap.asia/v2/route-api/route**', (route) =>
+    fulfillJson(route, {
+      paths: [{ distance: 7000, time: 600000, points: { type: 'LineString', coordinates: [[104.04, 21.27], [104.1, 21.28]] } }],
+    }),
+  )
+  await page.goto('/?province=24&commune=04123')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true')
+  await page.getByRole('button', { name: 'Xem đường đến KCN gần nhất' }).click()
+  await expect(page.getByTestId('map')).toHaveAttribute('data-route-features', '1')
+  await expect(page.getByText(/≈7 km đường bộ/)).toBeVisible()
+})
+
+test('a place search with no local match falls back to WeMap geocoding', async ({ page, watch }) => {
+  await page.route('**/apis.wemap.asia/geocode-1/search**', (route) =>
+    fulfillJson(route, {
+      features: [{ geometry: { type: 'Point', coordinates: [106.07, 21.18] }, properties: { label: 'PNJ Vincom Bắc Ninh', name: 'PNJ Vincom Bắc Ninh' } }],
+    }),
+  )
+  await page.goto('/')
+  await page.getByPlaceholder('Tìm tỉnh, xã, phường').fill('Vincom Bắc Ninh')
+  await page.getByRole('option', { name: /PNJ Vincom Bắc Ninh/ }).click()
+  await expect(page.locator('.mapboxgl-marker')).toHaveCount(1)
 })
