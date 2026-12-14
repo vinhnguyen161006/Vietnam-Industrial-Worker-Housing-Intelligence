@@ -156,6 +156,16 @@ curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/communes/
 
 The first call returns `200`. The second returns `422` (code must be five digits). An unknown five-digit code returns `404`.
 
+## GET /communes/{commune_code}/nearest-park
+
+The industrial park nearest to a commune or ward by straight-line distance, with both representative points. The browser asks the WeMap route API for the road between them. Parks are limited to 120 km, the same radius as `commune_access`.
+
+```bash
+curl -s "http://localhost:8010/api/v1/communes/04123/nearest-park"
+```
+
+The response has `commune_code`, `commune_name`, `park_code`, `park_name`, `straight_m`, `commune` and `park` (each `lat`, `lng`). A commune with no park inside 120 km, or an unknown code, returns `404`.
+
 ## GET /geojson/communes
 
 Commune boundaries of one province as a FeatureCollection. `province` is required.
@@ -349,7 +359,7 @@ Every province code is valid for the GeoJSON routes. Parks come from `industrial
 Workers, demand, supply and gap per park, and the gap allocated to each commune.
 
 ```bash
-curl -s "http://localhost:8010/api/v1/demand?province=24&r=0.6&T=30&k=1.3&persons_per_unit=2.5"
+curl -s "http://localhost:8010/api/v1/demand?province=24&r=0.6&T=30&persons_per_unit=2.5"
 curl -s "http://localhost:8010/api/v1/demand?province=75&workers=120000&m=0.5"
 ```
 
@@ -358,7 +368,7 @@ curl -s "http://localhost:8010/api/v1/demand?province=75&workers=120000&m=0.5"
 | `province` | two-digit code | required | Any of the 34 provinces. A province with no park returns `no parks` |
 | `r` | 0 to 1 | 0.6 | Share of out-of-province workers who rent (level D) |
 | `T` | above 0, up to 100 | 30 | Distance threshold in km (level D) |
-| `k` | 1 to 3 | 1.3 | Road tortuosity factor (level D) |
+| `k` | 1 to 3 | measured per province | Road tortuosity factor. Omitted: the measured value from WeMap road routes (level C, `road_calibration`), or the national median of measured provinces, or 1.3 (level D) when neither exists. Given: a user override (level D) |
 | `persons_per_unit` | above 0, up to 10 | 2.5 | Persons per housing unit (level D) |
 | `m` | 0 to 1 | sourced share | Out-of-province share. Without a source, the Bắc Ninh value is borrowed and labelled level D |
 | `workers` | above 0 | sourced total | Province worker total override (level D) |
@@ -384,13 +394,13 @@ Preliminary screening score for every commune and ward of the country. It is not
 ```bash
 curl -s -X POST http://localhost:8010/api/v1/score \
   -H "Content-Type: application/json" \
-  -d '{"top_n": 5, "weights": {"allocated_gap": 30, "access": 15, "labour_pool": 20, "rent": 10, "competition": 15, "confidence": 10}, "scenario": {"r": 0.6, "T": 30, "k": 1.3, "persons_per_unit": 2.5}}'
+  -d '{"top_n": 5, "weights": {"allocated_gap": 30, "access": 15, "labour_pool": 20, "rent": 10, "competition": 15, "confidence": 10}, "scenario": {"r": 0.6, "T": 30, "persons_per_unit": 2.5}}'
 ```
 
 | Field | Notes |
 |---|---|
 | `weights` | Any non-negative numbers. They are rescaled to sum to 1 and the response returns the rescaled values. All zero or a negative value returns 422. Default 30, 15, 20, 10, 15, 10 (team choice, not sourced) |
-| `scenario` | `r`, `T`, `k`, `persons_per_unit`, optional `m` and `workers` (a map from province code to total). Same ranges as `/demand` |
+| `scenario` | `r`, `T`, `persons_per_unit`, optional `k`, `m` and `workers` (a map from province code to total). Same ranges as `/demand`. Omit `k` (or send `null`) to use the measured road factor of each province |
 | `top_n` | 1 to 400, default 10. The map asks for 400 to colour every commune |
 | `province` | Limits the returned items to one province. Scaling and ranks still use every commune of the country |
 | `commune` | Returns that commune as `selected` even when outside the top N |

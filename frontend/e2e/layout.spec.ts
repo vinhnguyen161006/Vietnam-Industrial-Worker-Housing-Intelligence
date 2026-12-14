@@ -33,3 +33,10 @@ for (const path of PAGES) {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 }
+
+test('a selected province shows the info panel on a phone', async ({ page, watch }) => {
+  await page.goto('/?province=24')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-selected-provinces', '24')
+  await expect(page.getByRole('complementary', { name: 'Thông tin' }).getByRole('heading', { name: 'Bắc Ninh' })).toBeVisible()
+})

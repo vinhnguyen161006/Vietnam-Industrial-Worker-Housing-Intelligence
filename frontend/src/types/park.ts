@@ -100,7 +100,7 @@ export interface DemandResponse {
 export interface DemandParams {
   r: number
   T: number
-  k: number
+  k?: number
   persons_per_unit: number
   m?: number
   workers?: number

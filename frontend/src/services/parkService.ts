@@ -56,4 +56,4 @@ export async function fetchHousingGeoJson(province: string): Promise<PointFeatur
   return response.data
 }
 
-export const DEFAULT_DEMAND_PARAMS: DemandParams = { r: 0.6, T: 30, k: 1.3, persons_per_unit: 2.5 }
+export const DEFAULT_DEMAND_PARAMS: DemandParams = { r: 0.6, T: 30, persons_per_unit: 2.5 }

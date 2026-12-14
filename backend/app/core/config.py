@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     jwt_secret: str = ""
     jwt_ttl_hours: int = 168
+    wemap_access_token: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -6,7 +6,7 @@ test.describe('signed out', () => {
   test('shows the map without panels or tabs', async ({ page, watch }) => {
     await page.goto('/?province=24')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bản đồ')
-    await expect(page.locator('.leaflet-container')).toBeVisible()
+    await expect(page.getByTestId('map')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Lớp bản đồ' })).toHaveCount(0)
     await expect(page.getByRole('complementary')).toHaveCount(0)
     await expect(page.getByRole('navigation', { name: 'Chính' })).toHaveCount(0)

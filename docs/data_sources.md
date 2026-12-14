@@ -133,7 +133,7 @@ These files are entered by hand under `data/raw/` and are not in git. `python -m
 
 The interface does not show sources or levels. It shows one attribution line on the map and marks estimates with "≈". Levels stay in the database and feed the data confidence criterion.
 
-### 7.1 Industrial parks (71 imported, plus 4 hand-entered below)
+### 7.1 Industrial parks (71 imported, plus 6 hand-entered below)
 
 | Locality | Imported | Area | Source of the list |
 |---|---|---|---|
@@ -145,7 +145,7 @@ The interface does not show sources or levels. It shows one attribution line on 
 - **OpenStreetMap parks**: named polygons tagged `landuse=industrial` whose name starts with "Khu công nghiệp", found with Nominatim inside each province and checked to lie inside it, level C, `data_status` `derived`, licence ODbL. Clusters (cụm công nghiệp), duplicates, waste parks, extensions and ambiguous names were removed by hand. Hải Phòng parks named in the news but missing from OpenStreetMap (for example VSIP Hải Phòng) are not included. The lists are therefore incomplete for Bắc Ninh and Hải Phòng.
 - **Estimates**: area of OpenStreetMap parks is the polygon area in EPSG:3405. Occupancy of OpenStreetMap parks is the province average: Bắc Ninh 0.86 and Hải Phòng 0.87 (VCCI, third quarter 2025), Đồng Nai 0.826 (mean of the official table).
 
-- **Four parks outside OpenStreetMap names**: Tằng Loỏng (1,100 ha) and Đông Phố Mới (100 ha) in Lào Cai from Báo Lào Cai, Gia Lách (100 ha, occupancy 0.7753) in Hà Tĩnh from Báo Hà Tĩnh, Mai Sơn phase 1 (63.74 ha) in Sơn La from CafeLand. Nominatim returned no polygon by name, so each park sits at the point on surface of its commune (Tằng Loỏng, Lào Cai, Nghi Xuân, Chiềng Mung), stated in the row note and approximate. Level B. Đồng Bành (Lạng Sơn, about 162 ha) is not entered: the province is still looking for an infrastructure investor. Điện Biên, Lai Châu and Lạng Sơn have no operating park in the data.
+- **Four parks outside OpenStreetMap names**: Tằng Loỏng (1,100 ha) and Đông Phố Mới (100 ha) in Lào Cai from Báo Lào Cai, Gia Lách (100 ha, occupancy 0.7753) in Hà Tĩnh from Báo Hà Tĩnh, Mai Sơn phase 1 (63.74 ha) in Sơn La from CafeLand. Nominatim returned no polygon by name, so each park sits at the point on surface of its commune (Tằng Loỏng, Lào Cai, Nghi Xuân, Chiềng Mung), stated in the row note and approximate. Level B. Đồng Bành (Lạng Sơn, about 162 ha) is not entered: the province is still looking for an infrastructure investor. Lai Châu has no park in the data. Two planned parks, with `status` `planned` and not operating: Thanh An (Điện Biên, 104.6 ha, groundbreaking 07/12/2026, Điện Biên provincial portal, level A, `data_status` `official`) and VSIP Lạng Sơn (599.76 ha, groundbreaking 14/06/2024, Hữu Lũng commune portal, level A, `data_status` `official`). The phase dates in both articles are plans; current status was not verified. Thanh An's planning figure is 107 ha (article of 17/09/2026); both figures are kept in the row notes. Nominatim found no park polygon for either, so their coordinates are the point on surface of the commune (Thanh An 03352, Hữu Lũng 06385), approximate. Hữu Lũng as the commune for the 2024 communes Hồ Sơn and Hòa Thắng is an assumed mapping, not verified.
 
 ### 7.2 Worker and social housing projects (101)
 
@@ -227,6 +227,8 @@ Bands for Hà Nội, Tây Ninh, Hà Tĩnh and Vĩnh Long were read from search r
 | Bắc Ninh | 568,000 | 0.72 | B | Nhân Dân, https://nhandan.vn/lang-nghe-dong-hanh-cung-nguoi-lao-dong-post959029.html. The share is 1 − 0.279 local share from https://www.quanlynhanuoc.vn/?p=59160 (older data) |
 | Hải Phòng | 297,000 (parks and economic zones) | none, the model uses the Bắc Ninh share as a level D default | B | Báo Đầu tư 07/12/2025, same article as 7.2 |
 | Đồng Nai | 730,000 | none, Bắc Ninh share as a level D default | C | Đại biểu Nhân dân 08/09/2025, https://daibieunhandan.vn/print/10385980.html. Union members at 32 parks used as a proxy for workers; parks of former Bình Phước are not included, so it is a lower bound |
+| Thái Nguyên | 111,074 (workers in industrial parks, KCN only) | none, Bắc Ninh share as a level D default | A | Thai Nguyen provincial portal, 12/11/2026, https://thainguyen.gov.vn/thong-tin-ho-tro-doanh-nghiep/doanh-thu-cua-cac-doanh-nghiep-trong-khu-cong-nghiep-dat-tren-33-7-ty-usd-306675. The article does not say whether the pre-merger Bắc Kạn area is included |
+| Ninh Bình | 222,000 (workers in 20 operating industrial zones) | none, Bắc Ninh share as a level D default | B | BNEWS (TTXVN), 25/06/2026, https://bnews.vn/ninh-binh-tang-toc-xay-dung-nha-o-cho-cong-nhan-nguoi-thu-nhap-thap/426332.html (reached through link.gov.vn). News source, not checked against the provincial portal. Merged province |
 
 Workers per park are allocated from the province total by area × occupancy (level C). These totals are model inputs labelled with their level, not reconciled official counts.
 
@@ -248,14 +250,15 @@ Workers per park are allocated from the province total by area × occupancy (lev
 | Hà Nội (01) | 11 | 1,271 | Nghệ An (40), Huế (46), Quảng Ngãi (51), Khánh Hoà (56) | 2 each | 306, 857, 468, 224 |
 | Đà Nẵng (48) | 8 | 1,614 | Cao Bằng (04), Tuyên Quang (08), An Giang (91), Cà Mau (96), Hải Phòng (31), Đồng Nai (75) | 1 each | 56, 106, 71, 63, 323 extra, 823 extra |
 
-### 7.6 Estimated worker totals (25 provinces, level D)
+### 7.6 Estimated worker totals (28 provinces, level D)
 
 No published worker total was found for the provinces outside the three focus localities. `import` fills one for every province that has located parks and no row in `province_workers.csv` (`backend/app/etl/worker_estimates.py`):
 
 - `W_p = d × Σ_k (A_k × o_k)`, with `A_k` the park area and `o_k` its occupancy (1 when unknown).
 - `d` is calibrated on Bắc Ninh, the only province with a sourced total and sourced occupancy: 568,000 workers / 4,826 effective ha = 117.7 workers per hectare.
 - Rows carry level D, `data_status` `derived`, year 2025, the source name "VIWHI estimate: Bắc Ninh workers per hectare x park area" and the method in the notes. The out-of-province share is the Bắc Ninh 0.72 (level D default). The interface shows these totals with "≈" and never as published figures.
-- Examples: Hồ Chí Minh ≈1,755,473; Tây Ninh ≈822,899; Ninh Bình ≈404,482; Hà Nội ≈149,604; Thanh Hoá ≈63,185.
+- Examples: Hồ Chí Minh ≈1,755,473; Tây Ninh ≈822,899; Hà Nội ≈149,604; Thanh Hoá ≈63,185; Lạng Sơn ≈70,595 and Điện Biên ≈12,312 (both from planned parks only).
+- The sum includes every park in the CSV, planned ones too. Thanh An and VSIP Lạng Sơn are `planned`, so the estimates for Điện Biên and Lạng Sơn count parks that are not yet operating and are likely overstated.
 - **Limits**: worker density differs between industries; OpenStreetMap areas are gross and occupancy 1 assumes full parks, so totals are likely overstated where large parks are partly empty (Hồ Chí Minh, Tây Ninh), and understated where OpenStreetMap misses parks (Hà Nội). Replace an estimate by adding a sourced row to `province_workers.csv`; the estimate is then skipped.
 
 ### 7.7 Mock data
@@ -311,8 +314,20 @@ The seven GIS gaps above 2% are pinned in `tests/test_geography.py` (`KNOWN_AREA
 | Estimated worker totals (25 provinces) | 2025 | VIWHI estimate, level D | `province_workers` |
 | MOCK DATA set | n/a | mock, level D | all new tables, only with `import --mock` |
 
+## 8. Road distance factor k (WeMap routing, level C)
+
+- **Source.** WeMap route API `https://apis.wemap.asia/v2/route-api/route`, profile `car` (GraphHopper routing on OpenStreetMap data). Accessed by `python -m app.etl roadcal` on 14/12/2026. Licence: WeMap API terms of use for the responses, ODbL for the OpenStreetMap data. Only the road distance in metres is kept. The key is read from `WEMAP_ACCESS_TOKEN` and is never written to the cache.
+- **Method.** Each commune and ward whose nearest park (by straight line from `ST_PointOnSurface` to the park point, `commune_access`) lies within 40 km gets one route to that park. The ratio is road distance divided by straight-line distance. Ratios outside 1 to 3 are excluded (they come from routes that snap to a far road or from identical points). Per province the factor `k` is the median of the valid ratios, with the 25th and 75th percentiles and the sample size stored beside it.
+- **Result of the run.** 2,252 communes and wards routed; 2,143 valid ratios; 60 with no route returned (HTTP 400 or an empty path, cached as no route); 49 excluded by the range. National median of the valid ratios 1.401. Province medians run from 1.276 to 1.962 across 33 provinces with a park inside 40 km. Six pairs have a straight distance under 100 m and a road distance of 0 m, because the park point sits on the commune point (for example commune 04123 and park 14-01). They are excluded, and the map shows no route for those communes. The park coordinates behind them should be checked.
+- **Use.** `/demand`, `/demand/provinces`, `/score`, `/score/provinces`, `/sensitivity` and the map use `k` from this table when the request omits `k`, labelled level C ("measured from WeMap road routes"). A province with no measurement uses the median of the measured provinces (level C); with no measurement at all, 1.3 (level D default). A value sent by the user is a level D override. The Scoring screen shows the automatic mode by default.
+- **Files.** `data/raw/wemap_routes/` (one JSON per commune-park pair with `road_m`, not committed), `data/processed/road_ratios.csv` (every pair with straight and road distance and ratio), `data/processed/road_calibration.csv` (per province). The `import` step loads the calibration into `road_calibration` with its own `data_sources` row (confidence C).
+- **Limits.** Routes run from the representative point of the commune, not its boundary, and to the park point, not its gate. The sample covers only communes within 40 km of a park. The API quota and terms for batch use were not checked; the run made about 2,300 requests with a 0.2 s pause and retried 429 and 5xx responses up to three times. A 401 or 403 stops the run.
+
 ## Map display
 
-- Basemap: Esri World Light Gray Canvas (`server.arcgisonline.com`). The CARTO basemap was dropped because it now requires an API key.
-- Attribution: one line in the map corner: "Nền: Esri · KCN: © OpenStreetMap · Ranh giới: MIT · Dân số xã: WorldPop (CC BY 4.0)". It is the only source text in the interface.
+- Basemap: WeMap vector style `wemap://osm-bright/style.json`, served by `apis.wemap.asia` and drawn with `wemap-gl-js` 0.0.4 (a Mapbox GL JS fork), with the key in `VITE_WEMAP_ACCESS_TOKEN`. It replaces the Esri World Light Gray Canvas. Licence: the package declares "SEE LICENSE IN LICENSE.txt" but ships no licence file, and its README only says the copyright belongs to WeMap. The WeMap terms of service for the key were not found or reviewed, so the basemap licence is unconfirmed. No project data derives from the basemap.
+- Attribution: one control in the map corner. The SDK adds the credit carried by the basemap style, followed by "KCN: © OpenStreetMap · Ranh giới: MIT · Dân số xã: WorldPop (CC BY 4.0) · Chỉ đường: WeMap, GraphHopper". The exact basemap wording comes from WeMap's style and was not checked in a live browser. It is the only source text in the interface.
+- Controls: scale, geolocation, fullscreen and the WeMap style switcher (`WeStyleSelector`, six styles). Each style change re-adds the data layers. The 3D toggle draws commune columns (fill-extrusion, pitch 50) from the active layer value.
+- Commune route: the browser asks the WeMap route API (`https://apis.wemap.asia/v2/route-api/route`, car profile, GraphHopper on OpenStreetMap data) for the road from a commune's representative point to its nearest park. The figures are shown with "≈". The browser sends the same public key as the basemap (`VITE_WEMAP_ACCESS_TOKEN`). Route results are not stored.
+- Place search: when no province or commune matches, the search queries the WeMap geocoder (`https://apis.wemap.asia/geocode-1/search`, Vietnamese labels, country `vn`) and places a temporary marker. Results are not stored.
 - Choropleths: five classes from quantile breaks computed on the API values in the browser, so no thresholds are hardcoded. Each layer uses one sequential hue: teal for population and density, orange for housing gap, blue for the investment score. Units without data show a grey class.

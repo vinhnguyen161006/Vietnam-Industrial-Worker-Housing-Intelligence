@@ -33,7 +33,9 @@ export interface CommuneFeatureProperties {
   population_density: number | null
 }
 
-export type CommuneFeatureCollection = FeatureCollection<MultiPolygon, CommuneFeatureProperties>
+export type CommuneFeatureCollection = FeatureCollection<MultiPolygon, CommuneFeatureProperties> & {
+  outline?: MultiPolygon | null
+}
 
 export type CommuneFeature = Feature<MultiPolygon, CommuneFeatureProperties>
 

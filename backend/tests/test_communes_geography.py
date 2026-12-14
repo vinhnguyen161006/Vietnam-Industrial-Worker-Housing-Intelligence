@@ -72,3 +72,12 @@ def test_commune_population_is_null_or_positive_and_sourced(connection):
         text("SELECT count(*) FROM communes WHERE population IS NOT NULL AND population_source_id IS NULL")
     ).scalar()
     assert unsourced == 0
+
+
+def test_commune_geojson_outline_covers_the_province_and_can_be_skipped(client):
+    with_outline = client.get("/api/v1/geojson/communes", params={"province": "24"}).json()
+    assert with_outline["outline"]["type"] == "MultiPolygon"
+    assert len(with_outline["outline"]["coordinates"]) >= 1
+    without = client.get("/api/v1/geojson/communes", params={"province": "24", "outline": "false"}).json()
+    assert "outline" not in without
+    assert len(without["features"]) == len(with_outline["features"])

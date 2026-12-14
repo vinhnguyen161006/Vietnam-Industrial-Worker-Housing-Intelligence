@@ -2,7 +2,7 @@
 
 ## Coordinate reference system
 
-Geometries are stored in EPSG:4326 (WGS 84, longitude/latitude). Leaflet and GeoJSON both use this system, so the API can return geometry without reprojection. Areas are not computed in EPSG:4326. For area checks, use `ST_Area(geometry::geography)`, which returns square metres, and divide by 1,000,000 to get km2.
+Geometries are stored in EPSG:4326 (WGS 84, longitude/latitude). The map library and GeoJSON both use this system, so the API can return geometry without reprojection. Areas are not computed in EPSG:4326. For area checks, use `ST_Area(geometry::geography)`, which returns square metres, and divide by 1,000,000 to get km2.
 
 ## Tables
 

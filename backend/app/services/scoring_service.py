@@ -30,7 +30,7 @@ from app.services.commune_scoring import (
     sensitivity,
 )
 from app.services.demand_model import ParkInput, distance_weight, run_scenario
-from app.services.demand_service import NO_PARKS, DemandParameters, assumptions_for, load_scenario_inputs, nested
+from app.services.demand_service import NO_PARKS, DemandParameters, assumptions_for, load_scenario_inputs, nested, resolve_tortuosity
 
 CACHE_SIZE = 32
 HISTOGRAM_BINS = 20
@@ -66,15 +66,19 @@ class CommuneMeta:
     province_code: str
 
 
-def parameters_for(scenario: ScenarioParams, province: str) -> DemandParameters:
+def parameters_for(db: Session, scenario: ScenarioParams, province: str) -> DemandParameters:
     workers = (scenario.workers or {}).get(province)
-    return DemandParameters(
-        rent_share=scenario.r,
-        threshold_km=scenario.T,
-        tortuosity=scenario.k,
-        persons_per_unit=scenario.persons_per_unit,
-        out_of_province_share=scenario.m,
-        workers=workers,
+    return resolve_tortuosity(
+        db,
+        DemandParameters(
+            rent_share=scenario.r,
+            threshold_km=scenario.T,
+            tortuosity=scenario.k,
+            persons_per_unit=scenario.persons_per_unit,
+            out_of_province_share=scenario.m,
+            workers=workers,
+        ),
+        province,
     )
 
 
@@ -117,7 +121,7 @@ def gather(db: Session, scenario: ScenarioParams) -> Gathered:
         communes = by_province.get(province, [])
         if not communes:
             continue
-        parameters = parameters_for(scenario, province)
+        parameters = parameters_for(db, scenario, province)
         loaded = load_scenario_inputs(db, province, parameters)
         threshold_m = parameters.threshold_km * 1000
         commune_gap: dict[str, float] = {}
@@ -245,7 +249,7 @@ def score(db: Session, request: ScoreRequest) -> ScoreResponse:
     else:
         scoped = ranked
     selected = next((entry for entry in ranked if entry.commune_code == request.commune), None)
-    parameters = parameters_for(request.scenario, "24")
+    parameters = parameters_for(db, request.scenario, "24")
     return ScoreResponse(
         weights={key: round(value, 6) for key, value in weights.items()},
         assumptions=assumptions_for(parameters, request.scenario.m, "user input" if request.scenario.m is not None else None),

@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.schemas.common import ErrorResponse, Page
 from app.schemas.commune import CommuneDetail, CommuneSummary, QualityCheck
-from app.services import commune_service
+from app.schemas.route import NearestPark
+from app.services import commune_service, route_service
 
 router = APIRouter(prefix="/communes", tags=["communes"])
 
@@ -32,3 +33,11 @@ def read_commune(commune_code: CommuneCode, db: Session = Depends(get_db)) -> Co
     if detail is None:
         raise HTTPException(status_code=404, detail=f"Commune {commune_code} not found")
     return detail
+
+
+@router.get("/{commune_code}/nearest-park", response_model=NearestPark, responses={404: {"model": ErrorResponse}})
+def read_nearest_park(commune_code: CommuneCode, db: Session = Depends(get_db)) -> NearestPark:
+    nearest = route_service.nearest_park(db, commune_code)
+    if nearest is None:
+        raise HTTPException(status_code=404, detail=f"No industrial park within 120 km of commune {commune_code}")
+    return nearest

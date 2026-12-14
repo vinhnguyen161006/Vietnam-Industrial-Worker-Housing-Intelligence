@@ -20,6 +20,7 @@ from app.models import (
     Province,
     ProvinceWorker,
     RentalPrice,
+    RoadCalibration,
 )
 
 BOUNDARY_SOURCE = {
@@ -62,6 +63,21 @@ POPULATION_SOURCE = {
     "data_status": "derived",
     "confidence_level": "B",
     "notes": "NSO table uses the 63 former provinces; aggregated to 34 units per Resolution 202/2025/QH15. Area is derived from NSO density; area reference date 31/12/2023.",
+}
+
+
+ROAD_SOURCE = {
+    "source_name": "WeMap route API (car profile, GraphHopper routing on OpenStreetMap data)",
+    "publisher": "WeMap (apis.wemap.asia); map data from OpenStreetMap contributors",
+    "source_url": "https://apis.wemap.asia/v2/route-api/route",
+    "data_description": "Road distance from each commune's representative point to its nearest industrial park; k per province is the median of road distance divided by straight-line distance",
+    "statistical_year": 2026,
+    "administrative_version": "2025-07-01",
+    "license": "WeMap API terms of use; OpenStreetMap data under ODbL",
+    "file_format": "JSON API, CSV",
+    "data_status": "derived",
+    "confidence_level": "C",
+    "notes": "Measured by VIWHI from road routes. Ratios outside 1 to 3 are excluded. Feeds the tortuosity factor k only; the k slider overrides it.",
 }
 
 
@@ -244,6 +260,29 @@ def upsert_rows(session: Session, model, rows: list[dict], conflict: dict, updat
     session.execute(statement)
 
 
+def upsert_road_calibration(session: Session, calibration: pd.DataFrame, source_id: int) -> int:
+    rows = [
+        {
+            "province_code": row.province_code,
+            "k_median": float(row.k_median),
+            "k_p25": float(row.k_p25),
+            "k_p75": float(row.k_p75),
+            "sample_size": int(row.sample_size),
+            "source_id": source_id,
+            "confidence_level": "C",
+        }
+        for row in calibration.itertuples()
+    ]
+    upsert_rows(
+        session,
+        RoadCalibration,
+        rows,
+        {"constraint": "pk_road_calibration"},
+        ["k_median", "k_p25", "k_p75", "sample_size", "source_id", "confidence_level"],
+    )
+    return len(rows)
+
+
 def upsert_parks(session: Session, parks: pd.DataFrame) -> int:
     frame = located(parks)
     rows = [
@@ -402,6 +441,7 @@ def import_all(
     rent: pd.DataFrame | None = None,
     workers: pd.DataFrame | None = None,
     mock: bool = False,
+    roads: pd.DataFrame | None = None,
 ) -> tuple[dict[str, int], list[dict]]:
     started_at = datetime.now(timezone.utc)
     if not mock:
@@ -427,6 +467,13 @@ def import_all(
         log_etl_run(session, step, step_started, counts[step])
     access_started = datetime.now(timezone.utc)
     log_etl_run(session, "commune_access", access_started, build_commune_access(session))
+    road_started = datetime.now(timezone.utc)
+    if roads is None or roads.empty:
+        log_etl_run(session, "road_calibration", road_started, 0, "no input file or no rows; existing rows kept")
+    else:
+        session.execute(text("DELETE FROM road_calibration"))
+        road_source_id = upsert_source(session, ROAD_SOURCE)
+        log_etl_run(session, "road_calibration", road_started, upsert_road_calibration(session, roads, road_source_id))
     spatial_rows = build_spatial_checks(session, datetime.now(timezone.utc))
     all_rows = [*quality_rows, *spatial_rows]
     upsert_quality(session, all_rows)

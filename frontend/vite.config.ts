@@ -13,7 +13,7 @@ export default defineConfig({
             { name: 'zrender', test: /node_modules[\\/]zrender[\\/]/, priority: 30 },
             { name: 'echarts-components', test: /node_modules[\\/]echarts[\\/]lib[\\/]component[\\/]/, priority: 25 },
             { name: 'echarts', test: /node_modules[\\/]echarts[\\/]/, priority: 20 },
-            { name: 'leaflet', test: /node_modules[\\/](leaflet|react-leaflet)[\\/]/, priority: 20 },
+            { name: 'wemap', test: /node_modules[\\/]wemap-gl-js[\\/]/, priority: 20 },
           ],
         },
       },
