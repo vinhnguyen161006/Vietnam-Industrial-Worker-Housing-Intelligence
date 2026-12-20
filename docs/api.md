@@ -458,3 +458,47 @@ curl -s http://localhost:8010/api/v1/auth/me -H "Authorization: Bearer <access_t
 ```
 
 Only the web interface hides the Phân tích and Chấm điểm tabs from signed-out visitors. Every data endpoint stays public.
+
+## Đồng Nai market layers
+
+All of these cover the focus province only (`focus_province`, default 75).
+
+### GET /tiles/roads/{z}/{x}/{y}.pbf
+
+Mapbox vector tile, layer `roads`, properties `name` and `road_class` (`major`, `secondary`, `street`, `alley`). Returns 204 for an empty tile and 422 for `z` outside 0 to 22 or `x`, `y` outside the grid. Cached for a day.
+
+```bash
+curl -s -o tile.pbf -w "%{http_code} %{size_download}\n" http://localhost:8010/api/v1/tiles/roads/14/13054/7692.pbf
+```
+
+### GET /pois
+
+Parameters: `category` (education, health, finance, food, shopping, accommodation, public, religion, transport, leisure), `commune` (five digits), `q` (name, accent-insensitive), `page`, `page_size` (at most 500).
+
+```bash
+curl -s "http://localhost:8010/api/v1/pois?category=health&page_size=5"
+```
+
+### GET /companies
+
+Parameters: `park` (park code), `commune`, `q`, `page`, `page_size`. Each item has `origin` (`manual` or `osm`) and `location_precision` (`exact`, `address`, `park`).
+
+```bash
+curl -s "http://localhost:8010/api/v1/companies?q=amata&page_size=5"
+```
+
+### GET /geojson/pois and GET /geojson/companies
+
+Point feature collections for the whole province. `/geojson/pois` accepts `category`.
+
+```bash
+curl -s "http://localhost:8010/api/v1/geojson/pois?category=finance"
+```
+
+### GET /communes/{commune_code}/market and GET /market/summary
+
+Market profile of one commune or of the whole province: `population`, `area_km2`, `density`, `poi_counts` (by category), `poi_total`, `companies`, `parks` and `road_km` (by class). A commune outside the focus province returns 404.
+
+```bash
+curl -s http://localhost:8010/api/v1/market/summary
+```

@@ -15,7 +15,16 @@ export function hideBasemapLabels(map: WemapMap) {
   })
 }
 
-const OVERLAY_LAYER_IDS = ['province-outline-casing', 'province-outline-line', 'route-line', 'parks-circle', 'housing-circle']
+const OVERLAY_LAYER_IDS = [
+  'province-outline-casing',
+  'province-outline-line',
+  'route-line',
+  'roads-major',
+  'pois-clusters',
+  'companies-clusters',
+  'parks-circle',
+  'housing-circle',
+]
 
 export function overlayAnchor(map: WemapMap): string | undefined {
   return OVERLAY_LAYER_IDS.find((id) => map.getLayer(id))

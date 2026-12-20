@@ -394,3 +394,26 @@ Open
 - Six commune-park pairs have the park point on the commune point (road 0 m, for example commune 04123 and park 14-01). They are excluded from k and the route button says so. Check the park coordinates.
 - WeMap quota and terms for batch routing were not checked. The run made about 2,300 requests without a 429.
 - The browser key is public (`VITE_` prefix): it is used for the basemap, route and geocoder. Restrict it in the WeMap console if possible.
+
+## Task 17: Đồng Nai market research (branch feature/dong-nai-market-research, uncommitted)
+
+The lecturer changed the final-term brief to one province (Đồng Nai) and six layers shown with the WeMap SDK. Branched from `feature/wemap-basemap` (not merged into `main`).
+
+Decisions (user, 2026-12-20)
+- Narrow the app to Đồng Nai and keep the core: one tab (Bản đồ). `/analytics`, `/scoring` and the other old routes redirect to `/`. Their pages, endpoints and backend tests stay; their e2e specs are ignored in `playwright.config.ts`.
+- Roads as PostGIS vector tiles. Companies from OpenStreetMap plus the official project lists.
+- Commune population: the user chose to keep WorldPop after the official figures turned out not to be in Resolution 1662/NQ-UBTVQH15 (see `docs/data_sources.md` 9.4).
+
+Done
+- [x] `osmlayers` step: 164,287 roads, 3,993 points of interest, 291 OpenStreetMap companies. Migrations `0008_roads`, `0009_pois`, `0010_companies`.
+- [x] `companylists` step: 2,663 company and park pairs from the two official spreadsheets; `import` loads 2,459 companies (254 OpenStreetMap, 38 manual matched to OpenStreetMap, 2,167 at the park point).
+- [x] Endpoints: `/tiles/roads/...`, `/pois`, `/companies`, `/geojson/pois`, `/geojson/companies`, `/communes/{code}/market`, `/market/summary`.
+- [x] Map page: communes coloured by population or density, road tiles, clustered points of interest and companies, parks, 3D toggle, market panel, place search limited to Đồng Nai, map fitted to the province.
+- [x] Tests: backend `pytest` 352 passed, 16 skipped; e2e 37 passed (desktop and mobile).
+
+Open
+- [ ] Companies at park precision share the park point (2,167 rows). Exact positions need an address source.
+- [ ] About 200 list rows skipped because their park has no match in `industrial_parks` (for example Gò Dầu, Tân Phú, An Phước, Thạnh Phú, Ông Kèo, Suối Tre, Agtex Long Bình).
+- [ ] Official commune population (Government project 379/ĐA-CP annex) not obtained.
+- [x] The signed-out e2e test now allows the Google sign-in iframe response (403 on localhost) in `auth.spec.ts`.
+- [ ] Industry field is the first 250 characters of the project objective, not a classified industry.

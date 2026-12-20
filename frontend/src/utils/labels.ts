@@ -49,3 +49,46 @@ export const UNIT_TYPE_LABELS: Record<string, string> = {
   province: 'Tỉnh',
   city: 'Thành phố',
 }
+
+export const POI_CATEGORIES = ['education', 'health', 'finance', 'food', 'shopping', 'accommodation', 'public', 'religion', 'transport', 'leisure'] as const
+
+export const POI_CATEGORY_LABELS: Record<string, string> = {
+  education: 'Giáo dục',
+  health: 'Y tế',
+  finance: 'Tài chính',
+  food: 'Ăn uống',
+  shopping: 'Mua sắm',
+  accommodation: 'Lưu trú',
+  public: 'Cơ quan công',
+  religion: 'Tôn giáo',
+  transport: 'Giao thông',
+  leisure: 'Giải trí',
+}
+
+export const POI_CATEGORY_COLORS: Record<string, string> = {
+  education: '#2563eb',
+  health: '#dc2626',
+  finance: '#0d9488',
+  food: '#ea580c',
+  shopping: '#c026d3',
+  accommodation: '#7c3aed',
+  public: '#475569',
+  religion: '#a16207',
+  transport: '#0891b2',
+  leisure: '#16a34a',
+}
+
+export const ROAD_CLASS_LABELS: Record<string, string> = {
+  major: 'Đường chính',
+  secondary: 'Đường cấp hai',
+  street: 'Đường phố',
+  alley: 'Ngõ, hẻm',
+}
+
+export const ROAD_CLASS_ORDER = ['major', 'secondary', 'street', 'alley'] as const
+
+export const PRECISION_LABELS: Record<string, string> = {
+  exact: 'Vị trí chính xác',
+  address: 'Theo địa chỉ',
+  park: 'Theo khu công nghiệp',
+}

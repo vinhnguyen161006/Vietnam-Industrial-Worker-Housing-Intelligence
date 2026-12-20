@@ -1,6 +1,6 @@
 import { expect, test } from './helpers'
 
-const PAGES = ['/', '/?province=24&layer=score', '/analytics', '/scoring']
+const PAGES = ['/', '/?layer=population']
 const SWEEP_LIMIT = 8
 
 for (const path of PAGES) {
@@ -12,7 +12,7 @@ for (const path of PAGES) {
     const count = await buttons.count()
     expect(count).toBeGreaterThan(0)
     for (let index = 0; index < count; index += 1) {
-      const name = (await buttons.nth(index).innerText()).trim() || (await buttons.nth(index).getAttribute('aria-label')) || ''
+      const name = (await buttons.nth(index).innerText()).trim() || (await buttons.nth(index).getAttribute('aria-label')) || (await buttons.nth(index).getAttribute('title')) || ''
       expect(name.length, `button ${index} on ${path} has no accessible name`).toBeGreaterThan(0)
     }
     for (let index = 0; index < Math.min(count, SWEEP_LIMIT); index += 1) {

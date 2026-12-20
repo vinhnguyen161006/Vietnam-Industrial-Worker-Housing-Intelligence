@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     jwt_ttl_hours: int = 168
     wemap_access_token: str = ""
+    focus_province: str = "75"
 
     @property
     def cors_origin_list(self) -> list[str]:

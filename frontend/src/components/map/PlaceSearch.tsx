@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { searchCommunes } from '../../services/communeService'
+import { FOCUS_PROVINCE } from '../../utils/focus'
 import { searchPlaces } from '../../services/geocodeService'
 import type { CommuneSummary } from '../../types/commune'
 import type { ProvinceFeatureProperties } from '../../types/province'
@@ -58,7 +59,7 @@ export default function PlaceSearch({ provinces, onSelect, onPlace }: PlaceSearc
     }
     let cancelled = false
     setStatus('loading')
-    searchCommunes(debounced)
+    searchCommunes(debounced, 8, FOCUS_PROVINCE)
       .then((page) => {
         if (cancelled) return
         setCommunes(page.items)

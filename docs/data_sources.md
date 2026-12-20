@@ -331,3 +331,37 @@ The seven GIS gaps above 2% are pinned in `tests/test_geography.py` (`KNOWN_AREA
 - Commune route: the browser asks the WeMap route API (`https://apis.wemap.asia/v2/route-api/route`, car profile, GraphHopper on OpenStreetMap data) for the road from a commune's representative point to its nearest park. The figures are shown with "≈". The browser sends the same public key as the basemap (`VITE_WEMAP_ACCESS_TOKEN`). Route results are not stored.
 - Place search: when no province or commune matches, the search queries the WeMap geocoder (`https://apis.wemap.asia/geocode-1/search`, Vietnamese labels, country `vn`) and places a temporary marker. Results are not stored.
 - Choropleths: five classes from quantile breaks computed on the API values in the browser, so no thresholds are hardcoded. Each layer uses one sequential hue: teal for population and density, orange for housing gap, blue for the investment score. Units without data show a grey class.
+
+## 9. Đồng Nai market research layers (Task 17, branch feature/dong-nai-market-research)
+
+The final-term brief was changed to one province, Đồng Nai (`province_code` 75, the 2025 structure that includes the former Bình Phước: 95 communes and wards), with six layers on a WeMap map. The focus province is the `focus_province` setting (default `75`).
+
+| Layer | Table | Source | Level | Count |
+|-------|-------|--------|-------|-------|
+| Province boundary | `provinces` | MIT boundary dataset (section 1) | A | 1 |
+| Communes and wards | `communes` | MIT boundary dataset (section 4) | A | 95 |
+| Streets and alleys | `roads` | OpenStreetMap, Geofabrik Vietnam extract | C | 164,287 lines |
+| Points of interest | `pois` | OpenStreetMap, Geofabrik Vietnam extract | C | 3,993 |
+| Population by commune | `communes.population` | WorldPop R2025A (section 5) | C | 95 |
+| Companies | `companies` | Dong Nai industrial zone authority lists, plus OpenStreetMap | B and C | 2,459 |
+
+### 9.1 Roads and alleys
+
+`python -m app.etl osmlayers` reads `data/raw/osm/vietnam-latest.osm.pbf` (layer `lines`, `highway` tagged), clips to the province polygon and writes `data/processed/dong_nai_osm.gpkg`. `import` loads it into `roads`. Classes: `major` (motorway, trunk, primary and links; 2,921), `secondary` (secondary, tertiary; 3,071), `street` (residential, unclassified, living_street; 76,244), `alley` (service, track, path, footway, pedestrian; 82,051). Other `highway` values are dropped. Licence ODbL 1.0. Limitation: alley coverage depends on community mapping and is thin in rural communes. `GET /tiles/roads/{z}/{x}/{y}.pbf` serves Mapbox vector tiles built by PostGIS (`ST_AsMVT`): below zoom 10 only `major`, below 12 adds `secondary`, below 14 adds `street`, from 14 all classes.
+
+### 9.2 Points of interest
+
+Same file, layers `points` and `multipolygons` (polygons reduced to a representative point). Ten categories from the tags: education, health, finance, food, shopping, accommodation, public, religion, transport, leisure (the exact tag rules are in `poi_category`, `backend/app/etl/osm_layers.py`). Counts: transport 1,211, shopping 860, education 511, religion 493, food 352, health 150, leisure 146, public 132, finance 90, accommodation 48. About 89% carry a name. Coverage of food and shops is below the real number of businesses.
+
+### 9.3 Companies
+
+Two inputs, merged by `merge_companies` in `backend/app/etl/companies.py`.
+
+- Official lists: the authority publishes two spreadsheets of investment projects in industrial parks, `QLDN-25-NN.xlsx` (foreign-invested) and `QLDN-25-VN.xlsx` (domestic), at `https://dnieza.dongnai.gov.vn/Shared%20Documents/`, linked from `https://dnieza.dongnai.gov.vn/Pages/gioithieu.aspx?CatID=74`. They are saved unchanged in `data/raw/dnieza/`. `python -m app.etl companylists` reads them (standard library only) and writes `data/raw/dong_nai_companies.csv` with company name, park and the first 250 characters of the project objective. 2,663 unique company and park pairs across 63 park names. The lists carry no street address and no coordinates. Park names are matched to `industrial_parks` by normalised name plus six documented aliases (`PARK_ALIASES`). Rows whose park is not in `industrial_parks` (about 200) are skipped, never placed by guess. Statistical year: the file name says 2025; the lists carry no date.
+- OpenStreetMap: features with a name and `office=company|it|logistics|industrial`, `man_made=works`, `craft`, `building=industrial`, or `landuse=industrial` whose name is not a park ("Khu công nghiệp", "KCN", "Cụm công nghiệp"). 291 extracted, 254 kept after merging. Level C.
+
+`location_precision` records how a point was found: `exact` (OpenStreetMap point, or a manual row matched by the same folded name to an OpenStreetMap feature: 38 rows plus the 254 OpenStreetMap rows), `address` (Nominatim result inside the province; no row has this value yet because the lists carry no address) or `park` (the park point: 2,167 rows). Companies at `park` precision share the park's point; the map clusters them and the popup says "Theo khu công nghiệp". Never read their position as the factory location. `python -m app.etl geocode` also fills empty coordinates of the company CSV from Nominatim (cache in `data/raw/nominatim/`), accepting only points inside the province.
+
+### 9.4 Population by commune
+
+The brief asks for population by commune and ward. The 2025 resolution that rearranged the commune units of Đồng Nai (Nghị quyết 1662/NQ-UBTVQH15, 16/06/2025) lists the 95 units but gives no population or area per unit; the figures sit in Government project 379/ĐA-CP of 09/05/2025, which was not obtained. The map therefore keeps the WorldPop R2025A commune sums (level C, "≈" in the interface). Replacing them with official figures needs the project annex or the provincial statistics office table.

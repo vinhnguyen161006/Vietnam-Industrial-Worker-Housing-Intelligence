@@ -24,7 +24,7 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testIgnore: /layout\.spec\.ts/,
+      testIgnore: /(layout|analytics|scoring)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
