@@ -3,7 +3,7 @@ from sqlalchemy import text
 
 PREFIX = "/api/v1"
 NEAREST_SQL = text("SELECT commune_code FROM commune_access ORDER BY metres LIMIT 1")
-CALIBRATION_SQL = text("SELECT k_median FROM road_calibration WHERE province_code = '24'")
+CALIBRATION_SQL = text("SELECT k_median FROM road_calibration WHERE province_code = '75'")
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +34,7 @@ def test_nearest_park_is_404_for_unknown_commune(client) -> None:
 def test_demand_without_k_uses_measured_factor(client, database_engine) -> None:
     with database_engine.connect() as connection:
         measured = connection.execute(CALIBRATION_SQL).scalar()
-    response = client.get(f"{PREFIX}/demand", params={"province": "24"})
+    response = client.get(f"{PREFIX}/demand")
     assert response.status_code == 200
     tortuosity = next(item for item in response.json()["assumptions"] if item["name"] == "tortuosity")
     if measured is None:
@@ -46,7 +46,7 @@ def test_demand_without_k_uses_measured_factor(client, database_engine) -> None:
 
 
 def test_demand_with_explicit_k_is_a_user_assumption(client) -> None:
-    response = client.get(f"{PREFIX}/demand", params={"province": "24", "k": 1.0})
+    response = client.get(f"{PREFIX}/demand", params={"k": 1.0})
     tortuosity = next(item for item in response.json()["assumptions"] if item["name"] == "tortuosity")
     assert tortuosity["level"] == "D"
     assert tortuosity["value"] == pytest.approx(1.0)

@@ -417,3 +417,22 @@ Open
 - [ ] Official commune population (Government project 379/ĐA-CP annex) not obtained.
 - [x] The signed-out e2e test now allows the Google sign-in iframe response (403 on localhost) in `auth.spec.ts`.
 - [ ] Industry field is the first 250 characters of the project objective, not a classified industry.
+
+## Task 18: Đồng Nai only cleanup (branch feature/dong-nai-market-research, uncommitted after checkpoint d7dda5f)
+
+The user asked to delete everything unrelated to the new brief and to make the old analysis features work for Đồng Nai only. Decisions (user, 2026-12-21): commit a safety checkpoint first (`d7dda5f`); delete code and data of the other provinces; keep both Phân tích and Chấm điểm with the commune as the unit.
+
+Done
+- [x] Import keeps only province 75: national files are validated, then filtered (`keep_province`); `purge_other_provinces` and `purge_unused_sources` clean an older database. Counts after re-import: provinces 1, communes 95, parks 33, housing projects 2, rent bands 1, worker totals 1, road calibration 1, `commune_access` 2,868, roads 164,287, points of interest 3,993, companies 2,459, data sources 16.
+- [x] Backend removed: `/provinces*`, `/population*`, `/dashboard/overview`, `/decision-support/*`, `/demand/provinces`, `/score/provinces`, the `province` parameters, the mock set, `worker_estimates.py`, the province screening score, and their tests. `LatLng` moved to `schemas/common.py`.
+- [x] Out-of-province share default is the constant 0.72 (level D); the tortuosity falls back from the measured Đồng Nai value to 1.3.
+- [x] Frontend: Phân tích and Chấm điểm rebuilt for Đồng Nai communes (KPIs, park supply and gap, top communes, points of interest by category, road length by class, density histogram, score histograms). Province select, province pages, `MapInfoPanel`, route layer and old redirect routes removed (old paths show the not-found page).
+- [x] Docs: `README.md`, `CLAUDE.md`, `data/README.md`, `docs/api.md`, `docs/architecture.md`, `docs/database.md`, `docs/data_sources.md`, `docs/demo_script.md`.
+- [x] Tests: backend `pytest` 285 passed; `alembic check` clean; `npx tsc -b` and `npm run build` pass; Playwright 53 passed (desktop and mobile).
+
+Open
+- [ ] `docs/screenshots/` still shows the national app (map-gap, map-province, national density). Retake them for Đồng Nai.
+- [ ] `alembic downgrade` was not tested for `0008` to `0010`.
+- [ ] The real Google sign-in flow was not run; e2e specs mint the token.
+- [ ] Sections 1 to 3 and 6 of `docs/data_sources.md` still describe the national raw files that `transform` reads.
+- [ ] Park polygon boundary, a housing project list beyond two entries and official commune population are still missing (see Task 17 open items).

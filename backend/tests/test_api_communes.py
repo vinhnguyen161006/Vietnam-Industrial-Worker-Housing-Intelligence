@@ -17,8 +17,8 @@ def require_database():
         engine.dispose()
 
 
-@pytest.mark.parametrize("province, expected", [("24", 99), ("31", 114), ("75", 95)])
-def test_list_by_province_returns_locality_commune_count(client, province, expected):
+def test_list_by_province_returns_focus_commune_count(client):
+    province, expected = "75", 95
     response = client.get("/api/v1/communes", params={"province": province, "page_size": 500})
     assert response.status_code == 200
     body = response.json()
@@ -27,19 +27,19 @@ def test_list_by_province_returns_locality_commune_count(client, province, expec
     assert all(item["province_code"] == province for item in body["items"])
 
 
-def test_list_without_filter_is_paginated_over_all_communes(client):
+def test_list_without_filter_is_paginated_over_focus_communes(client):
     response = client.get("/api/v1/communes", params={"page_size": 10, "page": 2})
     body = response.json()
     assert response.status_code == 200
-    assert body["total"] == 3321
+    assert body["total"] == 95
     assert body["page"] == 2
     assert len(body["items"]) == 10
 
 
 def test_list_search_finds_ward_by_unaccented_name(client):
-    response = client.get("/api/v1/communes", params={"province": "24", "q": "Bac Giang"})
+    response = client.get("/api/v1/communes", params={"province": "75", "q": "Dong Xoai"})
     codes = [item["commune_code"] for item in response.json()["items"]]
-    assert "07210" in codes
+    assert "25210" in codes
 
 
 def test_list_unknown_province_returns_404_error_shape(client):
@@ -54,18 +54,17 @@ def test_list_malformed_province_returns_422(client):
     assert response.json()["error"]["code"] == "validation_error"
 
 
-def test_detail_reports_unloaded_population_as_no_data(client):
-    response = client.get("/api/v1/communes/07210")
+def test_detail_reports_loaded_population_with_source(client):
+    response = client.get("/api/v1/communes/25210")
     assert response.status_code == 200
     body = response.json()
-    assert body["commune_name"] == "Bắc Giang"
-    assert body["province_code"] == "24"
+    assert body["commune_name"] == "Đồng Xoài"
+    assert body["province_code"] == "75"
+    assert body["population_status"] == "loaded"
+    assert body["population_density"] > 0
+    assert body["population_source"] is not None
     assert body["geometry_source"]["data_status"] == "derived"
     assert body["geometry_source"]["administrative_version"] == "2025-07-01"
-    if body["population"] is None:
-        assert body["population_status"] == "no data"
-        assert body["population_density"] is None
-        assert body["population_source"] is None
 
 
 def test_detail_unknown_code_returns_404(client):
@@ -102,26 +101,19 @@ def test_commune_geojson_unknown_province_returns_404(client):
 
 
 def test_quality_reports_commune_counts_and_reconciliation_status(client):
-    response = client.get("/api/v1/quality", params={"scope": "province:24"})
+    response = client.get("/api/v1/quality", params={"scope": "province:75"})
     assert response.status_code == 200
     checks = {item["check_name"]: item for item in response.json()["items"]}
     assert checks["commune_count"]["status"] == "pass"
-    assert checks["commune_count"]["observed"] == 99
+    assert checks["commune_count"]["observed"] == 95
     assert checks["population_reconciliation"]["status"] in {"pass", "warn"}
 
 
-def test_quality_lists_national_total(client):
-    response = client.get("/api/v1/quality", params={"scope": "national"})
-    checks = response.json()["items"]
-    assert [item["check_name"] for item in checks] == ["commune_total"]
-    assert checks[0]["status"] == "pass"
-
-
-def test_list_sorted_by_density_puts_unloaded_communes_last(client):
-    response = client.get("/api/v1/communes", params={"province": "24", "sort": "density", "page_size": 500})
+def test_list_sorted_by_density_descending(client):
+    response = client.get("/api/v1/communes", params={"province": "75", "sort": "density", "page_size": 500})
     items = response.json()["items"]
     loaded = [item for item in items if item["population_density"] is not None]
-    assert len(loaded) == 99
+    assert len(loaded) == 95
     assert [item["population_density"] for item in loaded] == sorted(
         (item["population_density"] for item in loaded), reverse=True
     )
@@ -132,18 +124,11 @@ def test_list_rejects_unknown_sort(client):
     assert response.status_code == 422
 
 
-def test_communes_in_every_province_have_worldpop_population(client):
-    response = client.get("/api/v1/communes", params={"province": "01", "page_size": 500})
+def test_every_focus_commune_has_worldpop_population(client):
+    response = client.get("/api/v1/communes", params={"province": "75", "page_size": 500})
     items = response.json()["items"]
     assert len(items) > 0
     assert all(item["population"] > 0 and item["population_status"] == "loaded" for item in items)
-
-
-def test_special_zone_islands_have_no_population(client):
-    response = client.get("/api/v1/communes", params={"q": "Hoàng Sa", "page_size": 5})
-    items = response.json()["items"]
-    assert items
-    assert all(item["population"] is None and item["population_status"] == "no data" for item in items)
 
 
 def test_quality_status_filter(client):

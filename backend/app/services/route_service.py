@@ -2,7 +2,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Commune, CommuneAccess, IndustrialPark
-from app.schemas.province import LatLng
+from app.schemas.common import LatLng
 from app.schemas.route import NearestPark
 
 

@@ -21,7 +21,7 @@ const DEFAULT = { top_n: 20, scenario: { r: 0.6, T: 30, k: null, persons_per_uni
 test('the top three cards match the API ranking', async ({ page, request, watch }) => {
   const items = await score(request, DEFAULT)
   await page.goto('/scoring')
-  await expectHeading(page, 'Chấm điểm xã, phường')
+  await expectHeading(page, 'Chấm điểm xã, phường · Đồng Nai')
   const cards = page.getByRole('region', { name: 'Xã nên ưu tiên' }).getByRole('button')
   await expect(cards).toHaveCount(3)
   for (let index = 0; index < 3; index += 1) {
@@ -42,16 +42,6 @@ test('a preset reorders the ranking like the API', async ({ page, request, watch
   await expect(page.getByTestId('weight-total')).toHaveText('100%')
 })
 
-test('the province filter keeps only that province', async ({ page, request, watch }) => {
-  const expected = await score(request, { ...DEFAULT, province: '31' })
-  await page.goto('/scoring')
-  await page.getByRole('combobox', { name: 'Tỉnh, thành phố' }).selectOption('31')
-  const list = page.getByRole('region', { name: 'Xếp hạng' }).locator('li')
-  await expect(list.first()).toContainText(expected[0].commune_name)
-  await expect(list).toHaveCount(expected.length)
-  for (const text of await list.allInnerTexts()) expect(text).toContain('Hải Phòng')
-})
-
 test('opening a commune explains its score and links to the map', async ({ page, request, watch }) => {
   const items = await score(request, DEFAULT)
   await page.goto('/scoring')
@@ -62,7 +52,7 @@ test('opening a commune explains its score and links to the map', async ({ page,
   await expect(detail.getByText(/Ổn định|Nhạy|chưa vào top/)).toBeVisible()
   await expect(detail.getByRole('link', { name: 'Xem trên bản đồ' })).toHaveAttribute(
     'href',
-    `/?province=${items[0].province_code}&commune=${items[0].commune_code}&layer=score`,
+    `/?commune=${items[0].commune_code}`,
   )
   await detail.getByRole('button', { name: 'Đóng' }).click()
   await expect(detail).toHaveCount(0)
@@ -92,11 +82,10 @@ test('changing an assumption recomputes the scores and reset restores them', asy
   await expect(slider).toHaveValue('0.6')
 })
 
-test('a province outside the three localities can be scored', async ({ page, request, watch }) => {
-  const expected = await score(request, { ...DEFAULT, province: '38' })
+test('every ranked commune belongs to Đồng Nai', async ({ page, request, watch }) => {
+  const items = await score(request, DEFAULT)
+  expect(new Set(items.map((item) => item.province_code))).toEqual(new Set(['75']))
   await page.goto('/scoring')
-  await page.getByRole('combobox', { name: 'Tỉnh, thành phố' }).selectOption('38')
-  const list = page.getByRole('region', { name: 'Xếp hạng' }).locator('li')
-  await expect(list.first()).toContainText(expected[0].commune_name)
-  for (const text of await list.allInnerTexts()) expect(text).toContain('Thanh Hoá')
+  await expect(page.getByRole('region', { name: 'Xếp hạng' }).locator('li')).toHaveCount(items.length)
+  await expect(page.getByRole('combobox')).toHaveCount(0)
 })

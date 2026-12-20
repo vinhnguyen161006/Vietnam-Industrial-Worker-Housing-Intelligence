@@ -42,41 +42,44 @@ def test_unique_codes_reject_duplicates():
 
 def test_quality_checks_pass_when_counts_match_and_population_reconciles():
     communes = synthetic_communes()
-    population = pd.DataFrame(
-        {"province_code": ["24", "31", "75"], "population": [1_000_000, 2_000_000, 3_000_000]}
-    )
+    population = pd.DataFrame({"province_code": ["75"], "population": [1_000_000]})
     commune_population = pd.DataFrame(
-        {
-            "commune_code": [code for code in communes["commune_code"] if code.startswith("24")],
-            "population": [1_000_000 // 99] * 99,
-        }
+        {"commune_code": list(communes["commune_code"]), "population": [1_000_000 // 95] * 95}
     )
     commune_population.loc[0, "population"] += 1_000_000 - commune_population["population"].sum()
     rows = build_quality_checks(communes, commune_population, population, RUN_AT)
     by_key = {(row["check_name"], row["scope"]): row for row in rows}
-    assert by_key[("commune_count", "province:24")]["status"] == "pass"
-    assert by_key[("commune_count", "province:31")]["observed"] == 114
-    assert by_key[("commune_total", "national")]["status"] == "fail"
-    assert by_key[("population_reconciliation", "province:24")]["status"] == "pass"
+    assert set(by_key) == {("commune_count", "province:75"), ("population_reconciliation", "province:75")}
+    assert by_key[("commune_count", "province:75")]["status"] == "pass"
+    assert by_key[("commune_count", "province:75")]["observed"] == 95
+    assert by_key[("population_reconciliation", "province:75")]["status"] == "pass"
+
+
+def test_quality_fails_when_commune_count_differs():
+    communes = synthetic_communes().iloc[:-1]
+    population = pd.DataFrame({"province_code": ["75"], "population": [1]})
+    rows = build_quality_checks(communes, pd.DataFrame(columns=POPULATION_COLUMNS), population, RUN_AT)
+    count = next(row for row in rows if row["check_name"] == "commune_count")
+    assert count["status"] == "fail"
+    assert count["observed"] == 94
 
 
 def test_quality_warns_when_commune_population_deviates_above_five_percent():
     communes = synthetic_communes()
-    population = pd.DataFrame({"province_code": ["24", "31", "75"], "population": [1_000_000, 1_000_000, 1_000_000]})
-    commune_population = pd.DataFrame({"commune_code": ["24000"], "population": [1_100_000]})
+    population = pd.DataFrame({"province_code": ["75"], "population": [1_000_000]})
+    commune_population = pd.DataFrame({"commune_code": [communes["commune_code"].iloc[0]], "population": [1_100_000]})
     rows = build_quality_checks(communes, commune_population, population, RUN_AT)
-    deviation = next(row for row in rows if row["check_name"] == "population_reconciliation" and row["scope"] == "province:24")
+    deviation = next(row for row in rows if row["check_name"] == "population_reconciliation")
     assert deviation["status"] == "warn"
     assert deviation["observed"] == pytest.approx(0.1)
 
 
 def test_quality_warns_when_no_commune_population_is_loaded():
     communes = synthetic_communes()
-    population = pd.DataFrame({"province_code": ["24", "31", "75"], "population": [1, 1, 1]})
-    empty = pd.DataFrame(columns=POPULATION_COLUMNS)
-    rows = build_quality_checks(communes, empty, population, RUN_AT)
+    population = pd.DataFrame({"province_code": ["75"], "population": [1]})
+    rows = build_quality_checks(communes, pd.DataFrame(columns=POPULATION_COLUMNS), population, RUN_AT)
     statuses = {row["scope"]: row["status"] for row in rows if row["check_name"] == "population_reconciliation"}
-    assert statuses == {"province:24": "warn", "province:31": "warn", "province:75": "warn"}
+    assert statuses == {"province:75": "warn"}
 
 
 def test_missing_population_file_yields_empty_frame(tmp_path):

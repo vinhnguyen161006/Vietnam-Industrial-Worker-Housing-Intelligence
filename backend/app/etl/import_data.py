@@ -407,30 +407,39 @@ def log_etl_run(session: Session, step: str, started_at: datetime, rows: int, me
     session.add(EtlRun(step=step, started_at=started_at, finished_at=datetime.now(timezone.utc), status="success", rows=rows, message=message))
 
 
-MOCK_CLEANUP_SQL = [
-    "DELETE FROM industrial_parks WHERE source_id IN (SELECT id FROM data_sources WHERE data_status = 'mock')",
-    "DELETE FROM housing_projects WHERE source_id IN (SELECT id FROM data_sources WHERE data_status = 'mock')",
-    "DELETE FROM rental_prices WHERE source_id IN (SELECT id FROM data_sources WHERE data_status = 'mock')",
-    "DELETE FROM province_workers WHERE source_id IN (SELECT id FROM data_sources WHERE data_status = 'mock')",
-    "DELETE FROM data_sources WHERE data_status = 'mock'",
-]
-
-
 INPUT_TABLES = {"parks": "industrial_parks", "housing": "housing_projects", "rent": "rental_prices", "workers": "province_workers"}
+PROVINCE_TABLES = ("commune_access", "housing_projects", "industrial_parks", "province_workers", "rental_prices", "road_calibration", "population_statistics", "communes")
+SOURCE_REFERENCES_SQL = text(
+    "SELECT kcu.table_name, kcu.column_name FROM information_schema.table_constraints tc "
+    "JOIN information_schema.key_column_usage kcu ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema "
+    "JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema "
+    "WHERE tc.constraint_type = 'FOREIGN KEY' AND ccu.table_name = 'data_sources' AND tc.table_schema = 'public'"
+)
 
 
-def clear_input_rows(session: Session, table: str, mock: bool) -> None:
-    status = "=" if mock else "<>"
-    session.execute(text(f"DELETE FROM {table} WHERE source_id IN (SELECT id FROM data_sources WHERE data_status {status} 'mock')"))
+def keep_province(frame, province: str):
+    if frame.empty:
+        return frame
+    return frame[frame["province_code"] == province]
 
 
-def remove_mock_rows(session: Session) -> None:
-    for statement in MOCK_CLEANUP_SQL:
-        session.execute(text(statement))
+def purge_other_provinces(session: Session, province: str) -> None:
+    session.execute(text("DELETE FROM commune_access WHERE commune_code IN (SELECT commune_code FROM communes WHERE province_code <> :p)"), {"p": province})
+    for table in PROVINCE_TABLES[1:]:
+        session.execute(text(f"DELETE FROM {table} WHERE province_code <> :p"), {"p": province})
+    session.execute(text("DELETE FROM provinces WHERE province_code <> :p"), {"p": province})
+    session.execute(text("DELETE FROM data_quality WHERE scope <> :scope"), {"scope": f"province:{province}"})
+
+
+def purge_unused_sources(session: Session) -> int:
+    references = session.execute(SOURCE_REFERENCES_SQL).all()
+    used = " UNION ".join(f'SELECT "{column}" AS id FROM "{table}" WHERE "{column}" IS NOT NULL' for table, column in references)
+    return session.execute(text(f"DELETE FROM data_sources WHERE id NOT IN ({used})")).rowcount
 
 
 def import_all(
     session: Session,
+    focus: str,
     boundaries: gpd.GeoDataFrame,
     population: pd.DataFrame,
     communes: gpd.GeoDataFrame,
@@ -440,12 +449,10 @@ def import_all(
     housing: pd.DataFrame | None = None,
     rent: pd.DataFrame | None = None,
     workers: pd.DataFrame | None = None,
-    mock: bool = False,
     roads: pd.DataFrame | None = None,
 ) -> tuple[dict[str, int], list[dict]]:
     started_at = datetime.now(timezone.utc)
-    if not mock:
-        remove_mock_rows(session)
+    purge_other_provinces(session, focus)
     boundary_source_id = upsert_source(session, BOUNDARY_SOURCE)
     population_source_id = upsert_source(session, POPULATION_SOURCE)
     ward_source_id = upsert_source(session, WARD_SOURCE)
@@ -462,7 +469,7 @@ def import_all(
             counts[step] = 0
             log_etl_run(session, step, step_started, 0, "no input file or no rows")
             continue
-        clear_input_rows(session, INPUT_TABLES[step], mock)
+        session.execute(text(f"DELETE FROM {INPUT_TABLES[step]}"))
         counts[step] = writer(session, upsert_csv_sources(session, table))
         log_etl_run(session, step, step_started, counts[step])
     access_started = datetime.now(timezone.utc)

@@ -1,6 +1,6 @@
 import { expect, test } from './helpers'
 
-const PAGES = ['/', '/?layer=population']
+const PAGES = ['/', '/?layer=population', '/analytics', '/scoring']
 const SWEEP_LIMIT = 8
 
 for (const path of PAGES) {

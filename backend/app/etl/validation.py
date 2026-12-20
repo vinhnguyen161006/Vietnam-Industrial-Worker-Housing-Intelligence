@@ -55,7 +55,7 @@ def check_boundaries(gdf: gpd.GeoDataFrame) -> None:
 
 
 EXPECTED_COMMUNE_TOTAL = 3321
-EXPECTED_COMMUNE_COUNTS: dict[str, int] = {"24": 99, "31": 114, "75": 95}
+EXPECTED_COMMUNE_COUNTS: dict[str, int] = {"75": 95}
 
 
 def check_communes(gdf: gpd.GeoDataFrame) -> None:
