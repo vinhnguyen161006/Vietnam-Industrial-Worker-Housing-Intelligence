@@ -251,7 +251,7 @@ export default function MapPage() {
           className="absolute left-3 right-3 top-3 z-[1000] max-h-[calc(100%-12rem)] overflow-y-auto rounded-xl bg-white/95 shadow-lg backdrop-blur md:right-auto md:w-64"
         >
           <div className="px-3 pt-3">
-            <PlaceSearch provinces={[]} onSelect={selectPlace} onPlace={setPlace} />
+            <PlaceSearch onSelect={selectPlace} onPlace={setPlace} />
           </div>
           <button
             type="button"

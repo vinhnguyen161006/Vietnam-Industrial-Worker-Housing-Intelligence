@@ -92,11 +92,10 @@ test('search without accents finds a commune and opens it on the map', async ({ 
   await expect(page).toHaveURL(new RegExp(`commune=${target.commune_code}`))
 })
 
-test('search only offers communes of Đồng Nai', async ({ page, request, watch }) => {
-  const outside = await getJson<{ items: { commune_name: string; province_code: string }[] }>(request, '/communes?province=24&page_size=1')
+test('search only offers communes of Đồng Nai', async ({ page, watch }) => {
   await page.goto('/')
   const search = page.getByRole('combobox')
-  await search.fill(outside.items[0].commune_name)
+  await search.fill('Bien Hoa')
   const requested = page.waitForRequest((request) => request.url().includes('/communes?') && request.url().includes('province=75'))
   await requested
 })

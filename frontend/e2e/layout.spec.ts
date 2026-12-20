@@ -1,6 +1,6 @@
 import { expect, test } from './helpers'
 
-const PAGES = ['/', '/?layer=population']
+const PAGES = ['/', '/?layer=population', '/analytics', '/scoring']
 
 test('the mobile menu opens, navigates and closes', async ({ page, watch }) => {
   await page.goto('/')
@@ -8,8 +8,8 @@ test('the mobile menu opens, navigates and closes', async ({ page, watch }) => {
   await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
   await menuButton.click()
   await expect(menuButton).toHaveAttribute('aria-expanded', 'true')
-  await page.locator('#mobile-nav').getByRole('link', { name: 'Bản đồ' }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await page.locator('#mobile-nav').getByRole('link', { name: 'Phân tích' }).click()
+  await expect(page).toHaveURL(/\/analytics$/)
   await expect(page.locator('#mobile-nav')).toHaveCount(0)
 })
 

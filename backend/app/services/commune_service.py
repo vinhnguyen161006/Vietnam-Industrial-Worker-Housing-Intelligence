@@ -2,10 +2,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Commune, DataQuality, DataSource, Province
-from app.schemas.common import Page
+from app.schemas.common import LatLng, Page
 from app.schemas.commune import CommuneDetail, CommuneSummary, QualityCheck
 from app.schemas.data_source import SourceRef
-from app.schemas.province import LatLng
 
 
 def ensure_province(db: Session, province_code: str) -> None:

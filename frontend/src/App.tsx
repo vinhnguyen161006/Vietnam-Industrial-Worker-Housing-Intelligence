@@ -1,21 +1,21 @@
 import { lazy } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 
+import RequireAuth from './components/common/RequireAuth'
 import AppLayout from './layouts/AppLayout'
 import NotFoundPage from './pages/NotFoundPage'
 
 const MapPage = lazy(() => import('./pages/MapPage'))
-
-const HIDDEN_ROUTES = ['map', 'analytics', 'scoring', 'population', 'explorer', 'parks', 'housing', 'decision-support', 'provinces/:provinceCode']
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
+const ScoringPage = lazy(() => import('./pages/ScoringPage'))
 
 export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<MapPage />} />
-        {HIDDEN_ROUTES.map((path) => (
-          <Route key={path} path={path} element={<Navigate to="/" replace />} />
-        ))}
+        <Route path="analytics" element={<RequireAuth><AnalyticsPage /></RequireAuth>} />
+        <Route path="scoring" element={<RequireAuth><ScoringPage /></RequireAuth>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

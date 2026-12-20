@@ -4,13 +4,12 @@ import { Link } from 'react-router-dom'
 import CriteriaRadar from '../components/charts/CriteriaRadar'
 import TornadoChart from '../components/charts/TornadoChart'
 import { CRITERION_COLORS } from '../components/charts/theme'
-import ProvinceSelect from '../components/common/ProvinceSelect'
 import StatusPanel from '../components/common/StatusPanel'
 import { useAsync } from '../hooks/useAsync'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
-import { useProvinceOptions } from '../hooks/useProvinceOptions'
 import { fetchScores, fetchSensitivity } from '../services/scoringService'
 import type { CriterionKey, ScoredCommune, ScoreRequest, SensitivityResponse } from '../types/scoring'
+import { FOCUS_NAME } from '../utils/focus'
 import { formatInteger } from '../utils/format'
 import { ASSUMPTION_LABELS, CRITERION_LABELS, CRITERION_ORDER } from '../utils/labels'
 import { strengthText, weaknessText } from '../utils/scoringText'
@@ -38,12 +37,10 @@ const LIST_SIZE = 20
 export default function ScoringPage() {
   const [weights, setWeights] = useState<Weights>(PRESETS[0].weights)
   const [scenario, setScenario] = useState<Scenario>(DEFAULT_SCENARIO)
-  const [province, setProvince] = useState('')
   const [commune, setCommune] = useState<string | null>(null)
-  const { options, names } = useProvinceOptions()
 
   const request = useDebouncedValue<ScoreRequest>(
-    { weights, scenario, top_n: LIST_SIZE, province: province || undefined, commune: commune ?? undefined },
+    { weights, scenario, top_n: LIST_SIZE, commune: commune ?? undefined },
     300,
   )
   const requestKey = JSON.stringify(request)
@@ -62,25 +59,15 @@ export default function ScoringPage() {
   const reset = () => {
     setWeights(PRESETS[0].weights)
     setScenario(DEFAULT_SCENARIO)
-    setProvince('')
   }
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-ink-900">Chấm điểm xã, phường</h1>
+          <h1 className="text-2xl font-semibold text-ink-900">Chấm điểm xã, phường · {FOCUS_NAME}</h1>
           <p className="mt-1 text-sm text-ink-600">Nơi nào phù hợp nhất để xây nhà ở cho công nhân?</p>
         </div>
-        <ProvinceSelect
-          value={province}
-          options={options}
-          allLabel="Cả nước"
-          onChange={(code) => {
-            setProvince(code)
-            setCommune(null)
-          }}
-        />
       </header>
 
       {scores.error && (
@@ -106,7 +93,7 @@ export default function ScoringPage() {
               <ScoreRing score={item.score} />
               <span className="min-w-0">
                 <span className="block text-xs text-ink-500">
-                  Hạng {item.rank} cả nước · {names.get(item.province_code)}
+                  Hạng {item.rank}/{formatInteger(scores.data?.total)} · {FOCUS_NAME}
                 </span>
                 <span className="block truncate text-lg font-semibold text-ink-900">{item.commune_name}</span>
                 <span className="block text-sm text-ink-600">{strengthText(item)}</span>
@@ -194,7 +181,7 @@ export default function ScoringPage() {
                   Tự động: đo độ quanh co từ tuyến đường WeMap
                 </label>
                 {scenario.k === null ? (
-                  <p className="text-xs text-ink-500">Hệ số đường vòng đo riêng cho từng tỉnh (mức C).</p>
+                  <p className="text-xs text-ink-500">Hệ số đường vòng đo từ các tuyến đường thực tế của Đồng Nai (mức C).</p>
                 ) : (
                   <>
                     <label htmlFor="scenario-k" className="flex justify-between text-xs text-ink-700">
@@ -227,7 +214,6 @@ export default function ScoringPage() {
           {commune && selected && (
             <CommuneDetail
               item={selected}
-              provinceName={names.get(selected.province_code) ?? ''}
               total={scores.data?.total ?? 0}
               sensitivity={sensitivity.data}
               onClose={() => setCommune(null)}
@@ -250,7 +236,6 @@ export default function ScoringPage() {
                       <span className="text-right text-xs tabular-nums text-ink-500">{item.rank}</span>
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-ink-900">{item.commune_name}</span>
-                        <span className="block truncate text-xs text-ink-500">{names.get(item.province_code)}</span>
                       </span>
                       <span className="h-1.5 rounded-full bg-ink-100" aria-hidden="true">
                         <span className="block h-1.5 rounded-full bg-brand-500" style={{ width: `${item.score}%` }} />
@@ -286,13 +271,11 @@ function ScoreRing({ score, size = 64 }: { score: number; size?: number }) {
 
 function CommuneDetail({
   item,
-  provinceName,
   total,
   sensitivity,
   onClose,
 }: {
   item: ScoredCommune
-  provinceName: string
   total: number
   sensitivity: SensitivityResponse | null
   onClose: () => void
@@ -307,14 +290,14 @@ function CommuneDetail({
           <ScoreRing score={item.score} size={72} />
           <div>
             <p className="text-xs text-ink-500">
-              {provinceName} · hạng {item.rank}/{formatInteger(total)} cả nước
+              {FOCUS_NAME} · hạng {item.rank}/{formatInteger(total)}
             </p>
             <h2 className="text-xl font-semibold text-ink-900">{item.commune_name}</h2>
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
           <Link
-            to={`/?province=${item.province_code}&commune=${item.commune_code}&layer=score`}
+            to={`/?commune=${item.commune_code}`}
             className="rounded-md border border-ink-200 px-3 py-1.5 text-sm font-medium text-ink-700 hover:bg-ink-50"
           >
             Xem trên bản đồ

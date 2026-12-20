@@ -21,8 +21,8 @@ def session():
     engine.dispose()
 
 
-def test_34_provinces_imported(session):
-    assert session.scalar(select(func.count()).select_from(Province)) == 34
+def test_only_focus_province_imported(session):
+    assert session.scalars(select(Province.province_code)).all() == [get_settings().focus_province]
 
 
 def test_all_geometries_valid_and_srid_4326(session):
@@ -32,9 +32,9 @@ def test_all_geometries_valid_and_srid_4326(session):
     assert srids == 1
 
 
-def test_population_matches_national_total(session):
+def test_focus_province_population_is_positive(session):
     total = session.scalar(select(func.sum(PopulationStatistic.population)))
-    assert abs(total - 102_345_300) <= 1_000
+    assert total > 4_000_000
 
 
 def test_every_population_row_links_to_source(session):
@@ -89,14 +89,7 @@ def test_unknown_data_status_is_rejected(session):
 
 def test_unknown_unit_type_is_rejected(session):
     with pytest.raises(IntegrityError):
-        session.execute(text("UPDATE provinces SET unit_type = 'district' WHERE province_code = '01'"))
-        session.commit()
-    session.rollback()
-
-
-def test_duplicate_province_code_is_rejected(session):
-    with pytest.raises(IntegrityError):
-        session.execute(text("UPDATE provinces SET province_code = '01' WHERE province_code = '79'"))
+        session.execute(text("UPDATE provinces SET unit_type = 'district' WHERE province_code = '75'"))
         session.commit()
     session.rollback()
 
@@ -106,7 +99,7 @@ def test_deleting_referenced_data_source_is_restricted(session):
         session.execute(
             text(
                 "DELETE FROM data_sources WHERE id = "
-                "(SELECT geometry_source_id FROM provinces WHERE province_code = '01')"
+                "(SELECT geometry_source_id FROM provinces WHERE province_code = '75')"
             )
         )
         session.commit()
@@ -132,42 +125,42 @@ def test_population_row_without_province_is_rejected(session):
 
 def test_commune_unknown_unit_type_is_rejected(session):
     with pytest.raises(IntegrityError):
-        session.execute(text("UPDATE communes SET unit_type = 'district' WHERE commune_code = '07210'"))
+        session.execute(text("UPDATE communes SET unit_type = 'district' WHERE commune_code = '25210'"))
         session.commit()
     session.rollback()
 
 
 def test_duplicate_commune_code_is_rejected(session):
     with pytest.raises(IntegrityError):
-        session.execute(text("UPDATE communes SET commune_code = '07210' WHERE commune_code = '07228'"))
+        session.execute(text("UPDATE communes SET commune_code = '25210' WHERE commune_code = '25217'"))
         session.commit()
     session.rollback()
 
 
 def test_unknown_commune_confidence_is_rejected(session):
     with pytest.raises(IntegrityError):
-        session.execute(text("UPDATE communes SET confidence_level = 'Z' WHERE commune_code = '07210'"))
+        session.execute(text("UPDATE communes SET confidence_level = 'Z' WHERE commune_code = '25210'"))
         session.commit()
     session.rollback()
 
 
 def test_non_positive_commune_population_is_rejected(session):
     with pytest.raises(IntegrityError):
-        session.execute(text("UPDATE communes SET population = 0 WHERE commune_code = '07210'"))
+        session.execute(text("UPDATE communes SET population = 0 WHERE commune_code = '25210'"))
         session.commit()
     session.rollback()
 
 
 def test_province_with_communes_cannot_be_deleted(session):
     with pytest.raises(IntegrityError):
-        session.execute(text("DELETE FROM provinces WHERE province_code = '24'"))
+        session.execute(text("DELETE FROM provinces WHERE province_code = '75'"))
         session.commit()
     session.rollback()
 
 
 def test_commune_without_province_is_rejected(session):
     with pytest.raises(IntegrityError):
-        session.execute(text("UPDATE communes SET province_code = '99' WHERE commune_code = '07210'"))
+        session.execute(text("UPDATE communes SET province_code = '99' WHERE commune_code = '25210'"))
         session.commit()
     session.rollback()
 
@@ -175,7 +168,7 @@ def test_commune_without_province_is_rejected(session):
 def test_unknown_quality_status_is_rejected(session):
     with pytest.raises(IntegrityError):
         session.execute(
-            text("INSERT INTO data_quality (check_name, scope, status, message) VALUES ('test', 'national', 'bad', 'x')")
+            text("INSERT INTO data_quality (check_name, scope, status, message) VALUES ('test', 'province:75', 'bad', 'x')")
         )
         session.commit()
     session.rollback()
@@ -186,7 +179,7 @@ def test_duplicate_quality_check_is_rejected(session):
         session.execute(
             text(
                 "INSERT INTO data_quality (check_name, scope, status, message) "
-                "VALUES ('commune_total', 'national', 'pass', 'duplicate')"
+                "VALUES ('commune_count', 'province:75', 'pass', 'duplicate')"
             )
         )
         session.commit()
@@ -198,21 +191,21 @@ def test_unknown_history_level_is_rejected(session):
         session.execute(
             text(
                 "INSERT INTO administrative_history (level, code, from_version, to_version, change_type, source_id) "
-                "SELECT 'district', '01', '2025-07-01', '2026-09-20', 'identity', min(id) FROM data_sources"
+                "SELECT 'district', '75', '2025-07-01', '2026-09-20', 'identity', min(id) FROM data_sources"
             )
         )
         session.commit()
     session.rollback()
 
 
-POINT_SQL = "(SELECT ST_PointOnSurface(geometry) FROM provinces WHERE province_code = '24')"
+POINT_SQL = "(SELECT ST_PointOnSurface(geometry) FROM provinces WHERE province_code = '75')"
 SOURCE_SQL = "(SELECT min(id) FROM data_sources)"
 
 
 def park_insert(**overrides):
     values = {
         "park_code": "'TEST-C1'",
-        "province_code": "'24'",
+        "province_code": "'75'",
         "status": "'operating'",
         "area_ha": "100",
         "occupancy": "0.5",
@@ -256,7 +249,7 @@ def test_park_without_location_is_rejected(session):
         session.execute(
             text(
                 "INSERT INTO industrial_parks (park_code, province_code, name, status, area_ha, source_id, confidence_level) "
-                f"VALUES ('TEST-C2', '24', 'x', 'operating', 10, {SOURCE_SQL}, 'B')"
+                f"VALUES ('TEST-C2', '75', 'x', 'operating', 10, {SOURCE_SQL}, 'B')"
             )
         )
         session.commit()
@@ -269,7 +262,7 @@ def test_invalid_housing_rows_are_rejected(session, units, rent):
         session.execute(
             text(
                 "INSERT INTO housing_projects (project_code, province_code, name, units, status, rent_vnd_month, location, source_id, confidence_level) "
-                f"VALUES ('TEST-C3', '24', 'x', {units}, 'operating', {rent}, {POINT_SQL}, {SOURCE_SQL}, 'B')"
+                f"VALUES ('TEST-C3', '75', 'x', {units}, 'operating', {rent}, {POINT_SQL}, {SOURCE_SQL}, 'B')"
             )
         )
         session.commit()
@@ -281,7 +274,7 @@ def test_housing_with_unknown_commune_is_rejected(session):
         session.execute(
             text(
                 "INSERT INTO housing_projects (project_code, province_code, commune_code, name, units, status, location, source_id, confidence_level) "
-                f"VALUES ('TEST-C4', '24', '99999', 'x', 10, 'operating', {POINT_SQL}, {SOURCE_SQL}, 'B')"
+                f"VALUES ('TEST-C4', '75', '99999', 'x', 10, 'operating', {POINT_SQL}, {SOURCE_SQL}, 'B')"
             )
         )
         session.commit()
@@ -293,7 +286,7 @@ def test_rent_range_must_not_be_inverted(session):
         session.execute(
             text(
                 "INSERT INTO rental_prices (province_code, unit_type, min_vnd, max_vnd, effective_date, source_id, confidence_level) "
-                f"VALUES ('24', 'x', 3000000, 1000000, '2024-01-01', {SOURCE_SQL}, 'B')"
+                f"VALUES ('75', 'x', 3000000, 1000000, '2024-01-01', {SOURCE_SQL}, 'B')"
             )
         )
         session.commit()
@@ -306,7 +299,7 @@ def test_invalid_province_workers_are_rejected(session, workers, share):
         session.execute(
             text(
                 "INSERT INTO province_workers (province_code, year, workers, out_of_province_share, source_id, confidence_level) "
-                f"VALUES ('24', 2025, {workers}, {share}, {SOURCE_SQL}, 'B')"
+                f"VALUES ('75', 2025, {workers}, {share}, {SOURCE_SQL}, 'B')"
             )
         )
         session.commit()
@@ -323,6 +316,6 @@ def test_unknown_etl_run_status_is_rejected(session):
 def test_province_with_parks_cannot_be_deleted(session):
     session.execute(text(park_insert(park_code="'TEST-C5'")))
     with pytest.raises(IntegrityError):
-        session.execute(text("DELETE FROM provinces WHERE province_code = '24'"))
+        session.execute(text("DELETE FROM provinces WHERE province_code = '75'"))
         session.commit()
     session.rollback()

@@ -1,29 +1,22 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import GoogleSignIn from '../components/common/GoogleSignIn'
 import StatusPanel from '../components/common/StatusPanel'
 import { useAuth } from '../hooks/useAuth'
-import { fetchDataSources } from '../services/provinceService'
 
-const allNavItems = [
+const navItems = [
   { to: '/', label: 'Bản đồ' },
+  { to: '/analytics', label: 'Phân tích' },
+  { to: '/scoring', label: 'Chấm điểm' },
 ]
 
 export default function AppLayout() {
   const { pathname } = useLocation()
   const { status, user, signOut } = useAuth()
   const signedIn = status === 'signed-in'
-  const navItems = signedIn ? allNavItems : allNavItems
   const [menuOpen, setMenuOpen] = useState(false)
   const fullBleed = pathname === '/'
-  const [hasMockData, setHasMockData] = useState(false)
-
-  useEffect(() => {
-    fetchDataSources()
-      .then((sources) => setHasMockData(sources.some((source) => source.data_status === 'mock')))
-      .catch(() => setHasMockData(false))
-  }, [])
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
@@ -47,14 +40,6 @@ export default function AppLayout() {
           </nav>
         )}
         <div className="ml-auto flex items-center gap-3">
-          {hasMockData && (
-            <span
-              title="Đang dùng dữ liệu mẫu tổng hợp, không phải dữ liệu thật"
-              className="rounded bg-amber-300 px-2 py-0.5 text-xs font-semibold text-amber-950"
-            >
-              MOCK DATA · Dữ liệu mẫu
-            </span>
-          )}
           {status === 'anonymous' && <GoogleSignIn />}
           {signedIn && user && (
             <div className="flex items-center gap-2">

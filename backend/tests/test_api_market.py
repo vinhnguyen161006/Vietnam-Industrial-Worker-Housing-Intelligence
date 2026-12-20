@@ -33,10 +33,7 @@ def test_market_profile_counts_match_tables(client, database_engine, commune_cod
     assert body["area_km2"] > 0
 
 
-def test_market_profile_outside_focus_is_404(client, database_engine):
-    with database_engine.connect() as connection:
-        other = connection.exec_driver_sql("SELECT commune_code FROM communes WHERE province_code <> '75' LIMIT 1").scalar_one()
-    assert client.get(f"{PREFIX}/communes/{other}/market").status_code == 404
+def test_market_profile_unknown_commune_is_404(client):
     assert client.get(f"{PREFIX}/communes/99999/market").status_code == 404
 
 

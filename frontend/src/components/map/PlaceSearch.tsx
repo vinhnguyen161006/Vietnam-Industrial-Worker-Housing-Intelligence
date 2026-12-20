@@ -2,10 +2,9 @@ import { useEffect, useId, useMemo, useState } from 'react'
 
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { searchCommunes } from '../../services/communeService'
-import { FOCUS_PROVINCE } from '../../utils/focus'
+import { FOCUS_NAME, FOCUS_PROVINCE } from '../../utils/focus'
 import { searchPlaces } from '../../services/geocodeService'
 import type { CommuneSummary } from '../../types/commune'
-import type { ProvinceFeatureProperties } from '../../types/province'
 import type { PlacePoint } from './PlaceMarker'
 
 const UNIT_LABELS: Record<CommuneSummary['unit_type'], string> = {
@@ -16,7 +15,6 @@ const UNIT_LABELS: Record<CommuneSummary['unit_type'], string> = {
 const PLACE_MIN_LENGTH = 3
 
 interface PlaceSearchProps {
-  provinces: ProvinceFeatureProperties[]
   onSelect: (provinceCode: string, communeCode: string | null) => void
   onPlace: (place: PlacePoint) => void
 }
@@ -40,7 +38,7 @@ function foldVietnamese(text: string): string {
     .trim()
 }
 
-export default function PlaceSearch({ provinces, onSelect, onPlace }: PlaceSearchProps) {
+export default function PlaceSearch({ onSelect, onPlace }: PlaceSearchProps) {
   const listId = useId()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -75,33 +73,19 @@ export default function PlaceSearch({ provinces, onSelect, onPlace }: PlaceSearc
     }
   }, [debounced])
 
-  const provinceName = useMemo(
-    () => new Map(provinces.map((item) => [item.province_code, item.province_name])),
-    [provinces],
+  const localResults = useMemo<Result[]>(
+    () =>
+      foldVietnamese(query).length < 2
+        ? []
+        : communes.map((item) => ({
+            key: `c-${item.commune_code}`,
+            title: item.commune_name,
+            subtitle: `${UNIT_LABELS[item.unit_type]} · ${FOCUS_NAME}`,
+            provinceCode: item.province_code,
+            communeCode: item.commune_code,
+          })),
+    [query, communes],
   )
-
-  const localResults = useMemo<Result[]>(() => {
-    const needle = foldVietnamese(query)
-    if (needle.length < 2) return []
-    const provinceResults = provinces
-      .filter((item) => foldVietnamese(item.province_name).includes(needle))
-      .slice(0, 4)
-      .map((item) => ({
-        key: `p-${item.province_code}`,
-        title: item.province_name,
-        subtitle: item.unit_type === 'city' ? 'Thành phố' : 'Tỉnh',
-        provinceCode: item.province_code,
-        communeCode: null,
-      }))
-    const communeResults = communes.map((item) => ({
-      key: `c-${item.commune_code}`,
-      title: item.commune_name,
-      subtitle: `${UNIT_LABELS[item.unit_type]} · ${provinceName.get(item.province_code) ?? item.province_code}`,
-      provinceCode: item.province_code,
-      communeCode: item.commune_code,
-    }))
-    return [...provinceResults, ...communeResults]
-  }, [query, provinces, communes, provinceName])
 
   const wantsPlaces = debounced.length >= PLACE_MIN_LENGTH && status !== 'loading' && localResults.length === 0
 

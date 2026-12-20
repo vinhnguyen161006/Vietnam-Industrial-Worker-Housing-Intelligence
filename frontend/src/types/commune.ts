@@ -1,8 +1,5 @@
 import type { Feature, FeatureCollection, MultiPolygon } from 'geojson'
 
-import type { SourceRef } from './dataSource'
-import type { LatLng } from './province'
-
 export interface CommuneSummary {
   commune_code: string
   commune_name: string
@@ -16,12 +13,6 @@ export interface CommuneSummary {
   population_density: number | null
   confidence_level: 'A' | 'B' | 'C' | 'D' | null
   population_status: 'loaded' | 'no data'
-}
-
-export interface CommuneDetail extends CommuneSummary {
-  label_point: LatLng
-  population_source: SourceRef | null
-  geometry_source: SourceRef
 }
 
 export interface CommuneFeatureProperties {
@@ -38,14 +29,3 @@ export type CommuneFeatureCollection = FeatureCollection<MultiPolygon, CommuneFe
 }
 
 export type CommuneFeature = Feature<MultiPolygon, CommuneFeatureProperties>
-
-export interface QualityCheck {
-  check_name: string
-  scope: string
-  status: 'pass' | 'warn' | 'fail'
-  observed: number | null
-  expected: number | null
-  threshold: number | null
-  message: string
-  run_at: string
-}

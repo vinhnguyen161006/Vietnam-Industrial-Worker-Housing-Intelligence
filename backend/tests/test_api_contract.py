@@ -1,15 +1,29 @@
 EXPECTED_PATHS = {
     "/api/v1/health",
+    "/api/v1/communes",
+    "/api/v1/communes/{commune_code}",
+    "/api/v1/communes/{commune_code}/market",
+    "/api/v1/parks",
+    "/api/v1/pois",
+    "/api/v1/companies",
+    "/api/v1/market/summary",
+    "/api/v1/demand",
+    "/api/v1/score",
+    "/api/v1/sensitivity",
+    "/api/v1/geojson/provinces",
+    "/api/v1/geojson/communes",
+    "/api/v1/geojson/pois",
+    "/api/v1/geojson/companies",
+    "/api/v1/tiles/roads/{z}/{x}/{y}.pbf",
+    "/api/v1/data-sources",
+}
+REMOVED_PATHS = {
     "/api/v1/provinces",
-    "/api/v1/provinces/{province_code}",
     "/api/v1/population",
-    "/api/v1/population/rankings",
-    "/api/v1/population/statistics",
     "/api/v1/dashboard/overview",
     "/api/v1/decision-support/rankings",
-    "/api/v1/decision-support/compare",
-    "/api/v1/geojson/provinces",
-    "/api/v1/data-sources",
+    "/api/v1/demand/provinces",
+    "/api/v1/score/provinces",
 }
 FRONTEND_ORIGIN = "http://localhost:5173"
 
@@ -17,7 +31,8 @@ FRONTEND_ORIGIN = "http://localhost:5173"
 def test_openapi_lists_every_endpoint(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert EXPECTED_PATHS <= set(paths)
-    assert "post" in paths["/api/v1/decision-support/compare"]
+    assert not REMOVED_PATHS & set(paths)
+    assert "post" in paths["/api/v1/score"]
 
 
 def test_health_reports_ok_when_database_is_up(client, database_engine):
@@ -27,27 +42,8 @@ def test_health_reports_ok_when_database_is_up(client, database_engine):
     assert body["postgis_version"]
 
 
-def test_provinces_pages_are_disjoint_and_complete(client, database_engine):
-    first = client.get("/api/v1/provinces", params={"page": 1, "page_size": 10}).json()
-    second = client.get("/api/v1/provinces", params={"page": 2, "page_size": 10}).json()
-    last = client.get("/api/v1/provinces", params={"page": 4, "page_size": 10}).json()
-    assert first["total"] == second["total"] == last["total"] == 34
-    assert len(first["items"]) == 10
-    assert len(second["items"]) == 10
-    assert len(last["items"]) == 4
-    codes_first = {item["province_code"] for item in first["items"]}
-    codes_second = {item["province_code"] for item in second["items"]}
-    assert codes_first.isdisjoint(codes_second)
-
-
 def test_page_size_above_limit_is_rejected(client):
-    response = client.get("/api/v1/population", params={"page_size": 101})
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "validation_error"
-
-
-def test_rankings_limit_zero_is_rejected(client):
-    response = client.get("/api/v1/population/rankings", params={"limit": 0})
+    response = client.get("/api/v1/communes", params={"page_size": 501})
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
 
@@ -59,14 +55,14 @@ def test_unknown_route_returns_error_shape(client):
 
 
 def test_wrong_method_returns_405_error_shape(client):
-    response = client.delete("/api/v1/provinces")
+    response = client.delete("/api/v1/communes")
     assert response.status_code == 405
     assert response.json()["error"]["code"] == "method_not_allowed"
 
 
 def test_cors_allows_frontend_origin(client):
     response = client.options(
-        "/api/v1/provinces",
+        "/api/v1/communes",
         headers={"Origin": FRONTEND_ORIGIN, "Access-Control-Request-Method": "GET"},
     )
     assert response.status_code == 200
@@ -75,7 +71,7 @@ def test_cors_allows_frontend_origin(client):
 
 def test_cors_rejects_unknown_origin(client):
     response = client.options(
-        "/api/v1/provinces",
+        "/api/v1/communes",
         headers={"Origin": "http://unknown.test", "Access-Control-Request-Method": "GET"},
     )
     assert "access-control-allow-origin" not in response.headers
