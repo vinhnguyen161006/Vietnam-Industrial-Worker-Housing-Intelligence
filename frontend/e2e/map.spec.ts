@@ -1,19 +1,29 @@
-import { API_BASE, expect, formatInteger, fulfillJson, getJson, test } from './helpers'
+import { expect, fulfillJson, getJson, test } from './helpers'
 
-interface Page<T> {
-  items: T[]
-  total: number
-}
-
-interface Province {
-  province_code: string
-  province_name: string
+interface Market {
+  communes: number
+  poi_total: number
+  companies: number
+  parks: number
   population: number | null
 }
 
-test('the map canvas becomes ready', async ({ page, watch }) => {
+interface CommuneMarket {
+  commune_code: string
+  commune_name: string
+  poi_total: number
+  companies: number
+}
+
+interface Collection {
+  features: { properties: Record<string, string | number | null> }[]
+}
+
+test('the map canvas becomes ready on Đồng Nai', async ({ page, watch }) => {
   await page.goto('/')
   await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true')
+  await expect(page.getByRole('complementary', { name: 'Thông tin' }).getByRole('heading', { name: 'Đồng Nai' })).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('province')).toBeNull()
 })
 
 test('an invalid token shows a Vietnamese error panel', async ({ page, watch }) => {
@@ -23,214 +33,98 @@ test('an invalid token shows a Vietnamese error panel', async ({ page, watch }) 
   await expect(page.getByText('Không tải được bản đồ nền')).toBeVisible()
 })
 
-test('all 34 province polygons render', async ({ page, watch }) => {
+test('all 95 communes and wards render', async ({ page, request, watch }) => {
+  const summary = await getJson<Market>(request, '/market/summary')
   await page.goto('/')
-  await expect(page.getByTestId('map')).toHaveAttribute('data-provinces-features', '34')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-communes-features', String(summary.communes))
 })
 
-test('selecting a province marks it on the map', async ({ page, watch }) => {
+test('the road tile layer loads and toggles', async ({ page, watch }) => {
   await page.goto('/')
-  await page.getByLabel('Khu vực').selectOption('24')
-  await expect(page.getByTestId('map')).toHaveAttribute('data-selected-provinces', '24')
-})
-
-test('a tooltip shows province names as text, not markup', async ({ page, watch }) => {
-  const feature = {
-    type: 'Feature',
-    properties: {
-      province_code: '99',
-      province_name: 'A & <b>B</b>',
-      province_name_en: 'A',
-      unit_type: 'province',
-      population: 1000,
-      population_density: 10,
-      label_point: { lat: 16, lng: 106 },
-    },
-    geometry: { type: 'Polygon', coordinates: [[[100, 10], [112, 10], [112, 22], [100, 22], [100, 10]]] },
-  }
-  await page.route('**/geojson/provinces*', (route) => fulfillJson(route, { type: 'FeatureCollection', features: [feature] }))
-  await page.goto('/')
-  await expect(page.getByTestId('map')).toHaveAttribute('data-provinces-features', '1')
-  await page.getByTestId('map').hover()
-  const tooltip = page.locator('.mapboxgl-popup-content')
-  await expect(tooltip).toContainText('A & <b>B</b>')
-  await expect(tooltip.locator('b')).toHaveCount(0)
-})
-
-test('park and housing points render for a province', async ({ page, request, watch }) => {
-  const parks = await getJson<{ features: unknown[] }>(request, '/geojson/parks?province=24')
-  const housing = await getJson<{ features: unknown[] }>(request, '/geojson/housing?province=24')
-  await page.goto('/?province=24')
   const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-roads-source', 'loaded')
+  await page.getByRole('checkbox', { name: 'Đường phố, ngõ hẻm' }).click()
+  await expect(map).toHaveAttribute('data-roads-source', 'removed')
+  await expect(page).toHaveURL(/overlays=pois%2Ccompanies%2Cparks/)
+})
+
+test('points of interest, companies and parks match the API', async ({ page, request, watch }) => {
+  const summary = await getJson<Market>(request, '/market/summary')
+  const parks = await getJson<Collection>(request, '/geojson/parks?province=75')
+  await page.goto('/')
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-pois-features', String(summary.poi_total))
+  await expect(map).toHaveAttribute('data-companies-features', String(summary.companies))
   await expect(map).toHaveAttribute('data-parks-features', String(parks.features.length))
-  await expect(map).toHaveAttribute('data-housing-features', String(housing.features.length))
-  await page.getByRole('checkbox', { name: 'Khu công nghiệp' }).click()
-  await expect(map).toHaveAttribute('data-parks-features', '0')
+  await page.getByRole('checkbox', { name: 'Công ty' }).click()
+  await expect(map).toHaveAttribute('data-companies-features', '0')
 })
 
-test('the national panel shows the sum of province populations from the API', async ({ page, request, watch }) => {
-  const provinces = await getJson<Page<Province>>(request, '/provinces?page_size=100')
-  const total = provinces.items.reduce((sum, item) => sum + (item.population ?? 0), 0)
-  await page.goto('/')
-  const panel = page.getByRole('complementary', { name: 'Thông tin' })
-  await expect(panel.getByRole('heading', { name: 'Việt Nam' })).toBeVisible()
-  await expect(panel.getByText(formatInteger(total), { exact: true })).toBeVisible()
+test('the point of interest category filter changes the feature count', async ({ page, request, watch }) => {
+  const health = await getJson<Collection>(request, '/geojson/pois?category=health')
+  await page.goto('/?categories=health')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-pois-features', String(health.features.length))
+  await page.getByRole('checkbox', { name: 'Giáo dục' }).click()
+  const education = await getJson<Collection>(request, '/geojson/pois?category=education')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-pois-features', String(health.features.length + education.features.length))
 })
 
-test('choosing a locality opens its profile with the park count from the API', async ({ page, request, watch }) => {
-  const parks = await getJson<Page<unknown>>(request, '/parks?province=24&page_size=500')
-  await page.goto('/')
-  await page.getByLabel('Khu vực').selectOption('24')
-  await expect(page).toHaveURL(/province=24/)
+test('a commune opens its market profile and can be closed', async ({ page, request, watch }) => {
+  const list = await getJson<{ items: { commune_code: string }[] }>(request, '/communes?province=75&page_size=1')
+  const code = list.items[0].commune_code
+  const profile = await getJson<CommuneMarket>(request, `/communes/${code}/market`)
+  await page.goto(`/?commune=${code}`)
   const panel = page.getByRole('complementary', { name: 'Thông tin' })
-  await expect(panel.getByRole('heading', { name: 'Bắc Ninh' })).toBeVisible()
-  const parkStat = panel.locator('div', { has: page.getByText('Khu công nghiệp', { exact: true }) }).last()
-  await expect(parkStat.locator('dd')).toHaveText(String(parks.total))
-  await panel.getByRole('button', { name: 'Toàn quốc' }).click()
-  await expect(page).not.toHaveURL(/province=/)
+  await expect(panel.getByRole('heading', { name: profile.commune_name })).toBeVisible()
+  await expect(panel.getByText(String(profile.poi_total), { exact: true }).first()).toBeVisible()
+  await panel.getByRole('button', { name: 'Đóng thông tin xã' }).click()
+  await expect(panel.getByRole('heading', { name: 'Đồng Nai' })).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('commune')).toBeNull()
 })
 
 test('search without accents finds a commune and opens it on the map', async ({ page, request, watch }) => {
-  const found = await getJson<Page<{ commune_code: string; commune_name: string; province_code: string }>>(
-    request,
-    '/communes?q=kinh%20bac&page_size=1',
-  )
-  const commune = found.items[0]
+  const list = await getJson<{ items: { commune_code: string; commune_name: string }[] }>(request, '/communes?province=75&page_size=1')
+  const target = list.items[0]
+  const plain = target.commune_name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
   await page.goto('/')
-  const search = page.getByRole('combobox', { name: 'Tìm tỉnh, xã, phường' })
-  await search.fill('kinh bac')
-  await page.getByRole('option', { name: new RegExp(commune.commune_name) }).click()
-  await expect(page).toHaveURL(new RegExp(`province=${commune.province_code}.*commune=${commune.commune_code}`))
-  const panel = page.getByRole('complementary', { name: 'Thông tin' })
-  await expect(panel.getByRole('heading', { name: commune.commune_name })).toBeVisible()
+  await page.getByRole('combobox').fill(plain)
+  await page.getByRole('option', { name: new RegExp(target.commune_name) }).first().click()
+  await expect(page).toHaveURL(new RegExp(`commune=${target.commune_code}`))
 })
 
-test('search finds a province and the keyboard selects it', async ({ page, watch }) => {
+test('search only offers communes of Đồng Nai', async ({ page, request, watch }) => {
+  const outside = await getJson<{ items: { commune_name: string; province_code: string }[] }>(request, '/communes?province=24&page_size=1')
   await page.goto('/')
-  const search = page.getByRole('combobox', { name: 'Tìm tỉnh, xã, phường' })
-  await search.fill('da nang')
-  await expect(page.getByRole('option', { name: /Đà Nẵng/ }).first()).toBeVisible()
-  await search.press('Enter')
-  await expect(page).toHaveURL(/province=48/)
-  await expect(page.getByRole('complementary', { name: 'Thông tin' }).getByRole('heading', { name: 'Đà Nẵng' })).toBeVisible()
+  const search = page.getByRole('combobox')
+  await search.fill(outside.items[0].commune_name)
+  const requested = page.waitForRequest((request) => request.url().includes('/communes?') && request.url().includes('province=75'))
+  await requested
 })
 
-test('search says so when nothing matches', async ({ page, watch }) => {
+test('the density and population radios change the url', async ({ page, watch }) => {
   await page.goto('/')
-  await page.getByRole('combobox', { name: 'Tìm tỉnh, xã, phường' }).fill('zzzz khong co')
-  await expect(page.getByRole('listbox', { name: 'Kết quả tìm kiếm' })).toContainText('Không có kết quả.')
-})
-
-test('layer radios change the url and the legend', async ({ page, watch }) => {
-  await page.goto('/?province=31')
-  await page.getByRole('radio', { name: 'Thiếu hụt nhà ở' }).click()
-  await expect(page).toHaveURL(/layer=gap/)
-  await expect(page.getByRole('figure', { name: 'Chú giải' })).toContainText('Thiếu hụt nhà ở (người)')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-communes-features', /\d+/)
+  await page.getByRole('radio', { name: 'Dân số', exact: true }).click()
+  await expect(page).toHaveURL(/layer=population/)
+  await expect(page.getByRole('radio', { name: 'Dân số', exact: true })).toBeChecked()
   await page.getByRole('radio', { name: 'Mật độ dân số' }).click()
   await expect(page).not.toHaveURL(/layer=/)
 })
 
-test('commune layers ask for a province and list the largest gaps at national level', async ({ page, request, watch }) => {
-  const summary = await (await request.get(`${API_BASE}/demand/provinces`)).json()
-  const largest = [...summary.items].sort((a: { total_gap: number }, b: { total_gap: number }) => b.total_gap - a.total_gap)[0]
-  await page.goto('/?layer=score')
-  await expect(page.getByText('Chọn một tỉnh, thành phố để xem lớp này.')).toBeVisible()
-  const panel = page.getByRole('complementary', { name: 'Thông tin' })
-  await expect(panel.getByText('Thiếu chỗ ở nhiều nhất')).toBeVisible()
-  await panel.getByRole('button', { name: new RegExp(largest.province_name) }).first().click()
-  await expect(page).toHaveURL(new RegExp(`province=${largest.province_code}`))
-})
-
-test('a highlighted commune opens its score explanation and can be closed', async ({ page, request, watch }) => {
-  const response = await request.post('http://localhost:8010/api/v1/score', { data: { top_n: 1, province: '24' } })
-  const top = (await response.json()).items[0]
-  await page.goto('/?province=24&layer=score')
-  const panel = page.getByRole('complementary', { name: 'Thông tin' })
-  await panel.getByRole('button', { name: new RegExp(top.commune_name) }).first().click()
-  await expect(page).toHaveURL(new RegExp(`commune=${top.commune_code}`))
-  await expect(panel.getByRole('heading', { name: top.commune_name })).toBeVisible()
-  await expect(panel.getByText('Vì sao có điểm này')).toBeVisible()
-  await expect(panel.getByText(`${Math.round(top.score)} · hạng ${top.rank}/`)).toBeVisible()
-  await panel.getByRole('button', { name: 'Bắc Ninh' }).click()
-  await expect(page).not.toHaveURL(/commune=/)
-})
-
-test('overlay checkboxes toggle in the url', async ({ page, watch }) => {
-  await page.goto('/?province=75')
-  await page.getByRole('checkbox', { name: 'Nhà ở công nhân' }).click()
-  await expect(page).toHaveURL(/overlays=parks/)
-  await page.getByRole('checkbox', { name: 'Khu công nghiệp' }).click()
-  await expect(page).toHaveURL(/overlays=none/)
-  await page.getByRole('checkbox', { name: 'Khu công nghiệp' }).click()
-  await expect(page).toHaveURL(/overlays=parks/)
-})
-
 test('the layer panel collapses and expands', async ({ page, watch }) => {
   await page.goto('/')
-  const toggle = page.getByRole('region', { name: 'Lớp bản đồ' }).getByRole('button', { name: /Mật độ dân số/ })
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  const toggle = page.getByRole('region', { name: 'Lớp bản đồ' }).getByRole('button', { name: 'Lớp dữ liệu' })
   await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByRole('radio', { name: 'Dân số', exact: true })).toHaveCount(0)
-})
-
-test('switching province drops the previous province communes while the new ones load', async ({ page, watch }) => {
-  await page.route('**/geojson/communes?province=31*', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-    await route.continue()
-  })
-  await page.goto('/?province=24')
-  await expect(page.getByRole('complementary', { name: 'Thông tin' }).getByRole('heading', { name: 'Bắc Ninh' })).toBeVisible()
-  const map = page.getByTestId('map')
-  await expect(map).toHaveAttribute('data-communes-features', /^[1-9]\d*$/)
-  const withCommunes = Number(await map.getAttribute('data-communes-features'))
-  await page.getByLabel('Khu vực').selectOption('31')
-  await expect(page).toHaveURL(/province=31/)
-  await expect(map).toHaveAttribute('data-communes-features', '0')
-  await expect(map).toHaveAttribute('data-communes-features', /^[1-9]\d*$/)
-  expect(Number(await map.getAttribute('data-communes-features'))).not.toBe(withCommunes)
-})
-
-test('the score layer works for a province outside the three localities', async ({ page, watch }) => {
-  await page.goto('/?province=38&layer=score')
-  const panel = page.getByRole('complementary', { name: 'Thông tin' })
-  await expect(panel.getByRole('heading', { name: 'Thanh Hoá' })).toBeVisible()
-  await expect(page.getByText('Điểm đầu tư (0–100)')).toBeVisible()
-  await expect(panel.getByText('Điểm đầu tư cao nhất')).toBeVisible()
-  await expect(page.getByText('Chọn một tỉnh, thành phố để xem lớp này.')).toHaveCount(0)
-})
-
-test('the commune route button draws the road to the nearest park', async ({ page, watch }) => {
-  const nearest = {
-    commune_code: '04123',
-    commune_name: 'Chiềng Mung',
-    park_code: '14-01',
-    park_name: 'Mai Sơn',
-    straight_m: 5000,
-    commune: { lat: 21.27, lng: 104.04 },
-    park: { lat: 21.28, lng: 104.1 },
-  }
-  await page.route('**/communes/04123/nearest-park', (route) => fulfillJson(route, nearest))
-  await page.route('**/apis.wemap.asia/v2/route-api/route**', (route) =>
-    fulfillJson(route, {
-      paths: [{ distance: 7000, time: 600000, points: { type: 'LineString', coordinates: [[104.04, 21.27], [104.1, 21.28]] } }],
-    }),
-  )
-  await page.goto('/?province=24&commune=04123')
-  await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true')
-  await page.getByRole('button', { name: 'Xem đường đến KCN gần nhất' }).click()
-  await expect(page.getByTestId('map')).toHaveAttribute('data-route-features', '1')
-  await expect(page.getByText(/≈7 km đường bộ/)).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Mật độ dân số' })).toHaveCount(0)
+  await toggle.click()
+  await expect(page.getByRole('radio', { name: 'Mật độ dân số' })).toBeVisible()
 })
 
 test('a place search with no local match falls back to WeMap geocoding', async ({ page, watch }) => {
-  await page.route('**/apis.wemap.asia/geocode-1/search**', (route) =>
-    fulfillJson(route, {
-      features: [{ geometry: { type: 'Point', coordinates: [106.07, 21.18] }, properties: { label: 'PNJ Vincom Bắc Ninh', name: 'PNJ Vincom Bắc Ninh' } }],
-    }),
+  await page.route('**/geocode-1/**', (route) =>
+    fulfillJson(route, { features: [{ properties: { name: 'Điểm thử', label: 'Điểm thử, Đồng Nai' }, geometry: { type: 'Point', coordinates: [107.0, 10.95] } }] }),
   )
   await page.goto('/')
-  await page.getByPlaceholder('Tìm tỉnh, xã, phường').fill('Vincom Bắc Ninh')
-  await page.getByRole('option', { name: /PNJ Vincom Bắc Ninh/ }).click()
-  await expect(page.locator('.mapboxgl-marker')).toHaveCount(1)
+  await page.getByRole('combobox').fill('zzzzqx')
+  await expect(page.getByText('Điểm thử').first()).toBeVisible()
 })

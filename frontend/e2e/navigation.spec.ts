@@ -1,36 +1,20 @@
 import { expect, expectHeading, test } from './helpers'
 
-const NAV = [
-  { label: 'Phân tích', path: /\/analytics$/, heading: 'Phân tích' },
-  { label: 'Chấm điểm', path: /\/scoring$/, heading: 'Chấm điểm xã, phường' },
-  { label: 'Bản đồ', path: /\/$/, heading: 'Bản đồ' },
-]
-
-test('the top bar has three tabs and each opens its page', async ({ page, watch }) => {
+test('the top bar has one tab that opens the map', async ({ page, watch }) => {
   await page.goto('/')
   const nav = page.getByRole('navigation', { name: 'Chính' })
-  await expect(nav.getByRole('link')).toHaveCount(3)
-  for (const item of NAV) {
-    await nav.getByRole('link', { name: item.label }).click()
-    await expect(page).toHaveURL(item.path)
-    await expectHeading(page, item.heading)
-  }
+  await expect(nav.getByRole('link')).toHaveCount(1)
+  await nav.getByRole('link', { name: 'Bản đồ' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expectHeading(page, 'Bản đồ')
 })
 
-const REDIRECTS: [string, RegExp][] = [
-  ['/map', /\/$/],
-  ['/population', /\/analytics$/],
-  ['/explorer', /\/analytics$/],
-  ['/parks', /\/analytics$/],
-  ['/housing', /\/analytics$/],
-  ['/decision-support', /\/scoring$/],
-  ['/provinces/24', /\/\?province=24$/],
-]
+const REDIRECTS = ['/map', '/analytics', '/scoring', '/population', '/explorer', '/parks', '/housing', '/decision-support', '/provinces/75']
 
-for (const [from, to] of REDIRECTS) {
-  test(`old route ${from} redirects`, async ({ page, watch }) => {
+for (const from of REDIRECTS) {
+  test(`old route ${from} redirects to the map`, async ({ page, watch }) => {
     await page.goto(from)
-    await expect(page).toHaveURL(to)
+    await expect(page).toHaveURL(/\/$/)
   })
 }
 

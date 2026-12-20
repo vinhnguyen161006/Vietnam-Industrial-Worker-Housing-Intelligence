@@ -153,3 +153,51 @@ def housing_feature_collection(db: Session, province: str) -> dict[str, Any]:
         code_column="project_code", properties=HOUSING_PROPERTIES.format(status=STATUS_SQL), table="housing_projects"
     )
     return db.execute(text(sql), {"province": province}).scalar_one()
+
+
+POI_FEATURE_COLLECTION_SQL = """
+SELECT json_build_object(
+    'type', 'FeatureCollection',
+    'features', COALESCE(json_agg(features.feature ORDER BY features.id), '[]'::json)
+) AS collection
+FROM (
+    SELECT
+        p.id,
+        json_build_object(
+            'type', 'Feature',
+            'properties', json_build_object('id', p.id, 'name', p.name, 'category', p.category, 'subtype', p.subtype),
+            'geometry', CAST(ST_AsGeoJSON(p.geometry, 6) AS json)
+        ) AS feature
+    FROM pois p
+    WHERE (CAST(:category AS text) IS NULL OR p.category = CAST(:category AS text))
+) AS features
+"""
+
+
+def poi_feature_collection(db: Session, category: str | None) -> dict[str, Any]:
+    return db.execute(text(POI_FEATURE_COLLECTION_SQL), {"category": category}).scalar_one()
+
+
+COMPANY_FEATURE_COLLECTION_SQL = """
+SELECT json_build_object(
+    'type', 'FeatureCollection',
+    'features', COALESCE(json_agg(features.feature ORDER BY features.id), '[]'::json)
+) AS collection
+FROM (
+    SELECT
+        c.id,
+        json_build_object(
+            'type', 'Feature',
+            'properties', json_build_object(
+                'id', c.id, 'name', c.name, 'industry', c.industry, 'park_code', c.park_code,
+                'origin', c.origin, 'location_precision', c.location_precision
+            ),
+            'geometry', CAST(ST_AsGeoJSON(c.geometry, 6) AS json)
+        ) AS feature
+    FROM companies c
+) AS features
+"""
+
+
+def company_feature_collection(db: Session) -> dict[str, Any]:
+    return db.execute(text(COMPANY_FEATURE_COLLECTION_SQL)).scalar_one()

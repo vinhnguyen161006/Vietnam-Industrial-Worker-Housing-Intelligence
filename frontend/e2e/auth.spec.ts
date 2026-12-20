@@ -4,7 +4,8 @@ test.describe('signed out', () => {
   test.use({ signedIn: false })
 
   test('shows the map without panels or tabs', async ({ page, watch }) => {
-    await page.goto('/?province=24')
+    watch.allowed.push(/accounts\.google\.com/)
+    await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bản đồ')
     await expect(page.getByTestId('map')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Lớp bản đồ' })).toHaveCount(0)
@@ -25,7 +26,7 @@ test.describe('signed in', () => {
   test('shows the user, the panels and sign out returns to the map only', async ({ page, watch }) => {
     await page.goto('/')
     await expect(page.getByRole('region', { name: 'Lớp bản đồ' })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Chính' }).getByRole('link')).toHaveCount(3)
+    await expect(page.getByRole('navigation', { name: 'Chính' }).getByRole('link')).toHaveCount(1)
     await page.getByRole('button', { name: 'Đăng xuất' }).click()
     await expect(page.getByRole('region', { name: 'Lớp bản đồ' })).toHaveCount(0)
     await expect(page.getByRole('navigation', { name: 'Chính' })).toHaveCount(0)

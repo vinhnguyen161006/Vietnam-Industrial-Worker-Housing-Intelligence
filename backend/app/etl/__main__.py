@@ -5,7 +5,7 @@ import geopandas as gpd
 import pandas as pd
 
 from app.database.session import SessionLocal
-from app.etl import download, geocode, mock_data, osm_parks, road_calibration, worldpop
+from app.etl import companies as company_etl, company_lists, download, geocode, mock_data, osm_layers, osm_parks, road_calibration, worldpop
 from app.etl.boundaries import build_boundaries, gis_area_series, write_boundaries
 from app.etl.communes import build_communes, load_commune_population, write_communes
 from app.etl.import_data import import_all
@@ -111,6 +111,13 @@ def load_into_database(mock: bool = False) -> None:
         counts, all_rows = import_all(
             session, boundaries, population, communes, commune_population, quality_rows, parks, housing, rent, workers, mock, roads
         )
+    if not mock:
+        with SessionLocal() as session:
+            loaded = osm_layers.load_roads(session)
+            loaded_pois = osm_layers.load_pois(session)
+            loaded_companies = company_etl.load_companies(session)
+            session.commit()
+        print(f"imported {loaded} roads, {loaded_pois} points of interest and {loaded_companies} companies")
     print(f"imported {len(boundaries)} provinces, {len(communes)} communes and {len(population)} population rows")
     print(f"imported {counts['parks']} parks, {counts['housing']} housing projects, {counts['rent']} rent rows, {counts['workers']} worker totals")
     for row in all_rows:
@@ -120,15 +127,24 @@ def load_into_database(mock: bool = False) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.etl")
-    parser.add_argument("step", choices=["download", "transform", "import", "all", "worldpop", "mock", "geocode", "osmparks", "roadcal"])
+    parser.add_argument("step", choices=["download", "transform", "import", "all", "worldpop", "mock", "geocode", "osmparks", "roadcal", "osmlayers", "companylists"])
     parser.add_argument("--mock", action="store_true", help="import MOCK DATA from data/mock instead of data/raw")
     arguments = parser.parse_args()
     if arguments.step == "worldpop":
         worldpop.run()
     elif arguments.step == "geocode":
         geocode.run()
+        with SessionLocal() as session:
+            filled, skipped = company_etl.geocode_manual(session)
+        print(f"geocoded {filled} companies")
+        for message in skipped:
+            print(f"WARNING geocode: {message}")
     elif arguments.step == "osmparks":
         osm_parks.run()
+    elif arguments.step == "companylists":
+        company_lists.run()
+    elif arguments.step == "osmlayers":
+        osm_layers.run()
     elif arguments.step == "roadcal":
         road_calibration.run()
     elif arguments.step == "mock":

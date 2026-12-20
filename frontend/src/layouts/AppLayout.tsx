@@ -8,15 +8,13 @@ import { fetchDataSources } from '../services/provinceService'
 
 const allNavItems = [
   { to: '/', label: 'Bản đồ' },
-  { to: '/analytics', label: 'Phân tích' },
-  { to: '/scoring', label: 'Chấm điểm' },
 ]
 
 export default function AppLayout() {
   const { pathname } = useLocation()
   const { status, user, signOut } = useAuth()
   const signedIn = status === 'signed-in'
-  const navItems = signedIn ? allNavItems : allNavItems.slice(0, 1)
+  const navItems = signedIn ? allNavItems : allNavItems
   const [menuOpen, setMenuOpen] = useState(false)
   const fullBleed = pathname === '/'
   const [hasMockData, setHasMockData] = useState(false)
