@@ -73,8 +73,9 @@ One row per commune or ward of the 2025 structure. Only the 95 communes and ward
 | administrative_version | varchar(16) | `2025-07-01` |
 | geometry | geometry(MultiPolygon, 4326) | GiST index `idx_communes_geometry` |
 | gis_area_km2 | numeric(12,2) | Area of the boundary polygon, not a statistical area |
-| population | bigint | Nullable. Null until a verified commune population is loaded. CHECK > 0 when set |
-| population_year | integer | Reference year of `population` |
+| population | bigint | Nullable. Letter 2896/BNV-CQĐP population scale at 31/12/2024 (level B). CHECK > 0 when set |
+| population_year | integer | Reference year of `population` (2024 for the letter 2896/BNV-CQĐP figures) |
+| population_worldpop | bigint | Nullable. WorldPop R2025A estimate kept beside `population` (level C) |
 | population_source_id | integer FK | references `data_sources.id`, ON DELETE RESTRICT, nullable |
 | geometry_source_id | integer FK | references `data_sources.id`, ON DELETE RESTRICT |
 | confidence_level | varchar(1) | Level of `population`. CHECK in `A`, `B`, `C`, `D`. Nullable |

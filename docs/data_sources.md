@@ -103,7 +103,26 @@ Known limitations:
 
 Version check: the units JSON at release v5.2.0 (`62b1abd`) is byte-identical to the pinned file (sha256 `965c9a2a…`). The pin is unchanged. The 9-city flag in that file reflects 2026 changes and is not used.
 
-## 5. Commune population (all communes and wards, level C)
+## 5. Commune population
+
+### 5.1 Primary source: Ministry of Home Affairs letter 2896/BNV-CQĐP (level B)
+
+Since Task 21 the commune population of the 95 Đồng Nai units is the "population scale" of the Ministry of Home Affairs letter 2896/BNV-CQĐP of 27/05/2025, taken from the secondary table on thuvienphapluat.vn (updated 02/07/2026).
+
+| Field | Value |
+|---|---|
+| Source | Letter 2896/BNV-CQĐP (27/05/2025) and the 2025 reorganisation project, as tabulated on thuvienphapluat.vn |
+| File | `data/raw/commune_population/commune_population_cv2896.csv` (95 rows, git-ignored), imported with `confidence_level` B |
+| Reference date | 31/12/2024 (`population_year` 2024) |
+| Definition | Population scale: permanent and temporary residents (Resolution 76/2025/UBTVQH15). It is not the NSO average population |
+| Reconciliation | The 95 values add up to 4,491,408, equal to Resolution 202/2025/QH15; against the NSO 2025 province total 4,493,700 the deviation is 0.05% (`population_reconciliation`, pass) |
+| Limitations | The signed PDF of the letter was not reachable, so the figures rest on a secondary table. Several rows of the same article's 2025 reference column are inconsistent (Biên Hòa and Bình Minh both 86,267) and that column is not used |
+
+### 5.2 Secondary estimate: WorldPop (level C)
+
+WorldPop stays in `communes.population_worldpop` as a reference estimate. Against the letter figures its median deviation per unit is 15.8% (34 units within 10%, 24 above 25%): the 62 communes are 13.1% low in total and the 33 wards 4.4% high, so the province total (-4.1%) hides larger errors per unit. It is not used for display.
+
+Original WorldPop description:
 
 No official per-commune population table was found. The 2025 reorganisation proposals of Bắc Ninh, Hải Phòng and Đồng Nai were searched. Only legal summaries and headline counts were found (Bắc Ninh 99 units, Hải Phòng 114, Đồng Nai 95). A third-party Bắc Ninh table was inconsistent and was not used.
 
@@ -120,7 +139,7 @@ Commune population for all units is a WorldPop estimate (level C, as allowed in 
 | Licence | CC BY 4.0 (attribution shown in the UI) |
 | Limitations | Estimate from a gridded model, not a census count. Reference date and method differ from NSO 2025 |
 
-Reconciliation with the NSO 2025 province total (`data_quality`, check `population_reconciliation`, province 75): the 95 commune values add up to 4,305,832 against 4,493,700 (−4.2%), within the 5% threshold, so the check passes. The Resolution 1662/NQ-UBTVQH15 on the Đồng Nai rearrangement lists the 95 units but gives no per-unit population; the official figures are in project 379/ĐA-CP, which was not obtained. WorldPop is therefore kept and shown with "≈".
+The 95 WorldPop sums add up to 4,305,832 against 4,493,700 (−4.2%). Resolution 1662/NQ-UBTVQH15 lists the 95 units without population.
 
 ## 7. Industrial parks
 
@@ -205,10 +224,11 @@ The final-term brief was changed to one province, Đồng Nai (`province_code` 7
 |-------|-------|--------|-------|-------|
 | Province boundary | `provinces` | MIT boundary dataset (section 1) | A | 1 |
 | Communes and wards | `communes` | MIT boundary dataset (section 4) | A | 95 |
-| Streets and alleys | `roads` | OpenStreetMap, Geofabrik Vietnam extract | C | 164,287 lines |
-| Points of interest | `pois` | OpenStreetMap, Geofabrik Vietnam extract | C | 4,040 (including 36 industrial) |
-| Population by commune | `communes.population` | WorldPop R2025A (section 5) | C | 95 |
-| Companies | `companies` | Dong Nai industrial zone authority lists, plus OpenStreetMap | B and C | 2,459 |
+| Streets and alleys | `roads` | OpenStreetMap, Geofabrik Vietnam extract | C | 163,865 lines (every one inside a commune; 422 clipped segments outside all communes are dropped) |
+| Points of interest | `pois` | OpenStreetMap, Geofabrik Vietnam extract, plus WeMap venues (section 14) | C | 57,722 (4,040 OpenStreetMap and park points, 53,682 WeMap) |
+| Population by commune | `communes.population` | Letter 2896/BNV-CQĐP (section 5.1) | B | 95 |
+| Population estimate by commune | `communes.population_worldpop` | WorldPop R2025A (section 5.2) | C | 95 |
+| Companies | `companies` | Dong Nai industrial zone authority lists, plus OpenStreetMap | B and C | 2,810 (2,459 official lists and OpenStreetMap, 351 directory) |
 
 ### 9.1 Roads and alleys
 
@@ -248,7 +268,7 @@ Company directory (Task 20): `data/raw/dong_nai_companies_directory.json` holds 
 
 ### 9.4 Population by commune
 
-The brief asks for population by commune and ward. The 2025 resolution that rearranged the commune units of Đồng Nai (Nghị quyết 1662/NQ-UBTVQH15, 16/06/2025) lists the 95 units but gives no population or area per unit; the figures sit in Government project 379/ĐA-CP of 09/05/2025, which was not obtained. The map therefore keeps the WorldPop R2025A commune sums (level C, "≈" in the interface). Replacing them with official figures needs the project annex or the provincial statistics office table.
+The brief asks for population by commune and ward. The 2025 resolution that rearranged the commune units of Đồng Nai (Nghị quyết 1662/NQ-UBTVQH15, 16/06/2025) lists the 95 units but gives no population or area per unit; the figures sit in Government project 379/ĐA-CP of 09/05/2025, which was not obtained. Since Task 21 the interface shows the letter 2896/BNV-CQĐP figures (level B, section 5.1). Replacing them with the project annex or the provincial statistics office table would raise them to level A.
 
 ## 10. Spatial analysis methods (Task 19)
 
@@ -321,3 +341,16 @@ Removed in Task 18: the other provinces' parks, housing, rent and worker rows, t
 - **Use.** `/demand`, `/score` and `/sensitivity` use `k` from this table when the request omits `k`, labelled level C ("measured from WeMap road routes"). With no measurement, 1.3 (level D default). A value sent by the user is a level D override. The Scoring screen shows the automatic mode by default.
 - **Files.** `data/raw/wemap_routes/` (one JSON per commune-park pair with `road_m`, not committed), `data/processed/road_ratios.csv` (every pair with straight and road distance and ratio), `data/processed/road_calibration.csv` (per province). The `import` step loads the calibration into `road_calibration` with its own `data_sources` row (confidence C).
 - **Limits.** Routes run from the representative point of the commune, not its boundary, and to the park point, not its gate. The sample covers only communes within 40 km of a park. The API quota and terms for batch use were not checked; the run made about 2,300 requests with a 0.2 s pause and retried 429 and 5xx responses up to three times. A 401 or 403 stops the run.
+
+## 14. WeMap venues added to points of interest (level C)
+
+| Field | Value |
+|---|---|
+| Source | WeMap `geocode-1/search` venues for ten groups of keywords (60 keywords, 27,480 searches), kept in `wemap_pois` (115,026 rows). 31,466 circles still saturated (more than 40 results at the deepest split), so coverage is incomplete |
+| Added to `pois` | 53,682 venues (command `python -m app.etl wemappois`, function `add_missing_pois`) |
+| Rule | The venue is not the same OpenStreetMap object as an existing point (id match, 269 venues), lies inside a commune polygon (nearest commune within 100 m otherwise), has a name that contains a venue word (`NAME_RULES` in `backend/app/etl/wemap_pois.py`), and the name does not look like a person name (a surname from a list of 48, followed by one to three words) |
+| Category | The first matching venue word in the name, groups checked from the most specific (health, education, finance, religion, lodging, public services, transport, industry, food, shops). `subtype` holds the matched word |
+| Left out | About 27,000 named venues without a venue word (for example "Nhà Ông Nghi", "Điểu Diên"), about 19,000 person-like names, venues without a name |
+| Limitations | The group follows the name, so a misleading name gives a wrong group (a shop named after a bank, "Bệnh Xá Công An" under public services). The person-name filter is a heuristic. A sample of 40 added venues showed no clear mismatch. Level C, licence terms of WeMap unverified, underlying records ODbL |
+
+The buffer analysis draws at most 1,000 points of interest and 1,000 companies nearest to the centre; its counts and tables include every point.

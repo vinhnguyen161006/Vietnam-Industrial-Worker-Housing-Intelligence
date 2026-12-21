@@ -76,6 +76,15 @@ def write_communes(gdf: gpd.GeoDataFrame, path: Path = COMMUNE_OUTPUT_PATH) -> N
     gdf.to_file(path, driver="GeoJSON")
 
 
+def merge_commune_population(worldpop: pd.DataFrame, official: pd.DataFrame) -> pd.DataFrame:
+    estimate = worldpop[["commune_code", "population"]].rename(columns={"population": "population_worldpop"})
+    if official.empty:
+        return worldpop.merge(estimate, on="commune_code", how="left")
+    primary = official.merge(estimate, on="commune_code", how="left")
+    rest = worldpop[~worldpop["commune_code"].isin(official["commune_code"])].merge(estimate, on="commune_code", how="left")
+    return pd.concat([primary, rest], ignore_index=True)
+
+
 def load_commune_population(path: Path, known_codes: set[str]) -> pd.DataFrame:
     if not path.exists():
         return pd.DataFrame(columns=POPULATION_COLUMNS)

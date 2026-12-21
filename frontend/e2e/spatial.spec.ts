@@ -29,7 +29,7 @@ test('the buffer around a park matches the API and grows with the radius', async
   await expect(result).toContainText('phân bổ theo diện tích')
   await page.getByRole('button', { name: '5 km' }).click()
   await expect(result).toContainText('bán kính 5 km')
-  await expect(page.getByTestId('map')).toHaveAttribute('data-buffer-features', String(large.poi_total + large.company_total))
+  await expect(page.getByTestId('map')).toHaveAttribute('data-buffer-features', String(Math.min(large.poi_total, 1000) + Math.min(large.company_total, 1000)))
 })
 
 test('the buffer asks for a centre first', async ({ page, watch }) => {

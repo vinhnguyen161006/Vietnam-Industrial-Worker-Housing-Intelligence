@@ -28,7 +28,7 @@ interface Indicator {
 
 const INDICATORS: Indicator[] = [
   { key: 'type', label: 'Loại đơn vị', read: (item) => UNIT_TYPE_LABELS[item.unit_type] ?? item.unit_type, show: (item) => UNIT_TYPE_LABELS[item.unit_type] ?? item.unit_type },
-  { key: 'population', label: 'Dân số (≈)', read: (item) => item.population, show: (item) => formatInteger(item.population) },
+  { key: 'population', label: 'Dân số', read: (item) => item.population, show: (item) => formatInteger(item.population) },
   { key: 'area', label: 'Diện tích (km²)', read: (item) => item.area_km2, show: (item) => formatDecimal(item.area_km2) },
   { key: 'density', label: 'Mật độ (≈ người/km²)', read: (item) => item.density, show: (item) => formatInteger(item.density) },
   { key: 'pois', label: 'Điểm quan tâm', read: (item) => item.poi_total, show: (item) => formatInteger(item.poi_total) },
@@ -84,7 +84,7 @@ export default function ComparePage() {
             <section key={item.commune_code} aria-label={item.commune_name} className="rounded-xl border border-ink-100 bg-white p-4 shadow-card" style={{ borderTopColor: PALETTE[index], borderTopWidth: 4 }}>
               <h2 className="text-base font-semibold text-ink-900">{item.commune_name}</h2>
               <p className="text-xs text-ink-500">{UNIT_TYPE_LABELS[item.unit_type] ?? item.unit_type}</p>
-              <p className="mt-2 text-xl font-semibold tabular-nums">{item.population === null ? '—' : `≈${formatInteger(item.population)}`}</p>
+              <p className="mt-2 text-xl font-semibold tabular-nums">{item.population === null ? '—' : formatInteger(item.population)}</p>
               <p className="text-xs text-ink-500">người · mật độ ≈{formatInteger(item.density)}/km²</p>
               <Link to={`/map?commune=${item.commune_code}`} className="mt-2 inline-block text-xs font-medium text-brand-600 hover:underline">
                 Xem trên bản đồ
@@ -97,7 +97,7 @@ export default function ComparePage() {
         </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <ChartFrame title="Dân số" columns={['Xã, phường', 'Dân số']} rows={items.map((item) => [item.commune_name, formatInteger(item.population)])}>
-            <GroupedBars ariaLabel="So sánh dân số" categories={categories} series={[{ name: 'Dân số (≈)', color: '#2563eb', values: items.map((item) => item.population ?? 0) }]} />
+            <GroupedBars ariaLabel="So sánh dân số" categories={categories} series={[{ name: 'Dân số', color: '#2563eb', values: items.map((item) => item.population ?? 0) }]} />
           </ChartFrame>
           <ChartFrame title="Mật độ dân số" columns={['Xã, phường', 'Mật độ']} rows={items.map((item) => [item.commune_name, formatInteger(item.density)])}>
             <GroupedBars ariaLabel="So sánh mật độ dân số" categories={categories} series={[{ name: 'Mật độ (≈ người/km²)', color: '#0d9488', values: items.map((item) => item.density ?? 0) }]} />
