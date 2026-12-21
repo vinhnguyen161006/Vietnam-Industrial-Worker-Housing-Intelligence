@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -14,15 +15,18 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.etl.geocode import search as nominatim_search
+from app.etl.industry import classify_industry
 from app.etl.osm_layers import province_polygon
 from app.etl.osm_parks import fold, normalise_park_name
-from app.etl.paths import COMPANIES_PATH, OSM_LAYERS_PATH, OSM_PBF_PATH
+from app.etl.paths import COMPANIES_PATH, DIRECTORY_COMPANIES_PATH, OSM_LAYERS_PATH, OSM_PBF_PATH
 from app.models import Company, IndustrialPark
+from app.taxonomy import INDUSTRIES
 
 COMPANY_COLUMNS = ["name", "industry", "address", "park_name", "latitude", "longitude", "location_precision", "source_url", "access_date"]
 REQUIRED_COLUMNS = [column for column in COMPANY_COLUMNS if column != "location_precision"]
 PRECISIONS = {"exact", "address", "park"}
 MATCH_DISTANCE_M = 300.0
+SNAP_TO_COMMUNE_M = 100.0
 METRIC_CRS = "EPSG:3405"
 
 SearchFunction = Callable[[str, tuple[float, float, float, float]], list[dict]]
@@ -135,6 +139,53 @@ OSM_SOURCE = {
 }
 
 
+DIRECTORY_SOURCE = {
+    "source_name": "Dong Nai company directory (yellowpages.vn), coordinates entered by the project team",
+    "publisher": "yellowpages.vn listings, compiled by the project team",
+    "source_url": "https://www.yellowpages.vn",
+    "data_description": "Companies of Đồng Nai with name, address, tax code (when listed) and industry group; the listing page of each row is stored in the row",
+    "statistical_year": 2026,
+    "administrative_version": "2025-07-01",
+    "license": None,
+    "file_format": "JSON (hand-added coords)",
+    "data_status": "derived",
+    "confidence_level": "D",
+    "notes": "Industry is the group of the listing, matched to the platform industry list. Coordinates were typed by the team and are not verified; the licence of the directory has not been checked. A company listed under two groups appears twice",
+}
+
+
+def directory_rows(path: Path, province: BaseGeometry) -> tuple[list[dict], list[str]]:
+    if not path.exists():
+        return [], [f"{path.name} missing"]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    codes = {label: code for code, label in INDUSTRIES}
+    collected = date.fromisoformat(data["ngay_thu_thap"])
+    rows, skipped = [], []
+    for group in data["nhom"]:
+        code = codes.get(group["nganh"])
+        if code is None:
+            skipped.append(f"group {group['nganh']}: not an industry of the platform, {len(group['co_so'])} rows skipped")
+            continue
+        for item in group["co_so"]:
+            lat, lng = item.get("lat"), item.get("lng")
+            if not isinstance(lat, (int, float)) or not isinstance(lng, (int, float)) or not province.covers(Point(lng, lat)):
+                skipped.append(f"{item['ten']}: coordinates missing or outside the province")
+                continue
+            rows.append(
+                {
+                    "name": " ".join(item["ten"].split()),
+                    "industry": group["nganh"],
+                    "industry_code": code,
+                    "address": " ".join(item["dia_chi"].replace(",", ", ").split()) or None,
+                    "tax_code": item.get("ma_so_thue") or None,
+                    "source_url": item["nguon"],
+                    "access_date": collected,
+                    "geometry": from_shape(Point(lng, lat), srid=4326),
+                }
+            )
+    return rows, skipped
+
+
 def park_lookup(session: Session, province_code: str) -> tuple[dict[str, Point], dict[str, str]]:
     rows = session.execute(
         text("SELECT park_code, name, ST_X(location) AS lng, ST_Y(location) AS lat FROM industrial_parks WHERE province_code = :province"),
@@ -184,6 +235,7 @@ def manual_frame(session: Session, path: Path) -> tuple[gpd.GeoDataFrame, list[s
             {
                 "name": row["name"],
                 "industry": row["industry"] or None,
+                "industry_code": classify_industry(row["industry"]),
                 "address": row["address"] or None,
                 "park_code": park_codes.get(normalise_park_name(row["park_name"])) if row["park_name"] else None,
                 "origin": "manual",
@@ -215,17 +267,25 @@ def load_companies(session: Session, manual_path: Path = COMPANIES_PATH, layers_
     collected = date.fromtimestamp(OSM_PBF_PATH.stat().st_mtime)
     osm_source = upsert_source(session, {**OSM_SOURCE, "collection_date": collected})
     manual_source = upsert_source(session, {**MANUAL_SOURCE, "collection_date": date.today()})
-    session.execute(text("DELETE FROM companies"))
+    session.execute(text("DELETE FROM companies WHERE edited_at IS NULL AND origin <> 'admin'"))
+    kept_osm = {int(row.osm_id) for row in session.execute(text("SELECT osm_id FROM companies WHERE osm_id IS NOT NULL"))}
+    kept_names = {(fold(row.name), row.park_code or "") for row in session.execute(text("SELECT name, park_code FROM companies WHERE origin = 'manual'"))}
     rows = []
     for row in merged.itertuples():
         is_manual = row.origin == "manual"
         osm_id = None if pd.isna(row.osm_id) else int(row.osm_id)
+        park_code = getattr(row, "park_code", None) if isinstance(getattr(row, "park_code", None), str) else None
+        if osm_id in kept_osm or (is_manual and (fold(row.name), park_code or "") in kept_names):
+            continue
+        industry_code = row.industry_code if isinstance(getattr(row, "industry_code", None), str) else classify_industry(row.name)
         rows.append(
             {
                 "name": row.name,
                 "industry": row.industry if isinstance(row.industry, str) else None,
+                "industry_code": industry_code,
+                "location_type": "operating_site" if is_manual else "unknown",
                 "address": getattr(row, "address", None) if isinstance(getattr(row, "address", None), str) else None,
-                "park_code": getattr(row, "park_code", None) if isinstance(getattr(row, "park_code", None), str) else None,
+                "park_code": park_code,
                 "origin": row.origin,
                 "osm_type": row.osm_type if isinstance(row.osm_type, str) else None,
                 "osm_id": osm_id,
@@ -239,6 +299,18 @@ def load_companies(session: Session, manual_path: Path = COMPANIES_PATH, layers_
         )
     for start in range(0, len(rows), 2000):
         session.execute(insert(Company), rows[start : start + 2000])
+    directory, directory_skipped = directory_rows(DIRECTORY_COMPANIES_PATH, province_polygon(get_settings().focus_province))
+    for message in directory_skipped:
+        print(f"WARNING companies: {message}")
+    if directory:
+        directory_source = upsert_source(session, {**DIRECTORY_SOURCE, "collection_date": directory[0]["access_date"]})
+        session.execute(
+            insert(Company),
+            [
+                {**row, "location_type": "unknown", "origin": "manual", "location_precision": "exact", "source_id": directory_source, "confidence_level": "D"}
+                for row in directory
+            ],
+        )
     session.execute(
         text(
             "UPDATE companies k SET commune_code = c.commune_code FROM communes c "
@@ -246,4 +318,12 @@ def load_companies(session: Session, manual_path: Path = COMPANIES_PATH, layers_
         ),
         {"province": get_settings().focus_province},
     )
-    return len(rows)
+    session.execute(
+        text(
+            "UPDATE companies k SET commune_code = (SELECT c.commune_code FROM communes c WHERE c.province_code = :province "
+            "AND ST_DWithin(c.geometry::geography, k.geometry::geography, :metres) ORDER BY c.geometry::geography <-> k.geometry::geography LIMIT 1) "
+            "WHERE k.commune_code IS NULL"
+        ),
+        {"province": get_settings().focus_province, "metres": SNAP_TO_COMMUNE_M},
+    )
+    return session.execute(text("SELECT count(*) FROM companies")).scalar_one()

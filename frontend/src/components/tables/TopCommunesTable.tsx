@@ -35,7 +35,7 @@ export default function TopCommunesTable({ items }: TopCommunesTableProps) {
                 <td className="py-1.5 pr-2 tabular-nums text-ink-500">{item.rank}</td>
                 <td className="py-1.5 pr-3">
                   <Link
-                    to={`/?commune=${item.commune_code}`}
+                    to={`/map?commune=${item.commune_code}`}
                     className="font-medium text-brand-700 hover:underline"
                   >
                     {item.commune_name}

@@ -11,7 +11,9 @@ interface ClusterLayerProps<P extends object> {
   data: FeatureCollection<Point, P>
   colorBy: unknown[]
   clusterColor: string
-  renderPopup: (properties: P) => ReactNode
+  individual?: boolean
+  renderPopup?: (properties: P) => ReactNode
+  onSelect?: (properties: P) => void
 }
 
 interface OpenPopup<P> {
@@ -23,21 +25,23 @@ interface ClusterSource {
   getClusterExpansionZoom: (clusterId: number, callback: (error: unknown, zoom: number) => void) => void
 }
 
-export default function ClusterLayer<P extends object>({ layerId, data, colorBy, clusterColor, renderPopup }: ClusterLayerProps<P>) {
+export default function ClusterLayer<P extends object>({ layerId, data, colorBy, clusterColor, individual = false, renderPopup, onSelect }: ClusterLayerProps<P>) {
   const map = useMapInstance()
   const styleVersion = useStyleVersion()
   const [open, setOpen] = useState<OpenPopup<P> | null>(null)
   const dataRef = useRef(data)
+  const selectRef = useRef(onSelect)
 
   useEffect(() => {
     dataRef.current = data
+    selectRef.current = onSelect
   })
 
   useEffect(() => {
     const clusterId = `${layerId}-clusters`
     const pointId = `${layerId}-points`
     const anchor = overlayAnchor(map)
-    map.addSource(layerId, { type: 'geojson', data: dataRef.current, cluster: true, clusterMaxZoom: 14, clusterRadius: 44 })
+    map.addSource(layerId, { type: 'geojson', data: dataRef.current, cluster: !individual, clusterMaxZoom: 12, clusterRadius: 40 })
     map.addLayer(
       {
         id: clusterId,
@@ -46,10 +50,10 @@ export default function ClusterLayer<P extends object>({ layerId, data, colorBy,
         filter: ['has', 'point_count'],
         paint: {
           'circle-color': clusterColor,
-          'circle-opacity': 0.82,
-          'circle-radius': ['step', ['get', 'point_count'], 11, 10, 15, 50, 20, 200, 26],
+          'circle-opacity': 0.92,
+          'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 50, 23, 200, 29],
           'circle-stroke-color': '#ffffff',
-          'circle-stroke-width': 1.5,
+          'circle-stroke-width': 2.5,
         },
       },
       anchor,
@@ -61,16 +65,22 @@ export default function ClusterLayer<P extends object>({ layerId, data, colorBy,
       filter: ['!', ['has', 'point_count']],
       paint: {
         'circle-color': colorBy as never,
-        'circle-radius': 5,
-        'circle-opacity': 0.95,
+        'circle-radius': individual
+          ? ['interpolate', ['linear'], ['zoom'], 8, 6, 11, 8, 14, 12, 17, 16]
+          : ['interpolate', ['linear'], ['zoom'], 9, 7, 12, 9, 14, 11, 17, 14],
+        'circle-opacity': 1,
         'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': 1.2,
+        'circle-stroke-width': 2,
       },
     })
     let popup: WemapPopup | null = null
     function handlePoint(event: LayerEvent) {
       const properties = event.features?.[0]?.properties as P | undefined
       if (!properties) return
+      if (selectRef.current) {
+        selectRef.current(properties)
+        return
+      }
       popup?.remove()
       const element = document.createElement('div')
       popup = new wemapgl.Popup({ closeButton: true, offset: 8, maxWidth: '280px' }).setLngLat(event.lngLat).setDOMContent(element).addTo(map)
@@ -109,11 +119,11 @@ export default function ClusterLayer<P extends object>({ layerId, data, colorBy,
       setContainerAttribute(map, `data-${layerId}-features`, '0')
       removeLayers(map, [pointId, clusterId], layerId)
     }
-  }, [map, layerId, clusterColor, colorBy, styleVersion])
+  }, [map, layerId, clusterColor, colorBy, individual, styleVersion])
 
   useEffect(() => {
     setSourceData(map, layerId, data)
   }, [map, layerId, data, styleVersion])
 
-  return open ? createPortal(renderPopup(open.properties), open.element) : null
+  return open && renderPopup ? createPortal(renderPopup(open.properties), open.element) : null
 }

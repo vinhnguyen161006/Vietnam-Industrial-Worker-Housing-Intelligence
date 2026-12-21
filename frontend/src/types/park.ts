@@ -23,6 +23,15 @@ export interface ParkItem {
   source: SourceRef
 }
 
+export interface PointFeatureCollection {
+  type: 'FeatureCollection'
+  features: {
+    type: 'Feature'
+    properties: Record<string, string | number | null>
+    geometry: { type: 'Point'; coordinates: [number, number] }
+  }[]
+}
+
 export interface Assumption {
   name: string
   label: string
@@ -81,11 +90,27 @@ export interface DemandParams {
   workers?: number
 }
 
-export interface PointFeatureCollection {
-  type: 'FeatureCollection'
-  features: {
-    type: 'Feature'
-    properties: Record<string, string | number | null>
-    geometry: { type: 'Point'; coordinates: [number, number] }
-  }[]
+export interface HousingProjectItem {
+  project_code: string
+  name: string
+  province_code: string
+  commune_code: string | null
+  units: number
+  status: 'planned' | 'under_construction' | 'operating'
+  rent_vnd_month: number | null
+  latitude: number
+  longitude: number
+  notes: string | null
+  confidence_level: string
+  source: SourceRef
+}
+
+export interface RentalPriceItem {
+  province_code: string
+  unit_type: string
+  min_vnd: number
+  max_vnd: number
+  effective_date: string
+  confidence_level: string
+  source: SourceRef
 }

@@ -12,11 +12,11 @@ def require_pois(database_engine):
 
 
 def test_pois_filter_by_category(client):
-    response = client.get(f"{PREFIX}/pois", params={"category": "health", "page_size": 50})
+    response = client.get(f"{PREFIX}/pois", params={"category": "healthcare", "page_size": 50})
     assert response.status_code == 200
     body = response.json()
     assert body["total"] > 0
-    assert {item["category"] for item in body["items"]} == {"health"}
+    assert {item["category"] for item in body["items"]} == {"healthcare"}
     assert {"id", "name", "category", "subtype", "commune_code", "latitude", "longitude"} <= set(body["items"][0])
 
 
@@ -44,10 +44,10 @@ def test_geojson_pois_only_focus_province(client, database_engine):
         ).scalar_one()
     assert len(collection["features"]) == total
     assert outside == 0
-    assert set(collection["features"][0]["properties"]) == {"id", "name", "category", "subtype"}
+    assert set(collection["features"][0]["properties"]) == {"id", "name", "category", "subtype", "commune_code"}
 
 
 def test_geojson_pois_filter_by_category(client):
-    response = client.get(f"{PREFIX}/geojson/pois", params={"category": "finance"})
+    response = client.get(f"{PREFIX}/geojson/pois", params={"category": "financial"})
     assert response.status_code == 200
-    assert {f["properties"]["category"] for f in response.json()["features"]} == {"finance"}
+    assert {f["properties"]["category"] for f in response.json()["features"]} == {"financial"}

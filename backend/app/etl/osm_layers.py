@@ -11,7 +11,9 @@ from sqlalchemy import insert, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.etl.industry import classify_osm_company
 from app.etl.osm_parks import fold, is_park_name
+from app.taxonomy import POI_GROUP_CODES
 from app.models import Poi, Road
 from app.etl.paths import BOUNDARY_OUTPUT_PATH, OSM_LAYERS_PATH, OSM_PBF_PATH
 
@@ -20,7 +22,7 @@ ROADS_SOURCE = {
     "source_name": "OpenStreetMap Vietnam extract (Geofabrik), street network",
     "publisher": "OpenStreetMap contributors via Geofabrik",
     "source_url": "https://download.geofabrik.de/asia/vietnam-latest.osm.pbf",
-    "data_description": "Lines tagged highway, clipped to the focus province and grouped into major, secondary, street and alley",
+    "data_description": "Lines tagged highway, clipped to the focus province and grouped into national, provincial, inter-commune, local and alley classes",
     "statistical_year": 2026,
     "administrative_version": "2025-07-01",
     "license": "ODbL 1.0",
@@ -29,40 +31,43 @@ ROADS_SOURCE = {
     "confidence_level": "C",
     "notes": "Community-mapped; coverage of alleys varies by commune. Lengths are geodesic metres of the clipped geometry",
 }
-POI_CATEGORIES = ("education", "health", "finance", "food", "shopping", "accommodation", "public", "religion", "transport", "leisure")
+POI_CATEGORIES = POI_GROUP_CODES
 COMPANY_OFFICES = {"company", "it", "logistics", "industrial"}
 POI_RULES = (
     ("education", "amenity", {"school", "kindergarten", "college", "university"}),
-    ("health", "amenity", {"hospital", "clinic", "doctors", "pharmacy", "dentist"}),
-    ("finance", "amenity", {"bank", "atm"}),
+    ("healthcare", "amenity", {"hospital", "clinic", "doctors", "pharmacy", "dentist"}),
+    ("financial", "amenity", {"bank", "atm"}),
     ("food", "amenity", {"restaurant", "cafe", "fast_food"}),
-    ("shopping", "shop", None),
-    ("shopping", "amenity", {"marketplace"}),
+    ("commercial", "shop", None),
+    ("commercial", "amenity", {"marketplace"}),
     ("accommodation", "tourism", {"hotel", "guest_house", "motel"}),
-    ("public", "amenity", {"townhall", "police", "post_office", "fire_station"}),
+    ("public_services", "amenity", {"townhall", "police", "post_office", "fire_station"}),
     ("religion", "amenity", {"place_of_worship"}),
-    ("transport", "amenity", {"bus_station", "fuel"}),
-    ("transport", "highway", {"bus_stop"}),
-    ("leisure", "leisure", {"park", "sports_centre", "stadium"}),
-    ("leisure", "tourism", {"attraction"}),
+    ("transportation", "amenity", {"bus_station", "fuel"}),
+    ("transportation", "highway", {"bus_stop"}),
+    ("transportation", "railway", {"station"}),
+    ("transportation", "aeroway", {"aerodrome"}),
+    ("public_services", "leisure", {"park", "sports_centre", "stadium"}),
+    ("public_services", "tourism", {"attraction"}),
 )
-POI_POLYGON_FILTER = "amenity IS NOT NULL OR shop IS NOT NULL OR tourism IS NOT NULL OR leisure IS NOT NULL"
+POI_POLYGON_FILTER = "amenity IS NOT NULL OR shop IS NOT NULL OR tourism IS NOT NULL OR leisure IS NOT NULL OR aeroway IS NOT NULL OR landuse = 'industrial' OR other_tags LIKE '%\"railway\"=>\"station\"%'"
 TAG_PATTERN = re.compile(r'"((?:[^"\\]|\\.)*)"=>"((?:[^"\\]|\\.)*)"')
-ROAD_CLASSES = {
-    "motorway": "major",
-    "trunk": "major",
-    "primary": "major",
-    "secondary": "secondary",
-    "tertiary": "secondary",
-    "residential": "street",
-    "unclassified": "street",
-    "living_street": "street",
+HIGHWAY_CLASSES = {
+    "motorway": "national",
+    "trunk": "national",
+    "primary": "provincial",
+    "secondary": "provincial",
+    "tertiary": "inter_commune",
+    "unclassified": "inter_commune",
+    "residential": "local",
+    "living_street": "local",
     "service": "alley",
     "track": "alley",
     "path": "alley",
     "footway": "alley",
     "pedestrian": "alley",
 }
+REF_CLASSES = (("QL", "national"), ("CT", "national"), ("AH", "national"), ("ĐT", "provincial"), ("DT", "provincial"), ("TL", "provincial"))
 
 
 def parse_other_tags(value: object) -> dict[str, str]:
@@ -71,8 +76,16 @@ def parse_other_tags(value: object) -> dict[str, str]:
     return {key: tag for key, tag in TAG_PATTERN.findall(value)}
 
 
-def road_class(highway: str) -> str | None:
-    return ROAD_CLASSES.get(highway.removesuffix("_link"))
+def road_class(highway: str, ref: str | None = None) -> str | None:
+    base = HIGHWAY_CLASSES.get(highway.removesuffix("_link"))
+    if base is None:
+        return None
+    if isinstance(ref, str) and ref and base != "alley":
+        first = ref.split(";")[0].strip().upper().replace(" ", "")
+        for prefix, level in REF_CLASSES:
+            if first.startswith(prefix):
+                return level
+    return base
 
 
 def poi_category(tags: dict[str, str]) -> tuple[str, str] | None:
@@ -81,6 +94,16 @@ def poi_category(tags: dict[str, str]) -> tuple[str, str] | None:
         if value and (values is None or value in values):
             return category, value
     return None
+
+
+def is_cluster_name(name: object) -> bool:
+    return isinstance(name, str) and fold(name).startswith("cum cong nghiep")
+
+
+def poi_classification(tags: dict[str, str], name: object) -> tuple[str, str] | None:
+    if tags.get("landuse") == "industrial":
+        return ("industrial", "industrial_cluster") if is_cluster_name(name) else None
+    return poi_category(tags)
 
 
 def company_kind(tags: dict[str, str], name: object) -> str | None:
@@ -125,10 +148,11 @@ def extract_roads(pbf: Path, area: BaseGeometry) -> gpd.GeoDataFrame:
         layer="lines",
         where="highway IS NOT NULL",
         mask=area,
-        columns=["osm_id", "name", "highway"],
+        columns=["osm_id", "name", "highway", "other_tags"],
     )
-    lines["road_class"] = lines["highway"].map(road_class)
-    lines = lines[lines["road_class"].notna()]
+    lines["ref"] = lines["other_tags"].map(lambda value: parse_other_tags(value).get("ref")).astype(object)
+    lines["road_class"] = [road_class(highway, ref) for highway, ref in zip(lines["highway"], lines["ref"])]
+    lines = lines[lines["road_class"].notna()].drop(columns="other_tags")
     return clip_lines(lines, area)
 
 
@@ -138,11 +162,11 @@ def merged_tags(row, columns: list[str]) -> dict[str, str]:
 
 
 def extract_pois(pbf: Path, area: BaseGeometry) -> gpd.GeoDataFrame:
-    tag_columns = ["amenity", "shop", "tourism", "leisure", "highway"]
+    tag_columns = ["amenity", "shop", "tourism", "leisure", "highway", "aeroway", "landuse"]
     points = pyogrio.read_dataframe(
         pbf,
         layer="points",
-        where="other_tags LIKE '%amenity%' OR other_tags LIKE '%shop%' OR other_tags LIKE '%tourism%' OR other_tags LIKE '%leisure%' OR highway = 'bus_stop'",
+        where="other_tags LIKE '%amenity%' OR other_tags LIKE '%shop%' OR other_tags LIKE '%tourism%' OR other_tags LIKE '%leisure%' OR other_tags LIKE '%\"railway\"=>\"station\"%' OR other_tags LIKE '%\"aeroway\"=>\"aerodrome\"%' OR highway = 'bus_stop'",
         mask=area,
         columns=["osm_id", "name", "highway", "other_tags"],
     )
@@ -151,14 +175,14 @@ def extract_pois(pbf: Path, area: BaseGeometry) -> gpd.GeoDataFrame:
         layer="multipolygons",
         where=POI_POLYGON_FILTER,
         mask=area,
-        columns=["osm_id", "osm_way_id", "name", "amenity", "shop", "tourism", "leisure", "other_tags"],
+        columns=["osm_id", "osm_way_id", "name", "amenity", "shop", "tourism", "leisure", "aeroway", "landuse", "other_tags"],
     )
     polygons["geometry"] = polygons.geometry.representative_point()
     rows = []
     for frame, kind in ((points, "node"), (polygons, "polygon")):
         columns = [column for column in tag_columns if column in frame.columns]
         for row in frame.itertuples():
-            found = poi_category(merged_tags(row, columns))
+            found = poi_classification(merged_tags(row, columns), row.name)
             if found is None or not area.covers(row.geometry):
                 continue
             if kind == "node":
@@ -205,6 +229,7 @@ def extract_osm_companies(pbf: Path, area: BaseGeometry) -> gpd.GeoDataFrame:
                 {
                     "name": row.name,
                     "industry": None,
+                    "industry_code": classify_osm_company(merged_tags(row, columns), row.name),
                     "origin": "osm",
                     "osm_type": osm_type,
                     "osm_id": int(osm_id),
@@ -237,7 +262,7 @@ POIS_SOURCE = {
     "source_name": "OpenStreetMap Vietnam extract (Geofabrik), points of interest",
     "publisher": "OpenStreetMap contributors via Geofabrik",
     "source_url": "https://download.geofabrik.de/asia/vietnam-latest.osm.pbf",
-    "data_description": "Nodes and polygons tagged amenity, shop, tourism, leisure or highway=bus_stop inside the focus province, grouped into ten categories",
+    "data_description": "Nodes and polygons tagged amenity, shop, tourism, leisure, railway station, aerodrome or highway=bus_stop inside the focus province, plus industrial cluster polygons, grouped into ten categories",
     "statistical_year": 2026,
     "administrative_version": "2025-07-01",
     "license": "ODbL 1.0",
@@ -263,6 +288,7 @@ def load_roads(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
             "name": row.name if isinstance(row.name, str) else None,
             "highway": row.highway,
             "road_class": row.road_class,
+            "ref": row.ref if isinstance(row.ref, str) else None,
             "geometry": from_shape(row.geometry, srid=4326),
             "source_id": source_id,
             "confidence_level": "C",
@@ -282,6 +308,15 @@ def load_roads(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
     return len(rows)
 
 
+PARK_POI_SOURCE_SQL = text(
+    "INSERT INTO pois (park_code, name, category, subtype, geometry, source_id, confidence_level) "
+    "SELECT p.park_code, p.name, 'industrial', 'industrial_park', p.location, p.source_id, p.confidence_level "
+    "FROM industrial_parks p WHERE p.province_code = :province "
+    "AND NOT EXISTS (SELECT 1 FROM pois x WHERE x.park_code = p.park_code)"
+)
+PRESERVED_POIS_SQL = text("DELETE FROM pois WHERE edited_at IS NULL AND (osm_id IS NOT NULL OR park_code IS NOT NULL OR subtype = 'industrial_park')")
+
+
 def load_pois(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
     from app.etl.import_data import upsert_source
 
@@ -290,7 +325,8 @@ def load_pois(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
         return 0
     pois = pyogrio.read_dataframe(path, layer="pois")
     source_id = upsert_source(session, {**POIS_SOURCE, "collection_date": date.fromtimestamp(OSM_PBF_PATH.stat().st_mtime)})
-    session.execute(text("DELETE FROM pois"))
+    session.execute(PRESERVED_POIS_SQL)
+    kept = {(row.osm_type, row.osm_id) for row in session.execute(text("SELECT osm_type, osm_id FROM pois WHERE osm_id IS NOT NULL"))}
     rows = [
         {
             "osm_type": row.osm_type,
@@ -303,9 +339,11 @@ def load_pois(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
             "confidence_level": "C",
         }
         for row in pois.itertuples()
+        if (row.osm_type, int(row.osm_id)) not in kept
     ]
     for start in range(0, len(rows), INSERT_CHUNK):
         session.execute(insert(Poi), rows[start : start + INSERT_CHUNK])
+    session.execute(PARK_POI_SOURCE_SQL, {"province": get_settings().focus_province})
     session.execute(
         text(
             "UPDATE pois p SET commune_code = c.commune_code FROM communes c "
@@ -313,4 +351,4 @@ def load_pois(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
         ),
         {"province": get_settings().focus_province},
     )
-    return len(rows)
+    return session.execute(text("SELECT count(*) FROM pois")).scalar_one()

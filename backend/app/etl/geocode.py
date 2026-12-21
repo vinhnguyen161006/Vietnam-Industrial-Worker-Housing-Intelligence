@@ -12,8 +12,8 @@ import pandas as pd
 from shapely.geometry import Point, shape
 from shapely.geometry.base import BaseGeometry
 
-from app.etl.parks import HOUSING_COLUMNS, PARK_COLUMNS, read_table
-from app.etl.paths import BOUNDARY_OUTPUT_PATH, HOUSING_PATH, NOMINATIM_DIR, PARKS_PATH
+from app.etl.parks import PARK_COLUMNS, read_table
+from app.etl.paths import BOUNDARY_OUTPUT_PATH, NOMINATIM_DIR, PARKS_PATH
 
 ROMAN_TO_ARABIC = {"I": "1", "II": "2", "III": "3", "IV": "4", "V": "5", "VI": "6"}
 PARK_PREFIX = re.compile(r"^(khu công nghiệp|kcn)\s+")
@@ -142,10 +142,7 @@ def load_province_geometries(path: Path = BOUNDARY_OUTPUT_PATH) -> dict[str, Bas
 
 def run() -> None:
     provinces = load_province_geometries()
-    for path, columns, query_of, industrial_only, fill_area in (
-        (PARKS_PATH, PARK_COLUMNS, park_queries, True, True),
-        (HOUSING_PATH, HOUSING_COLUMNS, lambda name: [name], False, False),
-    ):
+    for path, columns, query_of, industrial_only, fill_area in ((PARKS_PATH, PARK_COLUMNS, park_queries, True, True),):
         frame = read_table(path, columns)
         if frame.empty:
             print(f"WARNING geocode: {path.name} missing or empty")

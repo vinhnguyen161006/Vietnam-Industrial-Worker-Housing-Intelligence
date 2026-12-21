@@ -111,3 +111,24 @@ def test_snap_to_osm_upgrades_park_rows_with_same_name_only():
     assert alpha["location_precision"] == "exact" and alpha["osm_id"] == 7
     assert snapped.iloc[1].geometry.equals(Point(106.9, 10.95)) and snapped.iloc[1]["location_precision"] == "park"
     assert snapped.iloc[2].geometry.equals(Point(106.9, 10.95))
+
+
+def test_directory_rows_use_group_as_industry_and_skip_outside_points(tmp_path):
+    import json
+
+    from app.etl.companies import directory_rows
+
+    province = box(106.0, 10.0, 107.0, 11.0)
+    item = {"ten": "A  B", "dia_chi": "1 X,Đồng Nai", "ma_so_thue": "", "nguon": "https://example.test/a", "lat": 10.5, "lng": 106.5}
+    data = {
+        "ngay_thu_thap": "2026-12-21",
+        "nhom": [
+            {"nganh": "Xây dựng", "co_so": [item, {**item, "ten": "Out", "lat": 20.0}]},
+            {"nganh": "Không có", "co_so": [item]},
+        ],
+    }
+    path = tmp_path / "d.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    rows, skipped = directory_rows(path, province)
+    assert [(row["name"], row["industry_code"], row["tax_code"]) for row in rows] == [("A B", "construction", None)]
+    assert len(skipped) == 2

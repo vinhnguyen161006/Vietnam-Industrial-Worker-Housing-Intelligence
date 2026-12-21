@@ -1,9 +1,14 @@
 import type { Page } from '../types/common'
-import type { DemandParams, DemandResponse, ParkItem, PointFeatureCollection } from '../types/park'
+import type { DemandParams, DemandResponse, HousingProjectItem, ParkItem, PointFeatureCollection, RentalPriceItem } from '../types/park'
 import { api } from './api'
 
 export async function fetchParks(province: string): Promise<Page<ParkItem>> {
   const response = await api.get<Page<ParkItem>>('/parks', { params: { province, page_size: 500 } })
+  return response.data
+}
+
+export async function fetchParkGeoJson(province: string): Promise<PointFeatureCollection> {
+  const response = await api.get<PointFeatureCollection>('/geojson/parks', { params: { province } })
   return response.data
 }
 
@@ -12,8 +17,18 @@ export async function fetchDemand(params: DemandParams): Promise<DemandResponse>
   return response.data
 }
 
-export async function fetchParkGeoJson(province: string): Promise<PointFeatureCollection> {
-  const response = await api.get<PointFeatureCollection>('/geojson/parks', { params: { province } })
+export async function fetchHousingProjects(province: string): Promise<Page<HousingProjectItem>> {
+  const response = await api.get<Page<HousingProjectItem>>('/housing-projects', { params: { province, page_size: 500 } })
+  return response.data
+}
+
+export async function fetchRentalPrices(province: string): Promise<Page<RentalPriceItem>> {
+  const response = await api.get<Page<RentalPriceItem>>('/rental-prices', { params: { province, page_size: 100 } })
+  return response.data
+}
+
+export async function fetchHousingGeoJson(province: string): Promise<PointFeatureCollection> {
+  const response = await api.get<PointFeatureCollection>('/geojson/housing', { params: { province } })
   return response.data
 }
 

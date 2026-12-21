@@ -436,3 +436,46 @@ Open
 - [ ] The real Google sign-in flow was not run; e2e specs mint the token.
 - [ ] Sections 1 to 3 and 6 of `docs/data_sources.md` still describe the national raw files that `transform` reads.
 - [ ] Park polygon boundary, a housing project list beyond two entries and official commune population are still missing (see Task 17 open items).
+
+## Task 19: Dong Nai Market Intelligence platform (branch feature/market-intelligence, uncommitted after checkpoint 049afa6)
+
+The user supplied a new SRS ("Dong Nai Market Intelligence v1.0") and asked to rebuild the system. Decisions (user, 2026-12-21): Vietnamese interface with English code, API and docs; remove the worker-housing model completely; build all four phases including administrator data management; every page public, Google sign-in gates only `/admin/data` (emails in `ADMIN_EMAILS`).
+
+Done
+- [x] Housing model removed (demand, scoring, route, calibration, housing, rent and worker tables). Migration `0011_drop_housing`.
+- [x] Data model: `0012_categories` (ten point of interest groups, ten industries, audit columns), `0013_company_fields` (industry code, location type, tax code), `0014_road_classes` (five road classes, `ref`, import history columns). Keyword industry classification in `etl/industry.py`. Import keeps administrator edits.
+- [x] API: `/search`, `/map/layers`, filters and detail on `/pois` and `/companies`, `/roads/{id}`, `/communes/{code}/statistics`, `/analytics/*` (overview, population, poi, business, compare), `/spatial/*` (buffer, density, market-gap), `/datasets*` (catalog, quality, history), `POST /datasets/import` (raw body, no multipart dependency), PATCH, DELETE and verify for administrators. Removed `/market/summary` and `/communes/{code}/market`.
+- [x] Frontend: collapsible navy sidebar, nine pages (dashboard, map, population, points of interest, business, compare, spatial analysis, data sources, admin), shared `DataTable`, filters kept in the URL, `@fontsource-variable/inter`.
+- [x] Tests: backend `pytest` 259 passed, `alembic check` clean, `npm run build` clean, Playwright desktop and mobile specs per page.
+- [x] Docs: `README.md`, `CLAUDE.md`, `docs/api.md`, `docs/architecture.md`, `docs/database.md`, `docs/data_sources.md` (sections 10 to 12), `docs/demo_script.md`, `data/README.md`.
+
+Open
+- [ ] No commune label toggle on the map.
+- [ ] Multi-select uses a checkbox and an "add to compare" button, not shift-click.
+- [ ] An administrator-edited industrial park point loses its `park_code` link on reimport.
+- [ ] Only one population year (2025) exists.
+- [ ] The administrator commit and edit flows are covered by backend tests, not by browser e2e (the e2e only previews).
+- [ ] Company points from the official lists still sit at the park; no tax code or address source.
+- [ ] `docs/screenshots/` is out of date.
+
+## Task 20: worker housing extension and larger map markers (branch feature/housing-extension, uncommitted, created from the uncommitted Task 19 state)
+
+The user asked (2026-12-21) to enlarge the map points that were too small to see and to restore the worker housing model and the old analyses as an extension.
+
+Done
+- [x] Markers: individual points use a zoom-scaled radius (7 px at zoom 9 up to 14 px at zoom 17) with a 2 px white outline, clusters are larger (14 to 29 px) and split from zoom 13 (`clusterMaxZoom` 12, radius 40), the legend swatches are 14 px. A count label on the clusters was tried and dropped: it needs the WeMap glyph server and could not be verified in the test browser, and a failed glyph request blanks the whole layer.
+- [x] Migration `0016_housing_extension` recreates `housing_projects`, `rental_prices`, `province_workers`, `road_calibration` and `commune_access` (taken from the `0011` downgrade). Models, `etl/housing.py` (loaders, upserts, `commune_access`, quality checks `housing_missing_location` and `housing_inside_province`), ETL steps `housing` and `roadcal`; `import` runs `housing` for the focus province.
+- [x] Loaded for Đồng Nai: 2 housing projects, 1 rent band, 1 worker total (730,000, level C), 1 road calibration row (k 1.489), 2,868 commune to park distances.
+- [x] API: `/demand`, `POST /score`, `POST /sensitivity`, `/communes/{code}/breakdown`, `/communes/{code}/nearest-park`, `/housing-projects`, `/rental-prices`, `/province-workers`, `/geojson/housing` (new `api/v1/housing.py`, `services/housing_service.py`, `schemas/housing.py`).
+- [x] Frontend: sidebar group "Mở rộng" with `/extension/housing` (KPIs, park supply and gap, top gap communes, criteria contribution, score histogram, housing projects, rent band, assumptions) and `/extension/scoring` (presets, weights, scenario sliders, measured or manual `k`, sensitivity). Map: housing project layer (`?ext=housing`) and a housing gap fill (`?mode=gap`).
+- [x] Tests: backend `pytest` 343 passed; `alembic check` clean; `npx tsc -b` and `npm run build` pass; Playwright desktop and mobile 100 passed, 1 skipped.
+- [x] Docs: `CLAUDE.md`, `README.md`, `data/README.md`, `docs/api.md`, `docs/architecture.md`, `docs/database.md`, `docs/data_sources.md` section 13.
+
+- [x] Map filters (2026-12-21): `groups` and `industries` default to empty (no point of interest or company shown) and a chosen filter shows every point individually (`ClusterLayer` prop `individual`: no clustering, radius 6 px at zoom 8 up to 16 px at zoom 17). Points that share one coordinate (most companies sit at their park) are spread on a 30 m sunflower spiral for display only (`utils/spreadPoints.ts`); CSV export keeps the real coordinates. Layer panel: filters first, a count line, "Chọn tất cả" and "Bỏ chọn". e2e `map.spec.ts` updated; `waitForMap` timeout raised to 20 s because the map page can wait on the API behind earlier requests.
+
+Open
+- [ ] The cluster count label is not shown (see above). A cluster is one colour for all groups.
+- [ ] The housing project list has two entries and the rent band one row; the worker total is a union member count, a lower bound. The out-of-province share is the level D default 0.72.
+- [ ] `roadcal` needs `WEMAP_ACCESS_TOKEN` in `backend/.env`, which is empty here; the cached routes and `processed/road_calibration.csv` were reused.
+- [ ] The browser check of the map used a blank basemap, because the WeMap style could not be loaded in the headless test browser.
+
