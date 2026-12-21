@@ -1,0 +1,369 @@
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
+import json
+import math
+import threading
+import time
+from pathlib import Path
+
+import geopandas as gpd
+import pandas as pd
+import requests
+from geoalchemy2.shape import from_shape
+from shapely.geometry import Point
+from shapely.geometry.base import BaseGeometry
+from sqlalchemy import delete, insert, text
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.database.session import SessionLocal
+from app.etl.import_data import upsert_source
+from app.etl.osm_layers import province_polygon
+from app.etl.paths import WEMAP_CACHE_DIR, WEMAP_COMPARE_PATH, WEMAP_POIS_PATH
+from app.models import WemapPoi
+
+SEARCH_URL = "https://apis.wemap.asia/geocode-1/search"
+PAGE_LIMIT = 40
+RADIUS_KM = 5.0
+SPACING_KM = 6.0
+MAX_SPLIT_DEPTH = 2
+SPLIT_RADIUS_RATIO = 0.75
+REQUEST_PAUSE_SECONDS = 0.05
+MAX_WORKERS = 8
+MAX_ATTEMPTS = 6
+RETRY_STATUS = (429, 500, 502, 503, 504)
+MATCH_METRES = 50
+DEGREES_PER_METRE = 1 / 85000
+METRIC_CRS = 3405
+KM_PER_DEGREE_LAT = 111.0
+INSERT_CHUNK = 5000
+NAME_LIMIT = 255
+PROGRESS_EVERY = 100
+KEYWORDS = {
+    "education": ("trường học", "trường mầm non", "trường tiểu học", "trường trung học", "đại học", "trung tâm đào tạo"),
+    "healthcare": ("bệnh viện", "phòng khám", "nhà thuốc", "trạm y tế"),
+    "financial": ("ngân hàng", "cây ATM"),
+    "food": ("nhà hàng", "quán cà phê", "quán ăn"),
+    "commercial": ("siêu thị", "cửa hàng tiện lợi", "chợ", "trung tâm thương mại"),
+    "accommodation": ("khách sạn", "nhà nghỉ"),
+    "public_services": ("ủy ban nhân dân", "công an", "bưu điện", "kho bạc"),
+    "religion": ("chùa", "nhà thờ", "đình"),
+    "transportation": ("bến xe", "cây xăng", "nhà ga"),
+    "industrial": ("nhà máy", "khu công nghiệp"),
+}
+WEMAP_SOURCE = {
+    "source_name": "WeMap geocode-1 search (venues), comparison only",
+    "publisher": "WeMap (apis.wemap.asia); venue records carry OpenStreetMap source ids",
+    "source_url": SEARCH_URL,
+    "data_description": "Venues returned by keyword searches over overlapping circles covering the focus province; kept apart from the OpenStreetMap points of interest for comparison",
+    "statistical_year": 2026,
+    "administrative_version": "2025-07-01",
+    "license": "Unverified WeMap terms; underlying records ODbL (OSM)",
+    "file_format": "JSON, CSV",
+    "data_status": "derived",
+    "confidence_level": "C",
+    "notes": "Search returns at most 40 results per request; saturated circles are split into quarters up to two levels. Category comes from the keyword that found the venue",
+}
+
+
+SURNAME_KEYWORDS = ("đình",)
+WEMAP_POI_SOURCE = {
+    "source_name": "WeMap venues added to points of interest (not within 50 m of another point)",
+    "publisher": "WeMap (apis.wemap.asia); venue records carry OpenStreetMap source ids",
+    "source_url": SEARCH_URL,
+    "data_description": "WeMap venues whose name contains a category keyword and that lie more than 50 m from every other point of interest in the focus province; surname keywords excluded",
+    "statistical_year": 2026,
+    "administrative_version": "2025-07-01",
+    "license": "Unverified WeMap terms; underlying records ODbL (OSM)",
+    "file_format": "JSON, CSV",
+    "data_status": "derived",
+    "confidence_level": "C",
+    "notes": "OpenStreetMap ids are not stored; match to wemap_pois by location. Category and subtype come from the longest category keyword found in the venue name; venues without one are not added",
+}
+WEMAP_POI_SOURCE_LIKE = "WeMap venues added%"
+def name_keywords() -> list[tuple[str, str]]:
+    pairs = [(keyword.lower(), category) for category, keywords in KEYWORDS.items() for keyword in keywords if keyword not in SURNAME_KEYWORDS]
+    return sorted(pairs, key=lambda pair: len(pair[0]), reverse=True)
+
+
+def classify_sql(pairs: list[tuple[str, str]]) -> tuple[str, dict]:
+    parameters = {}
+    category_cases = []
+    keyword_cases = []
+    for index, (keyword, category) in enumerate(pairs):
+        parameters[f"k{index}"] = keyword
+        parameters[f"c{index}"] = category
+        condition = f"WHEN position(:k{index} in lower(coalesce(w.name, ''))) > 0"
+        category_cases.append(f"{condition} THEN :c{index}")
+        keyword_cases.append(f"{condition} THEN :k{index}")
+    sql = (
+        "WITH classified AS (SELECT w.name, w.geometry, "
+        f"CASE {' '.join(category_cases)} END AS category, "
+        f"CASE {' '.join(keyword_cases)} END AS keyword FROM wemap_pois w) "
+        "INSERT INTO pois (name, category, subtype, geometry, source_id, confidence_level) "
+        "SELECT c.name, c.category, c.keyword, c.geometry, :source_id, 'C' FROM classified c "
+        "WHERE c.category IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM pois p WHERE p.source_id <> :source_id "
+        "AND ST_DWithin(p.geometry, c.geometry, :degrees) AND ST_DWithin(p.geometry::geography, c.geometry::geography, :metres))"
+    )
+    return sql, parameters
+
+
+def add_missing_pois(session: Session) -> int:
+    session.execute(text("DELETE FROM pois WHERE source_id IN (SELECT id FROM data_sources WHERE source_name LIKE :pattern)"), {"pattern": WEMAP_POI_SOURCE_LIKE})
+    session.execute(text("DELETE FROM data_sources WHERE source_name LIKE :pattern"), {"pattern": WEMAP_POI_SOURCE_LIKE})
+    source_id = upsert_source(session, WEMAP_POI_SOURCE)
+    sql, parameters = classify_sql(name_keywords())
+    parameters.update({"source_id": source_id, "degrees": MATCH_METRES * DEGREES_PER_METRE, "metres": MATCH_METRES})
+    inserted = session.execute(text(sql), parameters).rowcount
+    session.execute(
+        text(
+            "UPDATE pois p SET commune_code = c.commune_code FROM communes c "
+            "WHERE p.source_id = :source_id AND c.province_code = :province AND ST_Contains(c.geometry, p.geometry)"
+        ),
+        {"source_id": source_id, "province": get_settings().focus_province},
+    )
+    return inserted
+
+
+def keyword_jobs() -> list[tuple[str, str]]:
+    return [(category, keyword) for category, keywords in KEYWORDS.items() for keyword in keywords]
+
+
+def grid_centers(polygon: BaseGeometry) -> list[tuple[float, float]]:
+    metric = gpd.GeoSeries([polygon], crs=4326).to_crs(METRIC_CRS).iloc[0]
+    minx, miny, maxx, maxy = metric.bounds
+    step = SPACING_KM * 1000
+    radius = RADIUS_KM * 1000
+    columns = math.ceil((maxx - minx) / step) + 1
+    rows = math.ceil((maxy - miny) / step) + 1
+    points = [Point(minx + i * step, miny + j * step) for i in range(columns) for j in range(rows)]
+    inside = [point for point in points if point.distance(metric) <= radius]
+    centers = gpd.GeoSeries(inside, crs=METRIC_CRS).to_crs(4326)
+    return [(point.y, point.x) for point in centers]
+
+
+def split(lat: float, lon: float, radius: float, depth: int) -> list[tuple[float, float, float, int]]:
+    offset = radius / 2
+    dlat = offset / KM_PER_DEGREE_LAT
+    dlon = offset / (KM_PER_DEGREE_LAT * math.cos(math.radians(lat)))
+    child_radius = radius * SPLIT_RADIUS_RATIO
+    return [(lat + sy * dlat, lon + sx * dlon, child_radius, depth) for sx in (-1, 1) for sy in (-1, 1)]
+
+
+def cache_path(cache_dir: Path, keyword: str, lat: float, lon: float, radius: float) -> Path:
+    key = json.dumps([keyword, round(lat, 6), round(lon, 6), radius], ensure_ascii=False)
+    return cache_dir / f"{hashlib.sha1(key.encode()).hexdigest()}.json"
+
+
+_thread_local = threading.local()
+
+
+def _http_session() -> requests.Session:
+    session = getattr(_thread_local, "session", None)
+    if session is None:
+        session = requests.Session()
+        _thread_local.session = session
+    return session
+
+
+def request_features(params: dict, session: requests.Session | None = None) -> list[dict]:
+    client = session or _http_session()
+    for attempt in range(MAX_ATTEMPTS):
+        try:
+            response = client.get(SEARCH_URL, params=params, timeout=60)
+        except requests.RequestException:
+            if attempt == MAX_ATTEMPTS - 1:
+                raise
+            time.sleep(2**attempt)
+            continue
+        if response.status_code == 200:
+            body = response.json()
+            if "features" not in body:
+                raise RuntimeError(f"WeMap response without features: {body.get('Message')}")
+            return body["features"]
+        if response.status_code not in RETRY_STATUS or attempt == MAX_ATTEMPTS - 1:
+            raise RuntimeError(f"WeMap returned HTTP {response.status_code} for keyword {params['text']!r}")
+        time.sleep(2**attempt)
+    raise RuntimeError("unreachable")
+
+
+def fetch_features(keyword: str, lat: float, lon: float, radius: float, token: str, cache_dir: Path) -> list[dict]:
+    path = cache_path(cache_dir, keyword, lat, lon, radius)
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    params = {
+        "text": keyword,
+        "size": PAGE_LIMIT,
+        "boundary.circle.lat": lat,
+        "boundary.circle.lon": lon,
+        "boundary.circle.radius": radius,
+        "key": token,
+    }
+    features = request_features(params)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_name(f"{path.name}.{threading.get_ident()}.tmp")
+    tmp_path.write_text(json.dumps(features, ensure_ascii=False), encoding="utf-8")
+    tmp_path.replace(path)
+    time.sleep(REQUEST_PAUSE_SECONDS)
+    return features
+
+
+def to_row(feature: dict, category: str, keyword: str, polygon: BaseGeometry) -> dict | None:
+    properties = feature.get("properties", {})
+    wemap_id = properties.get("gid")
+    if properties.get("layer") != "venue" or not wemap_id:
+        return None
+    lon, lat = feature["geometry"]["coordinates"]
+    if not polygon.contains(Point(lon, lat)):
+        return None
+    return {
+        "wemap_id": wemap_id,
+        "name": properties.get("name"),
+        "label": properties.get("label"),
+        "category": category,
+        "keyword": keyword,
+        "lon": lon,
+        "lat": lat,
+    }
+
+
+def build_frame(rows: list[dict]) -> pd.DataFrame:
+    frame = pd.DataFrame(rows, columns=["wemap_id", "name", "label", "category", "keyword", "lon", "lat"])
+    return frame.drop_duplicates(subset="wemap_id", keep="first").reset_index(drop=True)
+
+
+def _sweep_cell(
+    category: str,
+    keyword: str,
+    lat: float,
+    lon: float,
+    polygon: BaseGeometry,
+    token: str,
+    cache_dir: Path,
+) -> tuple[list[dict], int]:
+    cell_rows: list[dict] = []
+    cell_saturated = 0
+    stack = [(lat, lon, RADIUS_KM, 0)]
+    while stack:
+        cell_lat, cell_lon, radius, depth = stack.pop()
+        features = fetch_features(keyword, cell_lat, cell_lon, radius, token, cache_dir)
+        if len(features) >= PAGE_LIMIT and depth < MAX_SPLIT_DEPTH:
+            stack.extend(split(cell_lat, cell_lon, radius, depth + 1))
+            continue
+        if len(features) >= PAGE_LIMIT:
+            cell_saturated += 1
+        for feature in features:
+            row = to_row(feature, category, keyword, polygon)
+            if row:
+                cell_rows.append(row)
+    return cell_rows, cell_saturated
+
+
+def sweep(province: str, token: str, cache_dir: Path = WEMAP_CACHE_DIR, max_workers: int = MAX_WORKERS) -> tuple[pd.DataFrame, int]:
+    polygon = province_polygon(province)
+    centers = grid_centers(polygon)
+    jobs = keyword_jobs()
+    tasks = [(category, keyword, lat, lon) for category, keyword in jobs for lat, lon in centers]
+    total = len(tasks)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    results: list[tuple[list[dict], int] | None] = [None] * total
+    done = 0
+    total_rows = 0
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        future_to_index = {
+            executor.submit(_sweep_cell, category, keyword, lat, lon, polygon, token, cache_dir): index
+            for index, (category, keyword, lat, lon) in enumerate(tasks)
+        }
+        for future in as_completed(future_to_index):
+            index = future_to_index[future]
+            cell_rows, cell_saturated = future.result()
+            results[index] = (cell_rows, cell_saturated)
+            done += 1
+            total_rows += len(cell_rows)
+            if done % PROGRESS_EVERY == 0 or done == total:
+                print(f"wemap sweep {done}/{total} searches, {total_rows} venue rows so far")
+    rows: list[dict] = []
+    saturated = 0
+    for cell_rows, cell_saturated in results:
+        rows.extend(cell_rows)
+        saturated += cell_saturated
+    return build_frame(rows), saturated
+
+
+def clipped(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    return value[:NAME_LIMIT]
+
+
+def load_wemap_pois(session: Session, frame: pd.DataFrame) -> int:
+    source_id = upsert_source(session, WEMAP_SOURCE)
+    longer = int(frame["name"].fillna("").str.len().gt(NAME_LIMIT).sum() + frame["label"].fillna("").str.len().gt(NAME_LIMIT).sum())
+    if longer:
+        print(f"WARNING load: {longer} name or label values longer than {NAME_LIMIT} characters were cut")
+    session.execute(delete(WemapPoi))
+    rows = [
+        {
+            "wemap_id": row.wemap_id,
+            "name": clipped(row.name),
+            "label": clipped(row.label),
+            "category": row.category,
+            "keyword": row.keyword,
+            "geometry": from_shape(Point(row.lon, row.lat), srid=4326),
+            "source_id": source_id,
+            "confidence_level": "C",
+        }
+        for row in frame.itertuples()
+    ]
+    for start in range(0, len(rows), INSERT_CHUNK):
+        session.execute(insert(WemapPoi), rows[start : start + INSERT_CHUNK])
+    return len(rows)
+
+
+COMPARE_WEMAP_SQL = text(
+    "SELECT w.category, count(*) AS wemap_total, "
+    "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM pois p WHERE ST_DWithin(p.geometry, w.geometry, :degrees) "
+    "AND ST_DWithin(p.geometry::geography, w.geometry::geography, :metres))) AS wemap_matched "
+    "FROM wemap_pois w GROUP BY w.category"
+)
+COMPARE_OSM_SQL = text(
+    "SELECT p.category, count(*) AS osm_total, "
+    "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM wemap_pois w WHERE ST_DWithin(w.geometry, p.geometry, :degrees) "
+    "AND ST_DWithin(w.geometry::geography, p.geometry::geography, :metres))) AS osm_matched "
+    "FROM pois p GROUP BY p.category"
+)
+
+
+def compare(session: Session) -> pd.DataFrame:
+    parameters = {"degrees": MATCH_METRES * DEGREES_PER_METRE, "metres": MATCH_METRES}
+    wemap = pd.DataFrame(session.execute(COMPARE_WEMAP_SQL, parameters).mappings().all(), columns=["category", "wemap_total", "wemap_matched"])
+    osm = pd.DataFrame(session.execute(COMPARE_OSM_SQL, parameters).mappings().all(), columns=["category", "osm_total", "osm_matched"])
+    table = wemap.merge(osm, on="category", how="outer").fillna(0)
+    for column in ("wemap_total", "wemap_matched", "osm_total", "osm_matched"):
+        table[column] = table[column].astype(int)
+    return table.sort_values("category").reset_index(drop=True)
+
+
+def run() -> None:
+    settings = get_settings()
+    if not settings.wemap_access_token:
+        raise RuntimeError("WEMAP_ACCESS_TOKEN is not set in backend/.env")
+    frame, saturated = sweep(settings.focus_province, settings.wemap_access_token)
+    WEMAP_POIS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(WEMAP_POIS_PATH, index=False, encoding="utf-8")
+    print(f"wrote {len(frame)} WeMap venues to {WEMAP_POIS_PATH}; {saturated} circles still saturated at the split limit")
+    with SessionLocal() as session:
+        loaded = load_wemap_pois(session, frame)
+        added = add_missing_pois(session)
+        session.commit()
+    print(f"loaded {loaded} WeMap venues into wemap_pois")
+    print(f"added {added} WeMap venues to points of interest")
+
+
+def run_compare() -> None:
+    with SessionLocal() as session:
+        table = compare(session)
+    table.to_csv(WEMAP_COMPARE_PATH, index=False, encoding="utf-8")
+    print(table.to_string(index=False))
+    print(f"wrote comparison to {WEMAP_COMPARE_PATH}")

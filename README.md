@@ -1,16 +1,20 @@
 # VIWHI: Vietnam Industrial Worker Housing Intelligence
 
-A GIS-based market research tool for Đồng Nai province (2025 structure, 95 communes and wards). It draws six layers on a WeMap map: the province boundary, communes and wards, streets and alleys, points of interest, population by commune, and companies with coordinates. Around the industrial parks it also estimates worker housing demand and scores every commune and ward. Estimates are marked "≈".
+A geospatial market research platform for Đồng Nai province (2025 structure, 95 communes and wards). It combines six layers on a WeMap map: the province boundary, communes and wards, streets and alleys, points of interest, population by commune (WorldPop, estimated) and companies with coordinates. It answers questions about population, services, businesses and market gaps, and it keeps every figure traceable to a source. Estimates are marked "≈".
 
-The commune score is a preliminary market screening score. It is not an investment feasibility assessment.
+The interface is in Vietnamese and every page is public. A sidebar holds nine pages and an extension group:
 
-The interface is in Vietnamese. After Google sign-in it has three tabs; a signed-out visitor sees only the bare map:
+- **Tổng quan** (`/dashboard`): KPI cards that link to the analysis pages, a small map, top 10 communes by population or density, point of interest and industry structure, and computed insights.
+- **Bản đồ** (`/map`): the map explorer with a layer panel (boundaries, roads in five classes, ten point of interest groups, population or density, companies by industry; nothing is selected by default and a chosen filter shows each point individually), a details panel for a commune, point, company or road, multi-select of communes, and CSV export.
+- **Dân số** (`/analytics/population`), **Điểm quan tâm** (`/analytics/poi`), **Doanh nghiệp** (`/analytics/business`): filters, KPIs, charts with a table view, a per-commune matrix and a directory.
+- **So sánh khu vực** (`/compare`): two to four communes side by side with computed insights and CSV export.
+- **Phân tích không gian** (`/spatial-analysis`): buffer analysis (1, 3, 5 or 10 km), density and a market gap score with adjustable weights.
+- **Nguồn dữ liệu** (`/data-sources`): datasets, sources, update dates, quality indicators and import history.
+- **Quản lý dữ liệu** (`/admin/data`): Google sign-in with an email listed in `ADMIN_EMAILS`. Import with preview and validation, edit, delete and verify records.
 
-- **Bản đồ** (`/`): a full-screen WeMap map with a search box for the communes of Đồng Nai (accent-insensitive, so "bien hoa" finds Biên Hòa), layers for roads, points of interest by category, companies and parks, a population or density colouring of the communes, a floating panel with the market profile of the province or the selected commune, and a 3D toggle.
-- **Phân tích** (`/analytics`): KPI cards, supply against gap per park, top communes by gap, points of interest by category, road length by class, density histogram, top communes table and score distributions. Every chart has a table view.
-- **Chấm điểm** (`/scoring`): the three communes to look at first, weight presets and sliders, collapsed scenario assumptions, a ranking of the 95 communes, and a commune detail with a criteria radar, a plain-language explanation and a sensitivity chart.
+- **Mở rộng** (extension group, Task 20): **Nhà ở công nhân** (`/extension/housing`) shows the worker housing demand, supply and gap per park and commune, the housing projects, the rent band and the model assumptions; **Chấm điểm vị trí** (`/extension/scoring`) ranks the 95 communes and wards with adjustable weights, scenario sliders and a sensitivity check. The map has an optional housing project layer and a housing gap fill. The model was removed in Task 19 and restored as an extension in Task 20. All figures are screening estimates.
 
-Other paths show a not-found page. Before Task 18 the app covered all 34 provinces; that code, data and the province screening score were removed.
+Other paths show a not-found page.
 
 The interface keeps text to a minimum: one attribution line in the map corner, estimates prefixed with "≈", and confidence levels kept in the database but not shown. Sources, levels and estimation methods are in `docs/data_sources.md`. The design tokens are in `frontend/src/index.css`, and the product context is in `PRODUCT.md`.
 
@@ -66,7 +70,7 @@ Run each step from the repository root unless a step says otherwise.
 
    `osmparks` downloads the OpenStreetMap Vietnam extract from Geofabrik (about 340 MB, once) and writes the industrial parks to `data/raw/industrial_parks_osm.csv`. `osmlayers` clips roads, points of interest and company features to Đồng Nai. `companylists` turns the two official project spreadsheets in `data/raw/dnieza/` into `data/raw/dong_nai_companies.csv`.
 
-   `geocode` fills missing park and housing coordinates (and park areas) from OpenStreetMap through Nominatim, about one request per second. Responses are cached under `data/raw/nominatim/`, so a second run needs no network. Set `NOMINATIM_USER_AGENT` to identify your client if you run it often.
+   `geocode` fills missing park coordinates (and park areas) from OpenStreetMap through Nominatim, about one request per second. Responses are cached under `data/raw/nominatim/`, so a second run needs no network. Set `NOMINATIM_USER_AGENT` to identify your client if you run it often.
 
 5. Start the API on port **8010**. Keep this terminal open. Swagger UI is at http://localhost:8010/docs:
 
@@ -95,7 +99,7 @@ Nothing under `data/` is committed. A fresh clone has only `data/README.md`. Bef
 | `resolution_202_2025_province_area.csv` | Hand transcription of Resolution 202/2025/QH15. Copy it from the project owner. Only `tests/test_resolution_202.py` needs it |
 | `dong_nai_companies.csv`, `dnieza/` | Written by `companylists` from the two official spreadsheets saved in `dnieza/` |
 | `osm/vietnam-latest.osm.pbf` | Downloaded from Geofabrik by `osmparks` or `osmlayers` |
-| `industrial_parks.csv`, `housing_projects.csv`, `rental_prices.csv`, `province_workers.csv` | Hand-entered with source, access date and level, then completed by `geocode`. Optional: missing files are skipped with a warning. Columns are in `backend/app/etl/parks.py`, sources in `docs/data_sources.md` |
+| `industrial_parks.csv` | Hand-entered with source, access date and level, then completed by `geocode`. Optional: a missing file is skipped with a warning. Columns are in `backend/app/etl/parks.py`, sources in `docs/data_sources.md` |
 | `nominatim/` | Cache written by `geocode` |
 | `commune_population/commune_population.csv` | Regenerated by `python -m app.etl worldpop` |
 | `boundaries/`, `nso_statistical_yearbook_2025.pdf`, `worldpop/` | Regenerated by `download` and `worldpop` |
@@ -146,12 +150,12 @@ Configuration comes only from environment variables. Real `.env` files are git-i
 ## Limits of this MVP
 
 - Parks: 25 of the 32 official Đồng Nai parks are located through OpenStreetMap, plus the OpenStreetMap parks not in the table. Seven official parks have no match and are skipped.
-- Workers per park, occupancy where not published, rent bands converted to a 30 m2 room, the Đồng Nai worker total and the out-of-province share are estimates. The interface marks them with "≈". The methods are in `docs/data_sources.md`.
-- Only two worker housing projects are entered for Đồng Nai. Supply is therefore low and gaps are large.
+- Buffer population is an area-weighted estimate and the interface marks it with "≈". The methods are in `docs/data_sources.md`.
+- Population exists for 2025 only. Industries are keyword classes (level C); companies from the official lists carry no tax code or address.
 - Commune population is a WorldPop estimate (level C). The official per-commune figures were not available.
 - Roads, points of interest and OpenStreetMap companies are level C and incomplete in rural communes. Companies from the official lists are placed at their park point, not at the factory.
-- The commune score uses level D assumptions (share who rent, distance threshold, persons per unit; the road factor is measured from WeMap routes, level C, unless the user overrides it) and a level C population. Starting weights are the team's choice. It is a screening score, not an investment feasibility assessment.
-- The API is public and read-only apart from `POST /auth/google`. Only the interface asks for sign-in.
+- The market gap score is a screening score with user-set weights, not a revenue forecast.
+- The API is public and read-only apart from `POST /auth/google`. Only `/admin/data` asks for sign-in, and only emails in `ADMIN_EMAILS` may change data.
 
 ## Documentation
 

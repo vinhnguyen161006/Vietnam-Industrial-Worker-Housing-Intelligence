@@ -23,7 +23,6 @@ const OVERLAY_LAYER_IDS = [
   'pois-clusters',
   'companies-clusters',
   'parks-circle',
-  'housing-circle',
 ]
 
 export function overlayAnchor(map: WemapMap): string | undefined {

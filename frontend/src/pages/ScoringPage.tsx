@@ -65,9 +65,12 @@ export default function ScoringPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-ink-900">Chấm điểm xã, phường · {FOCUS_NAME}</h1>
-          <p className="mt-1 text-sm text-ink-600">Nơi nào phù hợp nhất để xây nhà ở cho công nhân?</p>
+          <h1 className="text-xl font-semibold text-ink-900">Chấm điểm vị trí nhà ở công nhân · {FOCUS_NAME}</h1>
+          <p className="mt-1 text-sm text-ink-600">Phần mở rộng: nơi nào phù hợp nhất để xây nhà ở cho công nhân?</p>
         </div>
+        <Link to="/extension/housing" className="rounded-lg border border-ink-200 px-3 py-1.5 text-sm font-medium text-ink-700 hover:bg-ink-50">
+          Xem phân tích nhu cầu
+        </Link>
       </header>
 
       {scores.error && (
@@ -297,7 +300,7 @@ function CommuneDetail({
         </div>
         <div className="flex shrink-0 gap-2">
           <Link
-            to={`/?commune=${item.commune_code}`}
+            to={`/map?commune=${item.commune_code}`}
             className="rounded-md border border-ink-200 px-3 py-1.5 text-sm font-medium text-ink-700 hover:bg-ink-50"
           >
             Xem trên bản đồ

@@ -6,8 +6,8 @@ export default function NotFoundPage() {
   return (
     <StatusPanel compact>
       Trang này không tồn tại.{' '}
-      <Link to="/" className="font-medium text-brand-600 hover:underline">
-        Về bản đồ
+      <Link to="/dashboard" className="font-medium text-brand-600 hover:underline">
+        Về tổng quan
       </Link>
     </StatusPanel>
   )

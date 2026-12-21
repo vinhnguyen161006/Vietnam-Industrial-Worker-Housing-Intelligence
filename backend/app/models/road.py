@@ -8,7 +8,7 @@ from app.database.base import Base
 class Road(Base):
     __tablename__ = "roads"
     __table_args__ = (
-        CheckConstraint("road_class IN ('major', 'secondary', 'street', 'alley')", name="ck_roads_road_class"),
+        CheckConstraint("road_class IN ('national', 'provincial', 'inter_commune', 'local', 'alley')", name="ck_roads_road_class"),
         CheckConstraint("confidence_level IN ('A', 'B', 'C', 'D')", name="ck_roads_confidence_level"),
         Index("ix_roads_road_class", "road_class"),
         Index("ix_roads_commune_code", "commune_code"),
@@ -19,6 +19,7 @@ class Road(Base):
     name: Mapped[str | None] = mapped_column(String(255))
     highway: Mapped[str] = mapped_column(String(32))
     road_class: Mapped[str] = mapped_column(String(16))
+    ref: Mapped[str | None] = mapped_column(String(64))
     commune_code: Mapped[str | None] = mapped_column(String(5))
     length_m: Mapped[float | None] = mapped_column(Numeric(12, 2))
     geometry: Mapped[str] = mapped_column(Geometry(geometry_type="LINESTRING", srid=4326, spatial_index=True))

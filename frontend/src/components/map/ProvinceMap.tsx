@@ -15,7 +15,13 @@ function initialFailure(): string | null {
   return null
 }
 
-export default function ProvinceMap({ children }: { children?: ReactNode }) {
+interface ProvinceMapProps {
+  children?: ReactNode
+  compact?: boolean
+  sidePadding?: boolean
+}
+
+export default function ProvinceMap({ children, compact = false, sidePadding = false }: ProvinceMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<WemapMap | null>(null)
   const [failure, setFailure] = useState<string | null>(initialFailure)
@@ -44,12 +50,18 @@ export default function ProvinceMap({ children }: { children?: ReactNode }) {
     })
     instance.on('load', () => {
       loaded = true
-      instance.fitBounds(FOCUS_BOUNDS, { padding: { top: 70, bottom: 70, left: window.innerWidth >= 768 ? 290 : 20, right: window.innerWidth >= 768 ? 340 : 20 }, duration: 0 })
+      const wide = window.innerWidth >= 768
+      const padding = compact
+        ? 16
+        : { top: 70, bottom: 70, left: sidePadding && wide ? 290 : 20, right: sidePadding && wide ? 340 : 20 }
+      instance.fitBounds(FOCUS_BOUNDS, { padding, duration: 0 })
       instance.addControl(new wemapgl.NavigationControl({ showCompass: false }), 'bottom-left')
-      instance.addControl(new wemapgl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left')
-      instance.addControl(new wemapgl.GeolocateControl({ showUserHeading: false }), 'bottom-left')
-      instance.addControl(new wemapgl.FullscreenControl(), 'bottom-right')
-      instance.addControl(new wemapgl.WeStyleSelector({ selectedId: 'osm-bright' }), 'bottom-right')
+      if (!compact) {
+        instance.addControl(new wemapgl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left')
+        instance.addControl(new wemapgl.GeolocateControl({ showUserHeading: false }), 'bottom-left')
+        instance.addControl(new wemapgl.FullscreenControl(), 'bottom-right')
+        instance.addControl(new wemapgl.WeStyleSelector({ selectedId: 'osm-bright' }), 'bottom-right')
+      }
       instance.addControl(new wemapgl.AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), 'bottom-right')
       setMap(instance)
     })
@@ -57,7 +69,7 @@ export default function ProvinceMap({ children }: { children?: ReactNode }) {
       setMap(null)
       instance.remove()
     }
-  }, [failure])
+  }, [failure, compact, sidePadding])
 
   if (failure) return <StatusPanel tone="error">{failure}</StatusPanel>
 

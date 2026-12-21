@@ -1,0 +1,173 @@
+
+> viwhi-frontend@0.1.0 dev
+> vite
+
+
+  [32m[1mVITE[22m v8.4.2[39m  [2mready in [0m[1m484[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5173[22m/[39m
+[2m  [32m➜[39m  [1mNetwork[22m[2m: use [22m[1m--host[22m[2m to expose[22m
+[2m12:55:19 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797832517354 has been disposed
+[2m12:55:19 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797832517355 has been disposed
+[2m12:55:19 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797832517356 has been disposed
+[2m12:55:19 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22mThis page appears to be missing CSS declarations for WeMap GL JS, which may cause the map to display incorrectly. Please ensure your page includes wemap-gl.css.
+[2m2:36:18 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ClusterLayer.tsx[22m
+[2m2:36:18 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/BufferLayer.tsx[22m
+[2m2:36:39 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/charts/Donut.tsx, /src/components/charts/BarList.tsx, /src/components/charts/GroupedBars.tsx[22m
+[2m2:36:40 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/DashboardPage.tsx, /src/pages/ComparePage.tsx, /src/pages/MapPage.tsx, /src/components/map/MapDetails.tsx, /src/components/map/RoadTileLayer.tsx, /src/pages/PopulationPage.tsx, /src/pages/PoiPage.tsx, /src/pages/BusinessPage.tsx, /src/pages/SpatialPage.tsx, /src/pages/DataSourcesPage.tsx[22m
+[2m2:36:40 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m2:36:40 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/SpatialPage.tsx[22m
+[2m2:36:56 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m2:37:39 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/index.css[22m
+[2m2:37:39 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/index.css[22m
+[2m2:37:47 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/index.css[22m
+[2m2:38:10 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MapPage.tsx, /src/index.css[22m
+[2m2:38:45 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m2:38:45 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m2:38:45 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m2:39:57 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797838794204 has been disposed
+[2m2:39:57 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797838794205 has been disposed
+[2m2:39:58 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797838794214 has been disposed
+[2m2:39:58 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797838794215 has been disposed
+[2m2:39:58 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797838794216 has been disposed
+[2m2:41:47 PM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m [31m[Unhandled error] [1mTypeError[22m: Cannot read properties of undefined (reading 'replace')
+[39m > mm.url node_modules/wemap-gl-js/dist/wemap-gl.js:11:404293
+ > Un.loadTile node_modules/wemap-gl-js/dist/wemap-gl.js:21:477561
+ > Yn._loadTile node_modules/wemap-gl-js/dist/wemap-gl.js:21:505770
+ > Yn._addTile node_modules/wemap-gl-js/dist/wemap-gl.js:21:516218
+ > Yn._updateRetainedTiles node_modules/wemap-gl-js/dist/wemap-gl.js:21:514491
+ > Yn.update node_modules/wemap-gl-js/dist/wemap-gl.js:21:513018
+ > us.updateSources node_modules/wemap-gl-js/dist/wemap-gl.js:21:636346
+ > Map._render node_modules/wemap-gl-js/dist/wemap-gl.js:21:971480
+ > node_modules/wemap-gl-js/dist/wemap-gl.js:21:979511
+
+[2m2:44:19 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ClusterLayer.tsx[22m
+[2m2:44:19 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m2:44:19 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m2:44:28 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mshot.tmp.mjs[22m
+[2m2:44:28 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mshot.tmp.mjs[22m
+[2m2:44:47 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mshot.tmp.mjs[22m
+[2m2:44:55 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ClusterLayer.tsx[22m
+[2m2:45:12 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839111885 has been disposed
+[2m2:45:12 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839111886 has been disposed
+[2m2:45:12 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839111887 has been disposed
+[2m2:45:21 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839120549 has been disposed
+[2m2:45:21 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839120550 has been disposed
+[2m2:45:21 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839120551 has been disposed
+[2m2:45:37 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839136907 has been disposed
+[2m2:45:37 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839136908 has been disposed
+[2m2:47:36 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839255583 has been disposed
+[2m2:47:36 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839255584 has been disposed
+[2m2:47:37 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839257151 has been disposed
+[2m2:47:37 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839257152 has been disposed
+[2m2:48:25 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839304760 has been disposed
+[2m2:48:25 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839304761 has been disposed
+[2m2:48:25 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797839304762 has been disposed
+[2m3:20:13 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MapPage.tsx, /src/index.css[22m
+[2m3:20:32 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ClusterLayer.tsx[22m
+[2m3:20:32 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MapPage.tsx, /src/index.css[22m
+[2m3:20:50 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:24:09 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797841444102 has been disposed
+[2m3:24:09 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797841444103 has been disposed
+[2m3:24:09 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797841444104 has been disposed
+[2m3:24:30 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797841470135 has been disposed
+[2m3:24:30 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797841470136 has been disposed
+[2m3:24:38 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797841478225 has been disposed
+[2m3:24:38 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797841478226 has been disposed
+[2m3:24:41 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797841480793 has been disposed
+[2m3:24:41 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797841480794 has been disposed
+[2m3:28:09 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/dashboard/KpiCard.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ClusterLayer.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/tables/TopCommunesTable.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/hooks/useAuth.tsx, /src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/DashboardPage.tsx, /src/pages/MapPage.tsx, /src/pages/PoiPage.tsx, /src/pages/BusinessPage.tsx, /src/pages/ComparePage.tsx, /src/pages/SpatialPage.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/layouts/AppLayout.tsx, /src/pages/DashboardPage.tsx, /src/components/charts/Donut.tsx, /src/components/charts/BarList.tsx, /src/components/map/CommuneValueMap.tsx, /src/pages/ComparePage.tsx, /src/components/map/ChoroplethLegend.tsx, /src/pages/MapPage.tsx, /src/components/map/MapDetails.tsx, /src/pages/PopulationPage.tsx, /src/pages/PoiPage.tsx, /src/components/tables/MatrixTable.tsx, /src/pages/BusinessPage.tsx, /src/components/charts/GroupedBars.tsx and 7 more[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/charts/Donut.tsx, /src/components/charts/BarList.tsx, /src/components/charts/GroupedBars.tsx, /src/components/charts/HousingCharts.tsx, /src/components/charts/TornadoChart.tsx, /src/components/charts/CriteriaRadar.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/charts/Donut.tsx, /src/components/charts/BarList.tsx, /src/components/charts/GroupedBars.tsx, /src/components/charts/HousingCharts.tsx, /src/pages/ScoringPage.tsx, /src/components/charts/TornadoChart.tsx, /src/components/charts/CriteriaRadar.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/dashboard/KpiCard.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ClusterLayer.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ProvinceMap.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/RoadTileLayer.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ClusterLayer.tsx, /src/components/map/OutlineLayer.tsx, /src/components/map/ProvinceMap.tsx, /src/components/map/BoundaryLayer.tsx, /src/components/map/RoadTileLayer.tsx, /src/components/map/HeatLayer.tsx, /src/components/map/BufferLayer.tsx, /src/components/map/PointLayer.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ProvinceMap.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/main.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MapPage.tsx, /src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/NotFoundPage.tsx, /src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/ScoringPage.tsx, /src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/DashboardPage.tsx, /src/pages/MapPage.tsx, /src/components/map/MapDetails.tsx, /src/components/map/RoadTileLayer.tsx, /src/pages/PoiPage.tsx, /src/pages/BusinessPage.tsx, /src/pages/SpatialPage.tsx, /src/pages/AdminPage.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/SpatialPage.tsx, /src/pages/MapPage.tsx, /src/pages/HousingPage.tsx[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:58 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/DashboardPage.tsx, /src/pages/ComparePage.tsx, /src/pages/MapPage.tsx, /src/components/map/MapDetails.tsx, /src/components/map/RoadTileLayer.tsx, /src/pages/PopulationPage.tsx, /src/pages/PoiPage.tsx, /src/pages/BusinessPage.tsx, /src/pages/SpatialPage.tsx, /src/pages/DataSourcesPage.tsx, /src/pages/HousingPage.tsx, /src/components/tables/TopCommunesTable.tsx, /src/components/charts/HousingCharts.tsx, /src/pages/ScoringPage.tsx, /src/components/charts/TornadoChart.tsx and 2 more[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/charts/Donut.tsx, /src/components/charts/BarList.tsx, /src/components/charts/GroupedBars.tsx, /src/components/charts/HousingCharts.tsx, /src/components/charts/TornadoChart.tsx, /src/components/charts/CriteriaRadar.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/dashboard/KpiCard.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/tables/TopCommunesTable.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MapPage.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/hooks/useAuth.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/DashboardPage.tsx, /src/pages/MapPage.tsx, /src/pages/PoiPage.tsx, /src/pages/BusinessPage.tsx, /src/pages/ComparePage.tsx, /src/pages/SpatialPage.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/layouts/AppLayout.tsx, /src/pages/DashboardPage.tsx, /src/components/charts/Donut.tsx, /src/components/charts/BarList.tsx, /src/components/map/CommuneValueMap.tsx, /src/pages/ComparePage.tsx, /src/components/map/ChoroplethLegend.tsx, /src/pages/MapPage.tsx, /src/components/map/MapDetails.tsx, /src/pages/PopulationPage.tsx, /src/pages/PoiPage.tsx, /src/components/tables/MatrixTable.tsx, /src/pages/BusinessPage.tsx, /src/components/charts/GroupedBars.tsx and 7 more[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ClusterLayer.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/RoadTileLayer.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ProvinceMap.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ClusterLayer.tsx, /src/components/map/OutlineLayer.tsx, /src/components/map/ProvinceMap.tsx, /src/components/map/BoundaryLayer.tsx, /src/components/map/RoadTileLayer.tsx, /src/components/map/HeatLayer.tsx, /src/components/map/BufferLayer.tsx, /src/components/map/PointLayer.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/map/ProvinceMap.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/charts/Donut.tsx, /src/components/charts/BarList.tsx, /src/components/charts/GroupedBars.tsx, /src/components/charts/HousingCharts.tsx, /src/components/charts/TornadoChart.tsx, /src/components/charts/CriteriaRadar.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/charts/Donut.tsx, /src/components/charts/BarList.tsx, /src/components/charts/GroupedBars.tsx, /src/components/charts/HousingCharts.tsx, /src/pages/ScoringPage.tsx, /src/components/charts/TornadoChart.tsx, /src/components/charts/CriteriaRadar.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/dashboard/KpiCard.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/tables/TopCommunesTable.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/NotFoundPage.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/ScoringPage.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/hooks/useAuth.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/DashboardPage.tsx, /src/pages/MapPage.tsx, /src/components/map/MapDetails.tsx, /src/components/map/RoadTileLayer.tsx, /src/pages/PoiPage.tsx, /src/pages/BusinessPage.tsx, /src/pages/SpatialPage.tsx, /src/pages/AdminPage.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/SpatialPage.tsx, /src/pages/MapPage.tsx, /src/pages/HousingPage.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/DashboardPage.tsx, /src/pages/MapPage.tsx, /src/pages/PoiPage.tsx, /src/pages/BusinessPage.tsx, /src/pages/ComparePage.tsx, /src/pages/SpatialPage.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/layouts/AppLayout.tsx, /src/pages/DashboardPage.tsx, /src/components/charts/Donut.tsx, /src/components/charts/BarList.tsx, /src/components/map/CommuneValueMap.tsx, /src/pages/ComparePage.tsx, /src/components/map/ChoroplethLegend.tsx, /src/pages/MapPage.tsx, /src/components/map/MapDetails.tsx, /src/pages/PopulationPage.tsx, /src/pages/PoiPage.tsx, /src/components/tables/MatrixTable.tsx, /src/pages/BusinessPage.tsx, /src/components/charts/GroupedBars.tsx and 7 more[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/DashboardPage.tsx, /src/pages/ComparePage.tsx, /src/pages/MapPage.tsx, /src/components/map/MapDetails.tsx, /src/components/map/RoadTileLayer.tsx, /src/pages/PopulationPage.tsx, /src/pages/PoiPage.tsx, /src/pages/BusinessPage.tsx, /src/pages/SpatialPage.tsx, /src/pages/DataSourcesPage.tsx, /src/pages/HousingPage.tsx, /src/components/tables/TopCommunesTable.tsx, /src/components/charts/HousingCharts.tsx, /src/pages/ScoringPage.tsx, /src/components/charts/TornadoChart.tsx and 2 more[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/index.css[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/hooks/useAuth.tsx[22m Could not Fast Refresh ("useAuth" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/hooks/useAuth.tsx[22m
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/components/charts/HousingCharts.tsx[22m Could not Fast Refresh ("HOUSING_COLORS" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m3:29:59 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/HousingPage.tsx[22m
+[2m3:31:14 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m3:32:22 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mshot.tmp.mjs[22m
+[2m3:32:22 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mshot.tmp.mjs[22m
+[2m3:32:34 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mshot.tmp.mjs[22m
+[2m3:32:44 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MapPage.tsx, /src/index.css[22m
+[2m8:51:47 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861107376 has been disposed
+[2m8:51:47 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861107377 has been disposed
+[2m8:51:47 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861107378 has been disposed
+[2m8:51:49 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861109158 has been disposed
+[2m8:51:49 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861109159 has been disposed
+[2m8:51:49 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861109160 has been disposed
+[2m8:51:57 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861116813 has been disposed
+[2m8:51:57 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861116814 has been disposed
+[2m8:51:57 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861116815 has been disposed
+[2m8:52:51 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861171010 has been disposed
+[2m8:52:51 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861171011 has been disposed
+[2m8:52:51 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861171012 has been disposed
+[2m8:53:39 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861219484 has been disposed
+[2m8:53:39 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861219485 has been disposed
+[2m8:53:39 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[ECharts] Instance ec_1797861219486 has been disposed

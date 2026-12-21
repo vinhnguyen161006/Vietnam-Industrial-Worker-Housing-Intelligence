@@ -25,8 +25,7 @@ def login_with_google(
         raise HTTPException(status_code=401, detail=str(error)) from error
 
 
-@router.get("/me", response_model=AuthUser)
-def read_current_user(
+def current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     settings: Settings = Depends(get_settings),
 ) -> AuthUser:
@@ -38,3 +37,14 @@ def read_current_user(
         raise HTTPException(status_code=503, detail=str(error)) from error
     except InvalidCredentialError as error:
         raise HTTPException(status_code=401, detail=str(error)) from error
+
+
+def require_admin(user: AuthUser = Depends(current_user), settings: Settings = Depends(get_settings)) -> AuthUser:
+    if user.email.lower() not in settings.admin_email_list:
+        raise HTTPException(status_code=403, detail="Administrator access is required")
+    return user
+
+
+@router.get("/me", response_model=AuthUser)
+def read_current_user(user: AuthUser = Depends(current_user), settings: Settings = Depends(get_settings)) -> AuthUser:
+    return AuthUser(email=user.email, name=user.name, picture=user.picture, is_admin=user.email.lower() in settings.admin_email_list)

@@ -8,19 +8,16 @@ from sqlalchemy import func, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.etl.industry import KEYWORD_RULES
 from app.etl.quality import build_spatial_checks
 from app.models import (
     Commune,
     DataQuality,
     DataSource,
     EtlRun,
-    HousingProject,
     IndustrialPark,
     PopulationStatistic,
     Province,
-    ProvinceWorker,
-    RentalPrice,
-    RoadCalibration,
 )
 
 BOUNDARY_SOURCE = {
@@ -63,21 +60,6 @@ POPULATION_SOURCE = {
     "data_status": "derived",
     "confidence_level": "B",
     "notes": "NSO table uses the 63 former provinces; aggregated to 34 units per Resolution 202/2025/QH15. Area is derived from NSO density; area reference date 31/12/2023.",
-}
-
-
-ROAD_SOURCE = {
-    "source_name": "WeMap route API (car profile, GraphHopper routing on OpenStreetMap data)",
-    "publisher": "WeMap (apis.wemap.asia); map data from OpenStreetMap contributors",
-    "source_url": "https://apis.wemap.asia/v2/route-api/route",
-    "data_description": "Road distance from each commune's representative point to its nearest industrial park; k per province is the median of road distance divided by straight-line distance",
-    "statistical_year": 2026,
-    "administrative_version": "2025-07-01",
-    "license": "WeMap API terms of use; OpenStreetMap data under ODbL",
-    "file_format": "JSON API, CSV",
-    "data_status": "derived",
-    "confidence_level": "C",
-    "notes": "Measured by VIWHI from road routes. Ratios outside 1 to 3 are excluded. Feeds the tortuosity factor k only; the k slider overrides it.",
 }
 
 
@@ -260,29 +242,6 @@ def upsert_rows(session: Session, model, rows: list[dict], conflict: dict, updat
     session.execute(statement)
 
 
-def upsert_road_calibration(session: Session, calibration: pd.DataFrame, source_id: int) -> int:
-    rows = [
-        {
-            "province_code": row.province_code,
-            "k_median": float(row.k_median),
-            "k_p25": float(row.k_p25),
-            "k_p75": float(row.k_p75),
-            "sample_size": int(row.sample_size),
-            "source_id": source_id,
-            "confidence_level": "C",
-        }
-        for row in calibration.itertuples()
-    ]
-    upsert_rows(
-        session,
-        RoadCalibration,
-        rows,
-        {"constraint": "pk_road_calibration"},
-        ["k_median", "k_p25", "k_p75", "sample_size", "source_id", "confidence_level"],
-    )
-    return len(rows)
-
-
 def upsert_parks(session: Session, parks: pd.DataFrame) -> int:
     frame = located(parks)
     rows = [
@@ -310,105 +269,13 @@ def upsert_parks(session: Session, parks: pd.DataFrame) -> int:
     return len(rows)
 
 
-def upsert_housing(session: Session, housing: pd.DataFrame) -> int:
-    frame = located(housing)
-    rows = [
-        {
-            "project_code": row.project_code,
-            "province_code": row.province_code,
-            "name": row.name,
-            "units": int(row.units),
-            "status": row.status,
-            "rent_vnd_month": None if pd.isna(row.rent_vnd_month) else int(row.rent_vnd_month),
-            "location": point(row),
-            "notes": row.row_notes or None,
-            "source_id": int(row.source_id),
-            "confidence_level": row.confidence_level,
-        }
-        for row in frame.itertuples()
-    ]
-    upsert_rows(
-        session,
-        HousingProject,
-        rows,
-        {"index_elements": [HousingProject.project_code]},
-        ["province_code", "name", "units", "status", "rent_vnd_month", "location", "notes", "source_id", "confidence_level"],
+def log_etl_run(session: Session, step: str, started_at: datetime, rows: int, message: str | None = None, dataset: str | None = None) -> None:
+    session.add(
+        EtlRun(step=step, started_at=started_at, finished_at=datetime.now(timezone.utc), status="success", rows=rows, rows_ok=rows, message=message, dataset=dataset)
     )
-    session.execute(
-        text(
-            "UPDATE housing_projects h SET commune_code = ("
-            "SELECT c.commune_code FROM communes c WHERE ST_Contains(c.geometry, h.location) LIMIT 1)"
-        )
-    )
-    return len(rows)
 
 
-def upsert_rental_prices(session: Session, rent: pd.DataFrame) -> int:
-    rows = [
-        {
-            "province_code": row.province_code,
-            "unit_type": row.unit_type,
-            "min_vnd": int(row.min_vnd),
-            "max_vnd": int(row.max_vnd),
-            "effective_date": date.fromisoformat(row.effective_date),
-            "source_id": int(row.source_id),
-            "confidence_level": row.confidence_level,
-        }
-        for row in rent.itertuples()
-    ]
-    upsert_rows(
-        session,
-        RentalPrice,
-        rows,
-        {"constraint": "uq_rental_prices_key"},
-        ["min_vnd", "max_vnd", "confidence_level"],
-    )
-    return len(rows)
-
-
-def upsert_worker_totals(session: Session, workers: pd.DataFrame) -> int:
-    rows = [
-        {
-            "province_code": row.province_code,
-            "year": int(row.reference_year),
-            "workers": int(row.workers),
-            "out_of_province_share": None if pd.isna(row.out_of_province_share) else float(row.out_of_province_share),
-            "source_id": int(row.source_id),
-            "confidence_level": row.confidence_level,
-        }
-        for row in workers.itertuples()
-    ]
-    upsert_rows(
-        session,
-        ProvinceWorker,
-        rows,
-        {"constraint": "uq_province_workers_key"},
-        ["workers", "out_of_province_share", "confidence_level"],
-    )
-    return len(rows)
-
-
-ACCESS_RADIUS_M = 120000
-BUILD_COMMUNE_ACCESS_SQL = text(
-    "INSERT INTO commune_access (commune_code, park_code, metres) "
-    "SELECT c.commune_code, p.park_code, round(ST_Distance(c.label::geography, p.location::geography)::numeric, 1) "
-    "FROM (SELECT commune_code, province_code, ST_PointOnSurface(geometry) AS label FROM communes) c "
-    "JOIN industrial_parks p ON p.province_code = c.province_code "
-    "WHERE ST_DWithin(c.label::geography, p.location::geography, :radius)"
-)
-
-
-def build_commune_access(session: Session) -> int:
-    session.execute(text("DELETE FROM commune_access"))
-    return session.execute(BUILD_COMMUNE_ACCESS_SQL, {"radius": ACCESS_RADIUS_M}).rowcount
-
-
-def log_etl_run(session: Session, step: str, started_at: datetime, rows: int, message: str | None = None) -> None:
-    session.add(EtlRun(step=step, started_at=started_at, finished_at=datetime.now(timezone.utc), status="success", rows=rows, message=message))
-
-
-INPUT_TABLES = {"parks": "industrial_parks", "housing": "housing_projects", "rent": "rental_prices", "workers": "province_workers"}
-PROVINCE_TABLES = ("commune_access", "housing_projects", "industrial_parks", "province_workers", "rental_prices", "road_calibration", "population_statistics", "communes")
+PROVINCE_TABLES = ("housing_projects", "industrial_parks", "province_workers", "rental_prices", "road_calibration", "population_statistics", "communes")
 SOURCE_REFERENCES_SQL = text(
     "SELECT kcu.table_name, kcu.column_name FROM information_schema.table_constraints tc "
     "JOIN information_schema.key_column_usage kcu ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema "
@@ -424,17 +291,21 @@ def keep_province(frame, province: str):
 
 
 def purge_other_provinces(session: Session, province: str) -> None:
-    session.execute(text("DELETE FROM commune_access WHERE commune_code IN (SELECT commune_code FROM communes WHERE province_code <> :p)"), {"p": province})
-    for table in PROVINCE_TABLES[1:]:
+    for table in PROVINCE_TABLES:
         session.execute(text(f"DELETE FROM {table} WHERE province_code <> :p"), {"p": province})
     session.execute(text("DELETE FROM provinces WHERE province_code <> :p"), {"p": province})
-    session.execute(text("DELETE FROM data_quality WHERE scope <> :scope"), {"scope": f"province:{province}"})
+    session.execute(text("DELETE FROM data_quality WHERE scope <> :scope OR check_name LIKE 'housing%'"), {"scope": f"province:{province}"})
 
 
 def purge_unused_sources(session: Session) -> int:
     references = session.execute(SOURCE_REFERENCES_SQL).all()
     used = " UNION ".join(f'SELECT "{column}" AS id FROM "{table}" WHERE "{column}" IS NOT NULL' for table, column in references)
     return session.execute(text(f"DELETE FROM data_sources WHERE id NOT IN ({used})")).rowcount
+
+
+def seed_industry_keywords(session: Session) -> None:
+    for code, keywords in KEYWORD_RULES:
+        session.execute(text("UPDATE industry_categories SET keywords = :keywords WHERE code = :code"), {"keywords": [word.strip() for word in keywords], "code": code})
 
 
 def import_all(
@@ -446,13 +317,10 @@ def import_all(
     commune_population: pd.DataFrame,
     quality_rows: list[dict],
     parks: pd.DataFrame | None = None,
-    housing: pd.DataFrame | None = None,
-    rent: pd.DataFrame | None = None,
-    workers: pd.DataFrame | None = None,
-    roads: pd.DataFrame | None = None,
 ) -> tuple[dict[str, int], list[dict]]:
     started_at = datetime.now(timezone.utc)
     purge_other_provinces(session, focus)
+    seed_industry_keywords(session)
     boundary_source_id = upsert_source(session, BOUNDARY_SOURCE)
     population_source_id = upsert_source(session, POPULATION_SOURCE)
     ward_source_id = upsert_source(session, WARD_SOURCE)
@@ -460,29 +328,17 @@ def import_all(
     upsert_population(session, population, population_source_id)
     loaded = upsert_csv_sources(session, commune_population, "population_source_id")
     upsert_communes(session, communes, loaded, ward_source_id)
-    log_etl_run(session, "boundaries", started_at, len(boundaries) + len(communes))
-    counts = {}
-    tables = {"parks": (parks, upsert_parks), "housing": (housing, upsert_housing), "rent": (rent, upsert_rental_prices), "workers": (workers, upsert_worker_totals)}
-    for step, (table, writer) in tables.items():
-        step_started = datetime.now(timezone.utc)
-        if table is None or table.empty:
-            counts[step] = 0
-            log_etl_run(session, step, step_started, 0, "no input file or no rows")
-            continue
-        session.execute(text(f"DELETE FROM {INPUT_TABLES[step]}"))
-        counts[step] = writer(session, upsert_csv_sources(session, table))
-        log_etl_run(session, step, step_started, counts[step])
-    access_started = datetime.now(timezone.utc)
-    log_etl_run(session, "commune_access", access_started, build_commune_access(session))
-    road_started = datetime.now(timezone.utc)
-    if roads is None or roads.empty:
-        log_etl_run(session, "road_calibration", road_started, 0, "no input file or no rows; existing rows kept")
+    log_etl_run(session, "boundaries", started_at, len(boundaries) + len(communes), dataset="boundaries")
+    park_started = datetime.now(timezone.utc)
+    if parks is None or parks.empty:
+        count = 0
+        log_etl_run(session, "parks", park_started, 0, "no input file or no rows")
     else:
-        session.execute(text("DELETE FROM road_calibration"))
-        road_source_id = upsert_source(session, ROAD_SOURCE)
-        log_etl_run(session, "road_calibration", road_started, upsert_road_calibration(session, roads, road_source_id))
+        session.execute(text("DELETE FROM industrial_parks"))
+        count = upsert_parks(session, upsert_csv_sources(session, parks))
+        log_etl_run(session, "parks", park_started, count)
     spatial_rows = build_spatial_checks(session, datetime.now(timezone.utc))
     all_rows = [*quality_rows, *spatial_rows]
     upsert_quality(session, all_rows)
     session.commit()
-    return counts, all_rows
+    return {"parks": count}, all_rows

@@ -24,9 +24,9 @@ function encode(value: object): string {
   return Buffer.from(JSON.stringify(value)).toString('base64url')
 }
 
-export function signInToken(): string {
+export function signInToken(email = 'e2e@example.com'): string {
   const head = encode({ alg: 'HS256', typ: 'JWT' })
-  const body = encode({ sub: '0', email: 'e2e@example.com', name: 'E2E User', picture: null, exp: Math.floor(Date.now() / 1000) + 3600 })
+  const body = encode({ sub: '0', email, name: 'E2E User', picture: null, exp: Math.floor(Date.now() / 1000) + 3600 })
   const signature = createHmac('sha256', jwtSecret()).update(`${head}.${body}`).digest('base64url')
   return `${head}.${body}.${signature}`
 }
@@ -84,4 +84,20 @@ export function formatInteger(value: number): string {
 
 export async function expectHeading(page: Page, title: string) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+}
+
+export const SERVICE_DOWN = JSON.stringify({
+  error: { code: 'database_unavailable', message: 'The database is not reachable', details: null },
+})
+
+export async function waitForMap(page: Page) {
+  await expect(page.getByTestId('map').first()).toHaveAttribute('data-ready', 'true', { timeout: 20000 })
+}
+
+export interface Overview {
+  kpis: { population: number | null; communes: number; pois: number; companies: number; road_km: number; area_km2: number }
+  top_population: { commune_code: string; commune_name: string; value: number }[]
+  poi_groups: { code: string; count: number }[]
+  industries: { code: string; count: number }[]
+  insights: { key: string; link: string }[]
 }

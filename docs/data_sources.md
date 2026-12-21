@@ -122,11 +122,11 @@ Commune population for all units is a WorldPop estimate (level C, as allowed in 
 
 Reconciliation with the NSO 2025 province total (`data_quality`, check `population_reconciliation`, province 75): the 95 commune values add up to 4,305,832 against 4,493,700 (−4.2%), within the 5% threshold, so the check passes. The Resolution 1662/NQ-UBTVQH15 on the Đồng Nai rearrangement lists the 95 units but gives no per-unit population; the official figures are in project 379/ĐA-CP, which was not obtained. WorldPop is therefore kept and shown with "≈".
 
-## 7. Industrial parks, housing, rents and worker totals
+## 7. Industrial parks
 
-These files are entered by hand under `data/raw/` and are not in git. `python -m app.etl geocode` then fills missing coordinates and park areas. The loader validates province codes, levels A to D, a source name, URL and access date on every row, and coordinates inside Vietnam. See `backend/app/etl/parks.py` for the columns. All rows were accessed on 13 December 2026.
+`data/raw/industrial_parks.csv` is entered by hand and is not in git. `python -m app.etl geocode` then fills missing coordinates and park areas. The loader validates the province code, levels A to D, a source name, URL and access date on every row, and coordinates inside Vietnam. See `backend/app/etl/parks.py` for the columns. All rows were accessed on 13 December 2026.
 
-The interface does not show sources or levels. It shows one attribution line on the map and marks estimates with "≈". Levels stay in the database and feed the data confidence criterion.
+Parks are served by `/parks` and also stored as `industrial` points of interest, so they can be drawn, searched and used as buffer centres. The map carries one attribution line and estimates are marked "≈". Source and update date appear in the details of a point of interest or company and on the Data Sources page.
 
 ### 7.1 Industrial parks (33 imported)
 
@@ -136,44 +136,17 @@ The interface does not show sources or levels. It shows one attribution line on 
 
 - **Đồng Nai official table**: Đồng Nai Industrial Zones Authority, https://dnieza.dongnai.gov.vn/Pages/kcn.aspx, level B. 32 parks with area and occupancy, no coordinates and no data date. Coordinates come from Nominatim. Seven parks had no OpenStreetMap match carrying their name (Ông Kèo, Agtex Long Bình, Tân Phú, Thạnh Phú, An Phước, Gò Dầu, Suối Tre) and are skipped at import; the `park_missing_location` check warns. The Nhơn Trạch parks are mapped in OpenStreetMap only as one cluster polygon, so they share its point (place_id 259118603); the row note says the location is approximate.
 - **OpenStreetMap parks**: named polygons tagged `landuse=industrial` whose name starts with "Khu công nghiệp", level C, `data_status` `derived`, licence ODbL; see 7.5.
-- **Estimates**: occupancy of OpenStreetMap parks is the Đồng Nai average 0.826 (mean of the official table).
-
-### 7.2 Worker and social housing projects (2)
-
-Only projects named in a news article or official page with a unit count are entered, with the URL, the article date and the quoted fragment in `data/raw/housing_projects.csv`. Level B, `data_status` `official`. Coordinates are approximate, as the row note states.
-
-| Code | Project | Units | Status | Source |
-|---|---|---|---|---|
-| 75-H01 | Nhà ở xã hội Trung tâm dịch vụ KCN Bàu Xéo | 624 | operating | VnEconomy 23/08/2025, https://vneconomy.vn/dong-nai-dong-loat-khoi-cong-nhieu-du-an-nha-o-xa-hoi.htm |
-| 75-H02 | iDT Long Thành | 638 | under construction | CafeLand 19/05/2025, https://cafeland.vn/tin-tuc/khoi-cong-hon-600-can-nha-o-xa-hoi-tai-dong-nai-138507.html |
-
-### 7.3 Rent (1 sourced row, level C)
-
-Published price per m² per month, converted to the monthly rent of a 30 m² room (the conversion is an estimate).
-
-| Locality | VND per m² per month | 30 m² room, VND per month | Source |
-|---|---|---|---|
-| Đồng Nai | 25,000 to 90,000 (buildings up to 7 storeys) | 750,000 to 2,700,000 | Decision 68/2024/QĐ-UBND, via https://thuviennhadat.vn/bat-dong-san/gia-thue-nha-o-xa-hoi-tai-dong-nai-hien-nay-la-bao-nhieu-24156.html |
-
-### 7.4 Worker total
-
-| Locality | Workers in parks | Out-of-province share | Level | Source |
-|---|---|---|---|---|
-| Đồng Nai | 730,000 | none; default 0.72, level D | C | Đại biểu Nhân dân 08/09/2025, https://daibieunhandan.vn/print/10385980.html. Union members at 32 parks used as a proxy for workers; parks of former Bình Phước are not included, so it is a lower bound |
-
-The out-of-province share has no Đồng Nai source. `/demand` uses 0.72 as a level D default: the share derived for Bắc Ninh industrial parks (1 − 0.279 local share, https://www.quanlynhanuoc.vn/?p=59160, older data). A user value (`m`) overrides it.
-
-Workers per park are allocated from the total by area × occupancy (level C). The total is a model input labelled with its level, not a reconciled official count.
+- **Estimates**: occupancy of OpenStreetMap parks is the Đồng Nai average 0.826 (mean of the official table), kept for reference; no analysis page uses it.
 
 ### 7.5 Parks from the OpenStreetMap extract (level C)
 
 - **Source**: Geofabrik Vietnam extract, https://download.geofabrik.de/asia/vietnam-latest.osm.pbf, licence ODbL 1.0, stored in `data/raw/osm/` (not in git). Read with pyogrio (GDAL OSM driver, layer `multipolygons`).
 - **Filter** (`backend/app/etl/osm_parks.py`, `python -m app.etl osmparks`): only the focus province; `landuse=industrial`; name starts with "Khu công nghiệp" or "KCN" (clusters, "Cụm công nghiệp", are excluded); waste treatment parks are dropped; parts with the same normalised name are merged; parks under 10 ha are dropped; a polygon is skipped when its normalised name, or its name without "mở rộng", matches a park in `industrial_parks.csv`, or when a CSV park point lies inside it.
-- **Output**: `data/raw/industrial_parks_osm.csv`, `data_status` `derived`, code `<province>-osm-<w|r><osm id>`, the OSM object URLs in the row notes. Area is the polygon area in EPSG:3405 (gross, includes roads and green space). Occupancy is empty and the model uses 1 (level D).
+- **Output**: `data/raw/industrial_parks_osm.csv`, `data_status` `derived`, code `<province>-osm-<w|r><osm id>`, the OSM object URLs in the row notes. Area is the polygon area in EPSG:3405 (gross, includes roads and green space). Occupancy is empty.
 
 The Overpass API was not used: it answered that the client was permanently banned. Nominatim search, one request every 1.2 seconds with a generic User-Agent and a local cache, located the parks of 7.1.
 
-Removed in Task 18: the other provinces' parks, housing, rent and worker rows, the national estimate of worker totals and rents (level D), and the MOCK DATA set.
+Removed in Task 18: the other provinces' parks, housing, rent and worker rows, the national estimate of worker totals and rents (level D), and the MOCK DATA set. Removed in Task 19: the Đồng Nai housing projects, the rent band and the worker total (sources on news and secondary sites), together with the demand and scoring model that used them.
 
 ## 6. Area reconciliation with Resolution 202/2025/QH15
 
@@ -214,28 +187,15 @@ The database now holds Đồng Nai only: its GIS area (12,731 km²) is within 0.
 | Đồng Nai commune and ward boundaries (95) | 2025 | derived | `communes.geometry` |
 | Commune population (WorldPop R2025A, 95 communes and wards) | 2025 | derived, level C | `communes.population` |
 | Đồng Nai industrial parks (33) | 2026 | official table level B, OpenStreetMap level C | `industrial_parks` |
-| Worker and social housing projects (2) | 2025 | news, level B | `housing_projects` |
-| Rent band (1) | 2024 to 2025 | official decision via secondary site, level C | `rental_prices` |
-| Worker total (1) | 2025 | news, level C | `province_workers` |
 | Roads, points of interest, companies | 2026 | OpenStreetMap level C, official lists level B | `roads`, `pois`, `companies` (section 9) |
-
-## 8. Road distance factor k (WeMap routing, level C)
-
-- **Source.** WeMap route API `https://apis.wemap.asia/v2/route-api/route`, profile `car` (GraphHopper routing on OpenStreetMap data). Accessed by `python -m app.etl roadcal` on 14/12/2026. Licence: WeMap API terms of use for the responses, ODbL for the OpenStreetMap data. Only the road distance in metres is kept. The key is read from `WEMAP_ACCESS_TOKEN` and is never written to the cache.
-- **Method.** Each commune and ward whose nearest park (by straight line from `ST_PointOnSurface` to the park point, `commune_access`) lies within 40 km gets one route to that park. The ratio is road distance divided by straight-line distance. Ratios outside 1 to 3 are excluded (they come from routes that snap to a far road or from identical points). Per province the factor `k` is the median of the valid ratios, with the 25th and 75th percentiles and the sample size stored beside it.
-- **Result of the run.** 2,252 communes and wards routed across the country; 2,143 valid ratios; 60 with no route returned (HTTP 400 or an empty path, cached as no route); 49 excluded by the range. Only the Đồng Nai calibration is imported into `road_calibration`. Six pairs have a straight distance under 100 m and a road distance of 0 m, because the park point sits on the commune point (for example commune 04123 and park 14-01). They are excluded, and the map shows no route for those communes. The park coordinates behind them should be checked.
-- **Use.** `/demand`, `/score` and `/sensitivity` use `k` from this table when the request omits `k`, labelled level C ("measured from WeMap road routes"). With no measurement, 1.3 (level D default). A value sent by the user is a level D override. The Scoring screen shows the automatic mode by default.
-- **Files.** `data/raw/wemap_routes/` (one JSON per commune-park pair with `road_m`, not committed), `data/processed/road_ratios.csv` (every pair with straight and road distance and ratio), `data/processed/road_calibration.csv` (per province). The `import` step loads the calibration into `road_calibration` with its own `data_sources` row (confidence C).
-- **Limits.** Routes run from the representative point of the commune, not its boundary, and to the park point, not its gate. The sample covers only communes within 40 km of a park. The API quota and terms for batch use were not checked; the run made about 2,300 requests with a 0.2 s pause and retried 429 and 5xx responses up to three times. A 401 or 403 stops the run.
 
 ## Map display
 
 - Basemap: WeMap vector style `wemap://osm-bright/style.json`, served by `apis.wemap.asia` and drawn with `wemap-gl-js` 0.0.4 (a Mapbox GL JS fork), with the key in `VITE_WEMAP_ACCESS_TOKEN`. It replaces the Esri World Light Gray Canvas. Licence: the package declares "SEE LICENSE IN LICENSE.txt" but ships no licence file, and its README only says the copyright belongs to WeMap. The WeMap terms of service for the key were not found or reviewed, so the basemap licence is unconfirmed. No project data derives from the basemap.
 - Attribution: one control in the map corner. The SDK adds the credit carried by the basemap style, followed by "KCN: © OpenStreetMap · Ranh giới: MIT · Dân số xã: WorldPop (CC BY 4.0) · Chỉ đường: WeMap, GraphHopper". The exact basemap wording comes from WeMap's style and was not checked in a live browser. It is the only source text in the interface.
-- Controls: scale, geolocation, fullscreen and the WeMap style switcher (`WeStyleSelector`, six styles). Each style change re-adds the data layers. The 3D toggle draws commune columns (fill-extrusion, pitch 50) from the active layer value.
-- Commune route: the browser asks the WeMap route API (`https://apis.wemap.asia/v2/route-api/route`, car profile, GraphHopper on OpenStreetMap data) for the road from a commune's representative point to its nearest park. The figures are shown with "≈". The browser sends the same public key as the basemap (`VITE_WEMAP_ACCESS_TOKEN`). Route results are not stored.
-- Place search: when no province or commune matches, the search queries the WeMap geocoder (`https://apis.wemap.asia/geocode-1/search`, Vietnamese labels, country `vn`) and places a temporary marker. Results are not stored.
-- Choropleths: five classes from quantile breaks computed on the API values in the browser, so no thresholds are hardcoded. Each layer uses one sequential hue: teal for population and density, orange for housing gap, blue for the investment score. Units without data show a grey class.
+- Controls: scale, geolocation, fullscreen and the WeMap style switcher (`WeStyleSelector`, six styles). Each style change re-adds the data layers.
+- Global search: `/search` finds communes, points of interest, companies and named roads in the database, accent-insensitively. Nothing is sent to an outside geocoder.
+- Choropleths: five classes from quantile breaks computed on the API values in the browser, so no thresholds are hardcoded. Population and density use one teal sequential hue. Units without data show a grey class.
 
 ## 9. Đồng Nai market research layers (Task 17, branch feature/dong-nai-market-research)
 
@@ -246,17 +206,32 @@ The final-term brief was changed to one province, Đồng Nai (`province_code` 7
 | Province boundary | `provinces` | MIT boundary dataset (section 1) | A | 1 |
 | Communes and wards | `communes` | MIT boundary dataset (section 4) | A | 95 |
 | Streets and alleys | `roads` | OpenStreetMap, Geofabrik Vietnam extract | C | 164,287 lines |
-| Points of interest | `pois` | OpenStreetMap, Geofabrik Vietnam extract | C | 3,993 |
+| Points of interest | `pois` | OpenStreetMap, Geofabrik Vietnam extract | C | 4,040 (including 36 industrial) |
 | Population by commune | `communes.population` | WorldPop R2025A (section 5) | C | 95 |
 | Companies | `companies` | Dong Nai industrial zone authority lists, plus OpenStreetMap | B and C | 2,459 |
 
 ### 9.1 Roads and alleys
 
-`python -m app.etl osmlayers` reads `data/raw/osm/vietnam-latest.osm.pbf` (layer `lines`, `highway` tagged), clips to the province polygon and writes `data/processed/dong_nai_osm.gpkg`. `import` loads it into `roads`. Classes: `major` (motorway, trunk, primary and links; 2,921), `secondary` (secondary, tertiary; 3,071), `street` (residential, unclassified, living_street; 76,244), `alley` (service, track, path, footway, pedestrian; 82,051). Other `highway` values are dropped. Licence ODbL 1.0. Limitation: alley coverage depends on community mapping and is thin in rural communes. `GET /tiles/roads/{z}/{x}/{y}.pbf` serves Mapbox vector tiles built by PostGIS (`ST_AsMVT`): below zoom 10 only `major`, below 12 adds `secondary`, below 14 adds `street`, from 14 all classes.
+`python -m app.etl osmlayers` reads `data/raw/osm/vietnam-latest.osm.pbf` (layer `lines`, `highway` tagged), clips to the province polygon and writes `data/processed/dong_nai_osm.gpkg`. `import` loads it into `roads`. Classes (Task 19, five): `national` (motorway, trunk, or a `ref` starting with QL, CT or AH; 2,031), `provincial` (primary, secondary, or a `ref` starting with ĐT, DT or TL; 1,948), `inter_commune` (tertiary, unclassified; 4,059), `local` (residential, living_street; 74,198), `alley` (service, track, path, footway, pedestrian; 82,051). A `_link` suffix is ignored and a `ref` never turns an alley into a larger class. Other `highway` values are dropped. Licence ODbL 1.0. Limitation: alley coverage depends on community mapping and is thin in rural communes. `GET /tiles/roads/{z}/{x}/{y}.pbf` serves Mapbox vector tiles built by PostGIS (`ST_AsMVT`): below zoom 10 only `national`, below 12 adds `provincial`, below 13 `inter_commune`, below 14 `local`, from 14 all classes.
 
 ### 9.2 Points of interest
 
-Same file, layers `points` and `multipolygons` (polygons reduced to a representative point). Ten categories from the tags: education, health, finance, food, shopping, accommodation, public, religion, transport, leisure (the exact tag rules are in `poi_category`, `backend/app/etl/osm_layers.py`). Counts: transport 1,211, shopping 860, education 511, religion 493, food 352, health 150, leisure 146, public 132, finance 90, accommodation 48. About 89% carry a name. Coverage of food and shops is below the real number of businesses.
+Same file, layers `points` and `multipolygons` (polygons reduced to a representative point). Ten groups from the tags (`POI_RULES`, `backend/app/etl/osm_layers.py`; the first matching rule wins):
+
+| Group | Tags |
+|---|---|
+| `education` | amenity school, kindergarten, college, university |
+| `healthcare` | amenity hospital, clinic, doctors, pharmacy, dentist |
+| `financial` | amenity bank, atm |
+| `food` | amenity restaurant, cafe, fast_food |
+| `commercial` | any shop tag, amenity marketplace |
+| `accommodation` | tourism hotel, guest_house, motel |
+| `public_services` | amenity townhall, police, post_office, fire_station; leisure park, sports_centre, stadium; tourism attraction |
+| `religion` | amenity place_of_worship |
+| `transportation` | amenity bus_station, fuel; highway bus_stop; railway station; aeroway aerodrome |
+| `industrial` | the 33 industrial parks of `industrial_parks` and the "Cụm công nghiệp" polygons of OpenStreetMap |
+
+Counts: transportation 1,222, commercial 860, education 511, religion 493, food 352, public_services 278, healthcare 150, financial 90, accommodation 48, industrial 36. About 89% carry a name. Coverage of food and shops is below the real number of businesses.
 
 ### 9.3 Companies
 
@@ -265,8 +240,84 @@ Two inputs, merged by `merge_companies` in `backend/app/etl/companies.py`.
 - Official lists: the authority publishes two spreadsheets of investment projects in industrial parks, `QLDN-25-NN.xlsx` (foreign-invested) and `QLDN-25-VN.xlsx` (domestic), at `https://dnieza.dongnai.gov.vn/Shared%20Documents/`, linked from `https://dnieza.dongnai.gov.vn/Pages/gioithieu.aspx?CatID=74`. They are saved unchanged in `data/raw/dnieza/`. `python -m app.etl companylists` reads them (standard library only) and writes `data/raw/dong_nai_companies.csv` with company name, park and the first 250 characters of the project objective. 2,663 unique company and park pairs across 63 park names. The lists carry no street address and no coordinates. Park names are matched to `industrial_parks` by normalised name plus six documented aliases (`PARK_ALIASES`). Rows whose park is not in `industrial_parks` (about 200) are skipped, never placed by guess. Statistical year: the file name says 2025; the lists carry no date.
 - OpenStreetMap: features with a name and `office=company|it|logistics|industrial`, `man_made=works`, `craft`, `building=industrial`, or `landuse=industrial` whose name is not a park ("Khu công nghiệp", "KCN", "Cụm công nghiệp"). 291 extracted, 254 kept after merging. Level C.
 
+Industry (level C, a keyword class, not an official code): `classify_industry` in `backend/app/etl/industry.py` folds the project objective (accents and case removed) and applies the keyword groups in a fixed order; the first group with a match wins, no match gives `unknown`. Order: `industrial_infrastructure`, `real_estate`, `it`, `food_beverage`, `manufacturing`, `logistics`, `construction`, `retail`, `other_services`. OpenStreetMap companies use their tags (`office=logistics` and `office=it` map to the same groups, `man_made=works` to `manufacturing`), otherwise `unknown`. Result: manufacturing 1,739, unknown 291, real_estate 194, food_beverage 100, construction 51, logistics 23, retail 22, other_services 19, industrial_infrastructure 17, it 3. `location_type` is `operating_site` for the 2,205 official rows (projects inside a park) and `unknown` for the 254 OpenStreetMap rows. `tax_code` and `address` are empty for every source; the interface shows a dash.
+
 `location_precision` records how a point was found: `exact` (OpenStreetMap point, or a manual row matched by the same folded name to an OpenStreetMap feature: 38 rows plus the 254 OpenStreetMap rows), `address` (Nominatim result inside the province; no row has this value yet because the lists carry no address) or `park` (the park point: 2,167 rows). Companies at `park` precision share the park's point; the map clusters them and the popup says "Theo khu công nghiệp". Never read their position as the factory location. `python -m app.etl geocode` also fills empty coordinates of the company CSV from Nominatim (cache in `data/raw/nominatim/`), accepting only points inside the province.
+
+Company directory (Task 20): `data/raw/dong_nai_companies_directory.json` holds 351 companies listed on yellowpages.vn (name, address, tax code when listed, listing URL, industry group), collected on 2026-12-21. The project team typed the coordinates, so `location_precision` is `exact` but unverified, and the confidence level is D. The industry is the group of the listing, matched to the platform list without keyword rules (construction 174, manufacturing 55, IT 46, logistics 35, industrial infrastructure 23, food and beverage 18). Two companies are listed under two groups and appear twice. Tax codes: 114 of 351. The licence of the directory has not been checked. `import` loads the file with the other company layers (`load_companies`).
 
 ### 9.4 Population by commune
 
 The brief asks for population by commune and ward. The 2025 resolution that rearranged the commune units of Đồng Nai (Nghị quyết 1662/NQ-UBTVQH15, 16/06/2025) lists the 95 units but gives no population or area per unit; the figures sit in Government project 379/ĐA-CP of 09/05/2025, which was not obtained. The map therefore keeps the WorldPop R2025A commune sums (level C, "≈" in the interface). Replacing them with official figures needs the project annex or the provincial statistics office table.
+
+## 10. Spatial analysis methods (Task 19)
+
+- **Buffer.** Points inside the radius use `ST_DWithin` on `geography` (metres). The population estimate adds, for each commune that intersects the buffer, its population times the share of its area inside the buffer (`ST_Intersection` area over commune area, both on `geography`). It assumes people are spread evenly over a commune, which overstates rural land and understates built-up land, so it is an estimate (level C, "≈").
+- **Density.** Population, points of interest or companies divided by the statistical commune area in km². Quantile breaks are computed on the API values.
+- **Market gap.** Three inputs per commune: population density (persons per km²), road access (km of national, provincial and inter-commune road per km²) and competition (target points per 10,000 people, inverted). Each input is scaled to 0 to 100 with min-max over the 95 communes (a constant input scores 0; a commune with no population has no competition value and scores 0 on it). Score = weighted sum, default weights 0.4, 0.3, 0.3, which are the team's choice and must sum to 1. It is a screening score, not a revenue forecast.
+
+## 11. Data quality formulas (Task 19)
+
+Computed live by `GET /datasets/{id}/quality`:
+
+| Metric | Formula |
+|---|---|
+| Completeness | rows with every required field / rows. The required fields of each dataset are listed in `DATASETS` in `backend/app/services/dataset_service.py` (for example a company needs name, industry code and geometry) |
+| Coordinate validity | rows with a valid geometry inside the Vietnam bounds / rows |
+| Geographic coverage | rows inside the Đồng Nai boundary / rows (roads: rows with a commune) |
+| Duplicate rate | rows with the same folded name within 50 m of an earlier row / rows (points of interest, companies) |
+| Verification rate | rows with `verified_at` / rows (points of interest, companies) |
+
+## 12. Administrator uploads (Task 19)
+
+Each upload creates a `data_sources` row named "Administrator upload - <file>" with confidence level D, and its rows carry `edited_at`. An upload never claims an official source. Rows must lie inside Đồng Nai and pass the checks in `docs/api.md` (`POST /datasets/import`).
+
+## 13. Worker housing extension (Task 20)
+
+The extension restores the worker housing inputs and the demand and scoring model of Tasks 9 to 18 for Đồng Nai. The files are entered by hand under `data/raw/` (not in git) and loaded by `python -m app.etl housing` or `import`. Every row carries a source, URL, access date (13 December 2026) and level A to D. The model is a screening tool: its demand figures are estimates (level C or D) and the interface prefixes them with "≈". Loaded rows: 2 housing projects, 1 rent band, 1 worker total, 1 road calibration row, and 2,868 commune to park distances in `commune_access`.
+
+### 13.1 Worker and social housing projects (2)
+
+Only projects named in a news article or official page with a unit count are entered, with the URL, the article date and the quoted fragment in `data/raw/housing_projects.csv`. Level B, `data_status` `official`. Coordinates are approximate, as the row note states.
+
+| Code | Project | Units | Status | Source |
+|---|---|---|---|---|
+| 75-H01 | Nhà ở xã hội Trung tâm dịch vụ KCN Bàu Xéo | 624 | operating | VnEconomy 23/08/2025, https://vneconomy.vn/dong-nai-dong-loat-khoi-cong-nhieu-du-an-nha-o-xa-hoi.htm |
+| 75-H02 | iDT Long Thành | 638 | under construction | CafeLand 19/05/2025, https://cafeland.vn/tin-tuc/khoi-cong-hon-600-can-nha-o-xa-hoi-tai-dong-nai-138507.html |
+
+### 13.2 Rent (1 sourced row, level C)
+
+Published price per m² per month, converted to the monthly rent of a 30 m² room (the conversion is an estimate).
+
+| Locality | VND per m² per month | 30 m² room, VND per month | Source |
+|---|---|---|---|
+| Đồng Nai | 25,000 to 90,000 (buildings up to 7 storeys) | 750,000 to 2,700,000 | Decision 68/2024/QĐ-UBND, via https://thuviennhadat.vn/bat-dong-san/gia-thue-nha-o-xa-hoi-tai-dong-nai-hien-nay-la-bao-nhieu-24156.html |
+
+### 13.3 Worker total
+
+| Locality | Workers in parks | Out-of-province share | Level | Source |
+|---|---|---|---|---|
+| Đồng Nai | 730,000 | none; default 0.72, level D | C | Đại biểu Nhân dân 08/09/2025, https://daibieunhandan.vn/print/10385980.html. Union members at 32 parks used as a proxy for workers; parks of former Bình Phước are not included, so it is a lower bound |
+
+The out-of-province share has no Đồng Nai source. `/demand` uses 0.72 as a level D default: the share derived for Bắc Ninh industrial parks (1 − 0.279 local share, https://www.quanlynhanuoc.vn/?p=59160, older data). A user value (`m`) overrides it.
+
+Workers per park are allocated from the total by area × occupancy (level C). The total is a model input labelled with its level, not a reconciled official count.
+
+### 7.5 Parks from the OpenStreetMap extract (level C)
+
+- **Source**: Geofabrik Vietnam extract, https://download.geofabrik.de/asia/vietnam-latest.osm.pbf, licence ODbL 1.0, stored in `data/raw/osm/` (not in git). Read with pyogrio (GDAL OSM driver, layer `multipolygons`).
+- **Filter** (`backend/app/etl/osm_parks.py`, `python -m app.etl osmparks`): only the focus province; `landuse=industrial`; name starts with "Khu công nghiệp" or "KCN" (clusters, "Cụm công nghiệp", are excluded); waste treatment parks are dropped; parts with the same normalised name are merged; parks under 10 ha are dropped; a polygon is skipped when its normalised name, or its name without "mở rộng", matches a park in `industrial_parks.csv`, or when a CSV park point lies inside it.
+- **Output**: `data/raw/industrial_parks_osm.csv`, `data_status` `derived`, code `<province>-osm-<w|r><osm id>`, the OSM object URLs in the row notes. Area is the polygon area in EPSG:3405 (gross, includes roads and green space). Occupancy is empty and the model uses 1 (level D).
+
+The Overpass API was not used: it answered that the client was permanently banned. Nominatim search, one request every 1.2 seconds with a generic User-Agent and a local cache, located the parks of 7.1.
+
+Removed in Task 18: the other provinces' parks, housing, rent and worker rows, the national estimate of worker totals and rents (level D), and the MOCK DATA set.
+
+### 13.4 Road distance factor k (WeMap routing, level C)
+
+- **Source.** WeMap route API `https://apis.wemap.asia/v2/route-api/route`, profile `car` (GraphHopper routing on OpenStreetMap data). Accessed by `python -m app.etl roadcal` on 14/12/2026. Licence: WeMap API terms of use for the responses, ODbL for the OpenStreetMap data. Only the road distance in metres is kept. The key is read from `WEMAP_ACCESS_TOKEN` and is never written to the cache.
+- **Method.** Each commune and ward whose nearest park (by straight line from `ST_PointOnSurface` to the park point, `commune_access`) lies within 40 km gets one route to that park. The ratio is road distance divided by straight-line distance. Ratios outside 1 to 3 are excluded (they come from routes that snap to a far road or from identical points). Per province the factor `k` is the median of the valid ratios, with the 25th and 75th percentiles and the sample size stored beside it.
+- **Result of the run.** 2,252 communes and wards routed across the country; 2,143 valid ratios; 60 with no route returned (HTTP 400 or an empty path, cached as no route); 49 excluded by the range. Only the Đồng Nai calibration is imported into `road_calibration`. Six pairs have a straight distance under 100 m and a road distance of 0 m, because the park point sits on the commune point (for example commune 04123 and park 14-01). They are excluded, and the map shows no route for those communes. The park coordinates behind them should be checked.
+- **Use.** `/demand`, `/score` and `/sensitivity` use `k` from this table when the request omits `k`, labelled level C ("measured from WeMap road routes"). With no measurement, 1.3 (level D default). A value sent by the user is a level D override. The Scoring screen shows the automatic mode by default.
+- **Files.** `data/raw/wemap_routes/` (one JSON per commune-park pair with `road_m`, not committed), `data/processed/road_ratios.csv` (every pair with straight and road distance and ratio), `data/processed/road_calibration.csv` (per province). The `import` step loads the calibration into `road_calibration` with its own `data_sources` row (confidence C).
+- **Limits.** Routes run from the representative point of the commune, not its boundary, and to the park point, not its gate. The sample covers only communes within 40 km of a park. The API quota and terms for batch use were not checked; the run made about 2,300 requests with a 0.2 s pause and retried 429 and 5xx responses up to three times. A 401 or 403 stops the run.

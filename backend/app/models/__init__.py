@@ -1,4 +1,5 @@
 from app.models.administrative_history import AdministrativeHistory
+from app.models.category import IndustryCategory, PoiCategory
 from app.models.commune import Commune
 from app.models.commune_access import CommuneAccess
 from app.models.company import Company
@@ -15,6 +16,7 @@ from app.models.rental_price import RentalPrice
 from app.models.road import Road
 from app.models.road_calibration import RoadCalibration
 from app.models.user import User
+from app.models.wemap_poi import WemapPoi
 
 __all__ = [
     "AdministrativeHistory",
@@ -26,7 +28,9 @@ __all__ = [
     "EtlRun",
     "HousingProject",
     "IndustrialPark",
+    "IndustryCategory",
     "Poi",
+    "PoiCategory",
     "PopulationStatistic",
     "Province",
     "ProvinceWorker",
@@ -34,4 +38,5 @@ __all__ = [
     "Road",
     "RoadCalibration",
     "User",
+    "WemapPoi",
 ]

@@ -1,19 +1,32 @@
 # Demo script
 
-About 8 minutes. The interface is in Vietnamese; tab and button names are quoted as they appear on screen.
+About 10 minutes. The interface is in Vietnamese; page and button names are quoted as they appear on screen.
 
-Before the demo: database running, `alembic upgrade head`, `python -m app.etl all`, `worldpop`, the input CSV files in `data/raw/`, `geocode`, `osmparks`, `osmlayers`, `companylists`, then `python -m app.etl import`. Start the API on port 8010 and the frontend on port 5173. Sign in with Google: a signed-out visitor sees only the bare map.
+Before the demo: database running, `alembic upgrade head`, `python -m app.etl all`, `worldpop`, `osmlayers`, `companylists`, then `python -m app.etl import`. Start the API on port 8010 and the frontend on port 5173. Every page is public; only "Quản lý dữ liệu" needs Google sign-in with an email listed in `ADMIN_EMAILS`.
 
-Say once at the start what is real and what is estimated: the province and commune boundaries, the parks and the company lists are real entities; commune population (WorldPop), workers per park, park areas from OpenStreetMap and rent per room are estimates, shown with "≈". Roads and points of interest come from OpenStreetMap and are incomplete in rural communes. Sources are in `docs/data_sources.md`, not on screen.
+Say once at the start what is real and what is estimated: the province and commune boundaries and the company lists are real; commune population (WorldPop) is modelled; roads and points of interest come from OpenStreetMap and are incomplete in rural communes; company points from the official lists sit at their industrial park, not at the factory. Sources and dates are on "Nguồn dữ liệu".
 
-1. "Bản đồ". The map opens on Đồng Nai with the 95 communes and wards. Say the six layers: province boundary, communes, streets and alleys, points of interest, population, companies. The panel on the right shows the province totals.
-2. Population. Switch between "Dân số" and "Mật độ dân số" in the layer panel; the legend follows. Type "bien hoa" without accents in the search box: Biên Hòa appears; press Enter to open it and read its market profile in the panel.
-3. Streets and alleys. Tick "Đường phố, ngõ hẻm" and zoom into Biên Hòa past zoom 14: alleys appear. Say the tiles are built by PostGIS.
-4. Points of interest. Tick "Điểm quan tâm", then one category such as "Giáo dục". Zoom in until clusters split; click a point for its name and type.
-5. Companies and parks. Tick "Công ty" and "Khu công nghiệp". Say the company points sit at their park (popup: "Theo khu công nghiệp") except those matched to OpenStreetMap. Click a park: area, occupancy, ≈ workers and housing gap.
-6. "Phân tích". Read the KPI cards and "Điểm nổi bật", then supply against gap per park, top communes by gap, points of interest by category and road length by class. Press "Xem bảng" on one chart to show the numbers behind it.
-7. "Chấm điểm". Read the three cards under "Xã nên ưu tiên" and their one-line reasons. Choose the preset "Ưu tiên giá thuê": the ranking changes and the total stays 100%. Press "Đặt lại". Open "Giả định" and move the share of workers who rent: say these sliders are assumptions, not data.
-8. Click the top commune. Show the radar, the "strong because, weak because" sentence and the sensitivity chart. Press "Xem trên bản đồ" to jump back to the map.
-9. Close with the limits: the footer line says this is a preliminary screening score, not an investment assessment. Seven official parks are not located, only two housing projects are entered, commune population is modelled, the starting weights are the team's choice.
+## Flow 1: understand a commune
+
+1. "Tổng quan". Read the KPI cards and click "Dân số" to open its page. Come back and read the insights.
+2. "Bản đồ". Type "bien hoa" without accents in the search box and pick Biên Hòa. The details panel shows tabs Tổng quan, Dân số, Điểm quan tâm and Doanh nghiệp.
+3. Switch the population layer between population and density. Tick "Đường phố, ngõ hẻm" and zoom past level 14: alleys appear. Click a road for its class, length and source.
+4. Tick a point of interest group such as "Giáo dục", zoom until clusters split, click a point: name, group, commune, source and update date.
+
+## Flow 2: compare areas
+
+5. "So sánh khu vực". Pick two to four communes. Read the indicator table and the computed insights, then press the CSV export.
+
+## Flow 3: find where a service is missing
+
+6. "Phân tích không gian", the buffer tool. Pick an industrial park and a radius of 3 km. Read the points inside and the population: say it is an area-weighted estimate marked "≈".
+7. "Khoảng trống thị trường". Choose a target subtype and move the weights; the ranking changes and the weights stay at 100%. Say it is a screening score, not a revenue forecast.
+
+## Flow 4: trust the data
+
+8. "Nguồn dữ liệu". Open a dataset: source, update date, completeness, coordinate validity, geographic coverage, duplicate rate and verification rate, with the formulas. Show the import history.
+9. "Quản lý dữ liệu" (administrator). Upload a CSV with a bad coordinate: the preview lists the row and the field, and the commit button stays disabled. Fix the file, preview again, commit, then verify one record in the table.
+
+Close with the limits: one population year, industries are keyword classes, company points sit at their park, no tax code or address in the sources.
 
 If a step fails live: the API health is at `/api/v1/health`. `degraded` means the database container is down (`docker compose up -d`).

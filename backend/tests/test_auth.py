@@ -40,7 +40,7 @@ def test_me_requires_token(client, configured):
 def test_me_accepts_valid_token(client, configured):
     response = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token_with()}"})
     assert response.status_code == 200
-    assert response.json() == {"email": "tester@example.com", "name": "Test User", "picture": None}
+    assert response.json() == {"email": "tester@example.com", "name": "Test User", "picture": None, "is_admin": False}
 
 
 def test_me_rejects_expired_and_forged_tokens(client, configured):

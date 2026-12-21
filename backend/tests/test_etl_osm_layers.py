@@ -11,13 +11,25 @@ def test_parse_other_tags():
 
 
 def test_road_class_mapping():
-    assert road_class("motorway_link") == "major"
-    assert road_class("primary") == "major"
-    assert road_class("tertiary") == "secondary"
-    assert road_class("residential") == "street"
+    assert road_class("motorway_link") == "national"
+    assert road_class("trunk") == "national"
+    assert road_class("primary") == "provincial"
+    assert road_class("secondary") == "provincial"
+    assert road_class("tertiary") == "inter_commune"
+    assert road_class("unclassified") == "inter_commune"
+    assert road_class("residential") == "local"
     assert road_class("service") == "alley"
     assert road_class("footway") == "alley"
     assert road_class("proposed") is None
+
+
+def test_road_class_uses_ref_prefix():
+    assert road_class("primary", "QL1A") == "national"
+    assert road_class("secondary", "ĐT768") == "provincial"
+    assert road_class("tertiary", "DT 767") == "provincial"
+    assert road_class("residential", "QL51") == "national"
+    assert road_class("service", "QL51") == "alley"
+    assert road_class("primary", "xyz") == "provincial"
 
 
 def test_clip_keeps_only_inside_province():
@@ -48,25 +60,27 @@ def test_clip_explodes_multilinestrings():
 
 import pytest
 
-from app.etl.osm_layers import POI_CATEGORIES, poi_category
+from app.etl.osm_layers import POI_CATEGORIES, poi_category, poi_classification
 
 
 @pytest.mark.parametrize(
     "tags,expected",
     [
         ({"amenity": "school"}, ("education", "school")),
-        ({"amenity": "pharmacy"}, ("health", "pharmacy")),
-        ({"amenity": "atm"}, ("finance", "atm")),
+        ({"amenity": "pharmacy"}, ("healthcare", "pharmacy")),
+        ({"amenity": "atm"}, ("financial", "atm")),
         ({"amenity": "cafe"}, ("food", "cafe")),
-        ({"shop": "supermarket"}, ("shopping", "supermarket")),
-        ({"amenity": "marketplace"}, ("shopping", "marketplace")),
+        ({"shop": "supermarket"}, ("commercial", "supermarket")),
+        ({"amenity": "marketplace"}, ("commercial", "marketplace")),
         ({"tourism": "hotel"}, ("accommodation", "hotel")),
-        ({"amenity": "police"}, ("public", "police")),
+        ({"amenity": "police"}, ("public_services", "police")),
         ({"amenity": "place_of_worship"}, ("religion", "place_of_worship")),
-        ({"amenity": "fuel"}, ("transport", "fuel")),
-        ({"highway": "bus_stop"}, ("transport", "bus_stop")),
-        ({"leisure": "park"}, ("leisure", "park")),
-        ({"tourism": "attraction"}, ("leisure", "attraction")),
+        ({"amenity": "fuel"}, ("transportation", "fuel")),
+        ({"highway": "bus_stop"}, ("transportation", "bus_stop")),
+        ({"leisure": "park"}, ("public_services", "park")),
+        ({"tourism": "attraction"}, ("public_services", "attraction")),
+        ({"railway": "station"}, ("transportation", "station")),
+        ({"aeroway": "aerodrome"}, ("transportation", "aerodrome")),
     ],
 )
 def test_poi_category_mapping(tags, expected):
@@ -80,3 +94,9 @@ def test_poi_category_mapping(tags, expected):
 )
 def test_poi_category_excludes_company_and_unknown_tags(tags):
     assert poi_category(tags) is None
+
+
+def test_industrial_cluster_is_an_industrial_poi_but_a_park_is_not():
+    assert poi_classification({"landuse": "industrial"}, "Cụm công nghiệp Tân An") == ("industrial", "industrial_cluster")
+    assert poi_classification({"landuse": "industrial"}, "Nhà máy Epsilon") is None
+    assert poi_classification({"amenity": "school"}, "Trường A") == ("education", "school")

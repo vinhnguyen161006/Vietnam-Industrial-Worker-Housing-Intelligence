@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.common import ErrorResponse, Page
-from app.schemas.park import HousingProjectItem, ParkItem, ProvinceWorkerItem, RentalPriceItem
+from app.schemas.park import ParkItem
 from app.services import park_service
 
 router = APIRouter(tags=["parks"])
@@ -34,28 +34,3 @@ def read_park(
     if park is None:
         raise HTTPException(status_code=404, detail=f"Park {park_code} not found")
     return park
-
-
-@router.get("/housing-projects", response_model=Page[HousingProjectItem], responses={404: {"model": ErrorResponse}})
-def list_housing_projects(
-    province: ProvinceCodeQuery = None,
-    page: PageQuery = 1,
-    page_size: PageSizeQuery = 100,
-    db: Session = Depends(get_db),
-) -> Page[HousingProjectItem]:
-    return park_service.list_housing(db, province, page, page_size)
-
-
-@router.get("/rental-prices", response_model=Page[RentalPriceItem], responses={404: {"model": ErrorResponse}})
-def list_rental_prices(
-    province: ProvinceCodeQuery = None,
-    page: PageQuery = 1,
-    page_size: PageSizeQuery = 100,
-    db: Session = Depends(get_db),
-) -> Page[RentalPriceItem]:
-    return park_service.list_rental_prices(db, province, page, page_size)
-
-
-@router.get("/province-workers", response_model=Page[ProvinceWorkerItem], responses={404: {"model": ErrorResponse}})
-def list_province_workers(province: ProvinceCodeQuery = None, db: Session = Depends(get_db)) -> Page[ProvinceWorkerItem]:
-    return park_service.list_province_workers(db, province)

@@ -256,56 +256,6 @@ def test_park_without_location_is_rejected(session):
     session.rollback()
 
 
-@pytest.mark.parametrize("units, rent", [(0, "NULL"), (10, "0"), (10, "-5")])
-def test_invalid_housing_rows_are_rejected(session, units, rent):
-    with pytest.raises(IntegrityError):
-        session.execute(
-            text(
-                "INSERT INTO housing_projects (project_code, province_code, name, units, status, rent_vnd_month, location, source_id, confidence_level) "
-                f"VALUES ('TEST-C3', '75', 'x', {units}, 'operating', {rent}, {POINT_SQL}, {SOURCE_SQL}, 'B')"
-            )
-        )
-        session.commit()
-    session.rollback()
-
-
-def test_housing_with_unknown_commune_is_rejected(session):
-    with pytest.raises(IntegrityError):
-        session.execute(
-            text(
-                "INSERT INTO housing_projects (project_code, province_code, commune_code, name, units, status, location, source_id, confidence_level) "
-                f"VALUES ('TEST-C4', '75', '99999', 'x', 10, 'operating', {POINT_SQL}, {SOURCE_SQL}, 'B')"
-            )
-        )
-        session.commit()
-    session.rollback()
-
-
-def test_rent_range_must_not_be_inverted(session):
-    with pytest.raises(IntegrityError):
-        session.execute(
-            text(
-                "INSERT INTO rental_prices (province_code, unit_type, min_vnd, max_vnd, effective_date, source_id, confidence_level) "
-                f"VALUES ('75', 'x', 3000000, 1000000, '2024-01-01', {SOURCE_SQL}, 'B')"
-            )
-        )
-        session.commit()
-    session.rollback()
-
-
-@pytest.mark.parametrize("workers, share", [(0, "NULL"), (100, "1.5"), (100, "-0.1")])
-def test_invalid_province_workers_are_rejected(session, workers, share):
-    with pytest.raises(IntegrityError):
-        session.execute(
-            text(
-                "INSERT INTO province_workers (province_code, year, workers, out_of_province_share, source_id, confidence_level) "
-                f"VALUES ('75', 2025, {workers}, {share}, {SOURCE_SQL}, 'B')"
-            )
-        )
-        session.commit()
-    session.rollback()
-
-
 def test_unknown_etl_run_status_is_rejected(session):
     with pytest.raises(IntegrityError):
         session.execute(text("INSERT INTO etl_runs (step, status) VALUES ('test', 'bad')"))

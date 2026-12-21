@@ -88,5 +88,5 @@ def start_session(db: Session, credential: str, settings: Settings) -> AuthSessi
     user = upsert_user(db, claims)
     return AuthSession(
         access_token=issue_token(user, settings),
-        user=AuthUser(email=user.email, name=user.name, picture=user.picture),
+        user=AuthUser(email=user.email, name=user.name, picture=user.picture, is_admin=user.email.lower() in settings.admin_email_list),
     )

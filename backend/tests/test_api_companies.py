@@ -55,7 +55,7 @@ def test_geojson_companies_includes_fixture_and_stays_inside_province(client, da
     assert response.status_code == 200
     features = response.json()["features"]
     assert {"Test Company One", "Test Company Two"} <= {f["properties"]["name"] for f in features}
-    assert set(features[0]["properties"]) == {"id", "name", "industry", "park_code", "origin", "location_precision"}
+    assert set(features[0]["properties"]) == {"id", "name", "industry", "industry_code", "park_code", "commune_code", "origin", "location_type", "location_precision"}
     with database_engine.connect() as connection:
         outside = connection.exec_driver_sql(
             "SELECT count(*) FROM companies c, provinces v WHERE v.province_code = '75' AND NOT ST_Covers(v.geometry, c.geometry)"
