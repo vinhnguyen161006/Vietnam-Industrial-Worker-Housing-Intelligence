@@ -56,7 +56,7 @@ export default function DashboardPage() {
     <div>
       <PageHeader
         title="Tổng quan thị trường Đồng Nai"
-        subtitle={`Dân số ước tính năm ${data.kpis.population_year ?? '—'} · ranh giới hành chính 2025`}
+        subtitle={`Quy mô dân số mốc ${data.kpis.population_year ?? '—'} · ranh giới hành chính 2025`}
         actions={
           <>
             <Link to="/map" className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700">
@@ -79,7 +79,7 @@ export default function DashboardPage() {
         }
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <KpiCard label="Dân số" value={data.kpis.population === null ? '—' : `≈${formatInteger(data.kpis.population)}`} detail={`Năm ${data.kpis.population_year ?? '—'}`} to="/analytics/population" />
+        <KpiCard label="Dân số" value={data.kpis.population === null ? '—' : formatInteger(data.kpis.population)} detail={`Năm ${data.kpis.population_year ?? '—'}`} to="/analytics/population" />
         <KpiCard label="Xã, phường" value={formatInteger(data.kpis.communes)} detail={`${formatInteger(data.kpis.area_km2)} km²`} to="/analytics/population" />
         <KpiCard label="Điểm quan tâm" value={formatInteger(data.kpis.pois)} detail="10 nhóm" to="/analytics/poi" />
         <KpiCard label="Doanh nghiệp" value={formatInteger(data.kpis.companies)} detail="Danh sách chính thức và OSM" to="/analytics/business" />

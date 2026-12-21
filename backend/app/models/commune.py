@@ -33,6 +33,7 @@ class Commune(Base):
     gis_area_km2: Mapped[float] = mapped_column(Numeric(12, 2))
     population: Mapped[int | None] = mapped_column(BigInteger)
     population_year: Mapped[int | None] = mapped_column(Integer)
+    population_worldpop: Mapped[int | None] = mapped_column(BigInteger)
     population_source_id: Mapped[int | None] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
     geometry_source_id: Mapped[int] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
     confidence_level: Mapped[str | None] = mapped_column(String(1))

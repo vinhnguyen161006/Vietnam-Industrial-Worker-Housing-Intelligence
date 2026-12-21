@@ -145,6 +145,7 @@ def commune_rows(communes: gpd.GeoDataFrame, commune_population: pd.DataFrame, w
                 "population": int(population["population"]) if has_population else None,
                 "population_year": int(population["reference_year"]) if has_population else None,
                 "population_source_id": int(population["population_source_id"]) if has_population else None,
+                "population_worldpop": int(population["population_worldpop"]) if has_population and pd.notna(population["population_worldpop"]) else None,
                 "geometry_source_id": ward_source_id,
                 "confidence_level": population["confidence_level"] if has_population else None,
             }
@@ -198,6 +199,7 @@ def upsert_communes(session: Session, communes: gpd.GeoDataFrame, commune_popula
             "population": statement.excluded.population,
             "population_year": statement.excluded.population_year,
             "population_source_id": statement.excluded.population_source_id,
+            "population_worldpop": statement.excluded.population_worldpop,
             "geometry_source_id": statement.excluded.geometry_source_id,
             "confidence_level": statement.excluded.confidence_level,
             "updated_at": func.now(),

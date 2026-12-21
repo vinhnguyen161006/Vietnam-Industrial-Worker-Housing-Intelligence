@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.database.session import SessionLocal
 from app.etl.import_data import upsert_source
-from app.etl.osm_layers import province_polygon
+from app.etl.osm_layers import assign_nearest_commune, province_polygon
 from app.etl.paths import WEMAP_CACHE_DIR, WEMAP_COMPARE_PATH, WEMAP_POIS_PATH
 from app.models import WemapPoi
 
@@ -29,7 +29,7 @@ SPACING_KM = 6.0
 MAX_SPLIT_DEPTH = 2
 SPLIT_RADIUS_RATIO = 0.75
 REQUEST_PAUSE_SECONDS = 0.05
-MAX_WORKERS = 8
+MAX_WORKERS = 16
 MAX_ATTEMPTS = 6
 RETRY_STATUS = (429, 500, 502, 503, 504)
 MATCH_METRES = 50
@@ -40,16 +40,16 @@ INSERT_CHUNK = 5000
 NAME_LIMIT = 255
 PROGRESS_EVERY = 100
 KEYWORDS = {
-    "education": ("trường học", "trường mầm non", "trường tiểu học", "trường trung học", "đại học", "trung tâm đào tạo"),
-    "healthcare": ("bệnh viện", "phòng khám", "nhà thuốc", "trạm y tế"),
-    "financial": ("ngân hàng", "cây ATM"),
-    "food": ("nhà hàng", "quán cà phê", "quán ăn"),
-    "commercial": ("siêu thị", "cửa hàng tiện lợi", "chợ", "trung tâm thương mại"),
-    "accommodation": ("khách sạn", "nhà nghỉ"),
-    "public_services": ("ủy ban nhân dân", "công an", "bưu điện", "kho bạc"),
-    "religion": ("chùa", "nhà thờ", "đình"),
-    "transportation": ("bến xe", "cây xăng", "nhà ga"),
-    "industrial": ("nhà máy", "khu công nghiệp"),
+    "education": ("trường học", "trường mầm non", "trường tiểu học", "trường trung học", "đại học", "trung tâm đào tạo", "trường thpt", "trường thcs", "thư viện"),
+    "healthcare": ("bệnh viện", "phòng khám", "nhà thuốc", "trạm y tế", "nha khoa", "quầy thuốc"),
+    "financial": ("ngân hàng", "cây ATM", "agribank", "bảo hiểm"),
+    "food": ("nhà hàng", "quán cà phê", "quán ăn", "quán cơm", "phở", "bún", "trà sữa", "cafe"),
+    "commercial": ("siêu thị", "cửa hàng tiện lợi", "chợ", "trung tâm thương mại", "cửa hàng", "tạp hóa", "điện máy", "quần áo", "nội thất", "đại lý", "salon tóc", "gara"),
+    "accommodation": ("khách sạn", "nhà nghỉ", "nhà trọ"),
+    "public_services": ("ủy ban nhân dân", "công an", "bưu điện", "kho bạc", "nhà văn hóa"),
+    "religion": ("chùa", "nhà thờ", "đình", "đền", "miếu"),
+    "transportation": ("bến xe", "cây xăng", "nhà ga", "trạm xăng"),
+    "industrial": ("nhà máy", "khu công nghiệp", "xưởng", "kho"),
 }
 WEMAP_SOURCE = {
     "source_name": "WeMap geocode-1 search (venues), comparison only",
@@ -66,46 +66,63 @@ WEMAP_SOURCE = {
 }
 
 
-SURNAME_KEYWORDS = ("đình",)
+SURNAMES = (
+    "nguyễn", "trần", "lê", "phạm", "huỳnh", "hoàng", "phan", "vũ", "võ", "đặng", "bùi", "đỗ", "hồ", "ngô", "dương", "lý",
+    "đoàn", "trương", "lâm", "đinh", "mai", "tô", "tạ", "cao", "lương", "hà", "thái", "tăng", "quách", "liễu", "châu", "vương",
+    "diệp", "chu", "kiều", "giang", "thạch", "phùng", "lưu", "triệu", "từ", "bành", "đào", "hứa", "âu", "trịnh", "nông", "lò",
+)
+PERSON_NAME_PATTERN = "^(" + "|".join(SURNAMES) + r")( \S+){1,3}$"
+NAME_RULES = (
+    ("healthcare", ("bệnh viện", "phòng khám", "nhà thuốc", "quầy thuốc", "tiệm thuốc", "hiệu thuốc", "trạm y tế", "trung tâm y tế", "nha khoa", "răng hàm mặt", "đông y", "y học cổ truyền", "bác sĩ", "chẩn đoán", "thẩm mỹ viện", "spa", "phòng mạch", "bệnh xá")),
+    ("education", ("^trường", "mầm non", "mẫu giáo", "nhà trẻ", "tiểu học", "trung học", "thcs", "thpt", "đại học", "cao đẳng", "trung tâm đào tạo", "ngoại ngữ", "anh ngữ", "dạy nghề", "giáo dục", "thư viện", "học viện", "trung tâm gdnn")),
+    ("financial", ("ngân hàng", "atm", "quỹ tín dụng", "tín dụng", "bảo hiểm", "vietcombank", "agribank", "bidv", "vietinbank", "techcombank", "sacombank", "vpbank", "tpbank", "hdbank", "eximbank", "phòng giao dịch")),
+    ("religion", ("chùa", "nhà thờ", "đền", "miếu", "thánh thất", "tịnh xá", "tịnh thất", "thiền viện", "giáo xứ", "tu viện", "hội thánh", "^đình")),
+    ("accommodation", ("khách sạn", "nhà nghỉ", "motel", "hotel", "resort", "homestay", "nhà trọ", "phòng trọ", "căn hộ", "biệt thự")),
+    ("public_services", ("ủy ban nhân dân", "ubnd", "công an", "cảnh sát", "bưu điện", "kho bạc", "tòa án", "viện kiểm sát", "chi cục", "trung tâm hành chính", "văn phòng đăng ký", "điện lực", "trạm điện", "nhà văn hóa", "trung tâm văn hóa", "bảo hiểm xã hội")),
+    ("transportation", ("bến xe", "cây xăng", "trạm xăng", "nhà ga", "xăng dầu", "petrolimex", "bãi đỗ xe", "bãi xe", "trạm thu phí", "trạm dừng", "vận tải", "taxi", "xe buýt", "bến phà", "cảng")),
+    ("industrial", ("nhà máy", "khu công nghiệp", "cụm công nghiệp", "kcn", "xí nghiệp", "xưởng", "nhà xưởng", "cơ sở sản xuất", "chế biến", "sản xuất", "kho")),
+    ("food", ("nhà hàng", "quán", "cơm", "phở", "bún", "bánh mì", "bánh canh", "bánh", "hủ tiếu", "hu tieu", "lẩu", "nướng", "trà sữa", "cà phê", "cafe", "coffee", "sinh tố", "chè", "cháo", "mì quảng", "pizza", "buffet", "nhậu", "ăn vặt", "bakery")),
+    ("commercial", ("siêu thị", "cửa hàng", "tạp hóa", "chợ", "trung tâm thương mại", "mini mart", "minimart", "coopmart", "bách hóa", "circle k", "bách hoá", "shop", "mart", "store", "điện máy", "điện thoại", "điện lạnh", "điện tử", "nội thất", "vật liệu xây dựng", "vlxd", "tiệm", "đại lý", "salon", "quần áo", "thời trang", "giày", "mỹ phẩm", "nông sản", "vật tư", "gas", "xe máy", "xe đạp", "sửa xe", "tạp hoá", "gara", "garage", "tóc")),
+)
 WEMAP_POI_SOURCE = {
-    "source_name": "WeMap venues added to points of interest (not within 50 m of another point)",
+    "source_name": "WeMap venues added to points of interest",
     "publisher": "WeMap (apis.wemap.asia); venue records carry OpenStreetMap source ids",
     "source_url": SEARCH_URL,
-    "data_description": "WeMap venues whose name contains a category keyword and that lie more than 50 m from every other point of interest in the focus province; surname keywords excluded",
+    "data_description": "WeMap venues inside the focus province that are not the same OpenStreetMap object as an existing point, with a name that contains a venue word (school, clinic, shop, cafe and so on); unnamed venues, names shaped like a person name and names without a venue word are left out",
     "statistical_year": 2026,
     "administrative_version": "2025-07-01",
     "license": "Unverified WeMap terms; underlying records ODbL (OSM)",
     "file_format": "JSON, CSV",
     "data_status": "derived",
     "confidence_level": "C",
-    "notes": "OpenStreetMap ids are not stored; match to wemap_pois by location. Category and subtype come from the longest category keyword found in the venue name; venues without one are not added",
+    "notes": "OpenStreetMap ids are not stored; match to wemap_pois by location. Category and subtype come from the first matching venue word in the name (rules in NAME_RULES, specific groups first), so a misleading name gives a wrong group. The person-name filter is a heuristic and some wrong names remain",
 }
 WEMAP_POI_SOURCE_LIKE = "WeMap venues added%"
-def name_keywords() -> list[tuple[str, str]]:
-    pairs = [(keyword.lower(), category) for category, keywords in KEYWORDS.items() for keyword in keywords if keyword not in SURNAME_KEYWORDS]
-    return sorted(pairs, key=lambda pair: len(pair[0]), reverse=True)
+def name_pattern(tokens: tuple[str, ...]) -> str:
+    return "(^|[^[:alpha:]])(" + "|".join(tokens) + ")([^[:alpha:]]|$)"
 
 
-def classify_sql(pairs: list[tuple[str, str]]) -> tuple[str, dict]:
+def classify_sql(rules: tuple[tuple[str, tuple[str, ...]], ...] = NAME_RULES) -> tuple[str, dict]:
     parameters = {}
     category_cases = []
     keyword_cases = []
-    for index, (keyword, category) in enumerate(pairs):
-        parameters[f"k{index}"] = keyword
+    for index, (category, tokens) in enumerate(rules):
+        parameters[f"r{index}"] = name_pattern(tokens)
         parameters[f"c{index}"] = category
-        condition = f"WHEN position(:k{index} in lower(coalesce(w.name, ''))) > 0"
-        category_cases.append(f"{condition} THEN :c{index}")
-        keyword_cases.append(f"{condition} THEN :k{index}")
+        category_cases.append(f"WHEN n ~ :r{index} THEN :c{index}")
+        keyword_cases.append(f"WHEN n ~ :r{index} THEN (regexp_match(n, :r{index}))[2]")
     sql = (
-        "WITH classified AS (SELECT w.name, w.geometry, "
+        "WITH named AS (SELECT w.wemap_id, w.name, w.geometry, lower(btrim(w.name)) AS n FROM wemap_pois w WHERE btrim(coalesce(w.name, '')) <> ''), "
+        "classified AS (SELECT wemap_id, name, geometry, n, "
         f"CASE {' '.join(category_cases)} END AS category, "
-        f"CASE {' '.join(keyword_cases)} END AS keyword FROM wemap_pois w) "
+        f"CASE {' '.join(keyword_cases)} END AS keyword FROM named) "
         "INSERT INTO pois (name, category, subtype, geometry, source_id, confidence_level) "
         "SELECT c.name, c.category, c.keyword, c.geometry, :source_id, 'C' FROM classified c "
-        "WHERE c.category IS NOT NULL "
-        "AND NOT EXISTS (SELECT 1 FROM pois p WHERE p.source_id <> :source_id "
-        "AND ST_DWithin(p.geometry, c.geometry, :degrees) AND ST_DWithin(p.geometry::geography, c.geometry::geography, :metres))"
+        "WHERE c.category IS NOT NULL AND c.n !~ :person "
+        "AND NOT EXISTS (SELECT 1 FROM pois p WHERE p.osm_type = split_part(split_part(c.wemap_id, ':', 3), '/', 1) "
+        "AND p.osm_id = NULLIF(split_part(split_part(c.wemap_id, ':', 3), '/', 2), '')::bigint)"
     )
+    parameters["person"] = PERSON_NAME_PATTERN
     return sql, parameters
 
 
@@ -113,8 +130,8 @@ def add_missing_pois(session: Session) -> int:
     session.execute(text("DELETE FROM pois WHERE source_id IN (SELECT id FROM data_sources WHERE source_name LIKE :pattern)"), {"pattern": WEMAP_POI_SOURCE_LIKE})
     session.execute(text("DELETE FROM data_sources WHERE source_name LIKE :pattern"), {"pattern": WEMAP_POI_SOURCE_LIKE})
     source_id = upsert_source(session, WEMAP_POI_SOURCE)
-    sql, parameters = classify_sql(name_keywords())
-    parameters.update({"source_id": source_id, "degrees": MATCH_METRES * DEGREES_PER_METRE, "metres": MATCH_METRES})
+    sql, parameters = classify_sql()
+    parameters["source_id"] = source_id
     inserted = session.execute(text(sql), parameters).rowcount
     session.execute(
         text(
@@ -123,7 +140,9 @@ def add_missing_pois(session: Session) -> int:
         ),
         {"source_id": source_id, "province": get_settings().focus_province},
     )
-    return inserted
+    assign_nearest_commune(session, "pois", "t.geometry")
+    outside = session.execute(text("DELETE FROM pois WHERE source_id = :source_id AND commune_code IS NULL"), {"source_id": source_id}).rowcount
+    return inserted - outside
 
 
 def keyword_jobs() -> list[tuple[str, str]]:

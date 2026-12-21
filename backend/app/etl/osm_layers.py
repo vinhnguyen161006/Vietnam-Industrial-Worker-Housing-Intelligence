@@ -273,6 +273,21 @@ POIS_SOURCE = {
 }
 
 
+NEAREST_COMMUNE_METRES = 100
+DEGREES_PER_METRE = 1 / 85000
+
+
+def assign_nearest_commune(session: Session, table: str, point_sql: str) -> int:
+    statement = text(
+        f"UPDATE {table} t SET commune_code = (SELECT c.commune_code FROM communes c "
+        f"WHERE c.province_code = :province AND ST_DWithin(c.geometry, {point_sql}, :degrees) "
+        f"AND ST_DWithin(c.geometry::geography, ({point_sql})::geography, :metres) "
+        f"ORDER BY ST_Distance(c.geometry, {point_sql}) LIMIT 1) WHERE t.commune_code IS NULL"
+    )
+    parameters = {"province": get_settings().focus_province, "degrees": NEAREST_COMMUNE_METRES * DEGREES_PER_METRE, "metres": NEAREST_COMMUNE_METRES}
+    return session.execute(statement, parameters).rowcount
+
+
 def load_roads(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
     from app.etl.import_data import upsert_source
 
@@ -305,7 +320,9 @@ def load_roads(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
         ),
         {"province": get_settings().focus_province},
     )
-    return len(rows)
+    assign_nearest_commune(session, "roads", "ST_LineInterpolatePoint(t.geometry, 0.5)")
+    outside = session.execute(text("DELETE FROM roads WHERE commune_code IS NULL")).rowcount
+    return len(rows) - outside
 
 
 PARK_POI_SOURCE_SQL = text(
@@ -351,4 +368,5 @@ def load_pois(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
         ),
         {"province": get_settings().focus_province},
     )
+    assign_nearest_commune(session, "pois", "t.geometry")
     return session.execute(text("SELECT count(*) FROM pois")).scalar_one()

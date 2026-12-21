@@ -34,15 +34,50 @@ def test_to_row_keeps_venues_inside_the_province_only() -> None:
     assert to_row({**feature("node/4"), "properties": {"layer": "venue"}}, "education", "trường học", PROVINCE) is None
 
 
-def test_name_keywords_are_longest_first_and_skip_surnames() -> None:
-    pairs = wemap_pois.name_keywords()
-    assert all(keyword == keyword.lower() for keyword, _ in pairs)
-    assert "đình" not in [keyword for keyword, _ in pairs]
-    lengths = [len(keyword) for keyword, _ in pairs]
-    assert lengths == sorted(lengths, reverse=True)
-    sql, parameters = wemap_pois.classify_sql([("trường học", "education")])
-    assert parameters == {"k0": "trường học", "c0": "education"}
+def test_name_rules_use_known_categories_and_lowercase_tokens() -> None:
+    categories = {category for category, _ in wemap_pois.NAME_RULES}
+    assert categories == set(wemap_pois.KEYWORDS)
+    for _, tokens in wemap_pois.NAME_RULES:
+        assert all(token == token.lower() for token in tokens)
+    sql, parameters = wemap_pois.classify_sql((("education", ("^trường", "mầm non")),))
+    assert parameters["c0"] == "education"
+    assert parameters["person"] == wemap_pois.PERSON_NAME_PATTERN
     assert "THEN :c0" in sql
+    assert "!~ :person" in sql
+
+
+def test_name_pattern_matches_venue_words_by_the_python_equivalent() -> None:
+    import re
+
+    def convert(pattern: str) -> str:
+        return pattern.replace("[:alpha:]", "A-Za-zÀ-ỹ")
+
+    cases = [
+        ("education", "trường mầm non hoa mai", "trường"),
+        ("education", "lâm trường đội 1", None),
+        ("food", "cơm tấm bông", "cơm"),
+        ("food", "nhà hàng khách sạn x", "nhà hàng"),
+        ("religion", "miếu bà phước dinh", "miếu"),
+        ("religion", "đình thần long thành", "đình"),
+        ("religion", "nguyễn đình văn", None),
+        ("healthcare", "quầy thuốc số 80", "quầy thuốc"),
+    ]
+    rules = dict(wemap_pois.NAME_RULES)
+    for category, name, expected in cases:
+        match = re.search(convert(wemap_pois.name_pattern(rules[category])), name)
+        assert (match.group(2) if match else None) == expected, (category, name)
+
+
+def test_person_name_pattern_matches_names_with_a_surname_and_one_to_three_words() -> None:
+    import re
+
+    pattern = re.compile(wemap_pois.PERSON_NAME_PATTERN)
+    assert pattern.search("nguyễn công phượng")
+    assert pattern.search("lê trường sơn")
+    assert pattern.search("lâm trường đội 1")
+    assert not pattern.search("nguyễn")
+    assert not pattern.search("siêu thị coopmart long khánh vĩnh hưng xuân")
+    assert not pattern.search("trung tâm lâm tặc")
 
 
 def test_source_fields_fit_their_database_columns() -> None:
