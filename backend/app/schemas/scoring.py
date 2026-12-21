@@ -9,14 +9,13 @@ class ScenarioParams(BaseModel):
     k: float | None = Field(None, ge=1, le=3)
     persons_per_unit: float = Field(2.5, gt=0, le=10)
     m: float | None = Field(None, ge=0, le=1)
-    workers: dict[str, float] | None = None
+    workers: float | None = Field(None, gt=0)
 
 
 class ScoreRequest(BaseModel):
     weights: dict[str, float] | None = None
     scenario: ScenarioParams = ScenarioParams()
     top_n: int = Field(10, ge=1, le=400)
-    province: str | None = Field(None, pattern=r"^\d{2}$")
     commune: str | None = Field(None, pattern=r"^\d{5}$")
 
     @model_validator(mode="after")
@@ -66,22 +65,6 @@ class ScoreResponse(BaseModel):
     selected: ScoredCommune | None
     notes: list[str]
     disclaimer: str
-
-
-class ProvinceScoreSummary(BaseModel):
-    province_code: str
-    communes: int
-    mean_score: float
-    median_score: float
-    max_score: float
-    top_100: int
-    criteria: dict[str, float | None]
-    histogram: list[int]
-
-
-class ProvinceScoreList(BaseModel):
-    weights: dict[str, float]
-    items: list[ProvinceScoreSummary]
 
 
 class SensitivityPointOut(BaseModel):

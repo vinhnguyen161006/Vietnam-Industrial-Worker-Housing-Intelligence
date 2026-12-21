@@ -17,15 +17,9 @@ def connection():
         engine.dispose()
 
 
-def test_3321_communes_imported(connection):
-    assert connection.execute(text("SELECT count(*) FROM communes")).scalar() == 3321
-
-
-def test_three_localities_have_expected_commune_counts(connection):
-    rows = connection.execute(
-        text("SELECT province_code, count(*) FROM communes WHERE province_code IN ('24','31','75') GROUP BY 1")
-    ).all()
-    assert dict(rows) == {"24": 99, "31": 114, "75": 95}
+def test_only_focus_province_communes_imported(connection):
+    rows = connection.execute(text("SELECT province_code, count(*) FROM communes GROUP BY 1")).all()
+    assert dict(rows) == {"75": 95}
 
 
 def test_commune_codes_are_unique_and_five_digits(connection):
@@ -44,9 +38,6 @@ def test_commune_geometries_are_valid_multipolygons_in_4326(connection):
     assert wrong_type == 0
 
 
-KNOWN_LABEL_OUTSIDE_PROVINCE = {"06709", "06886", "21607", "30811"}
-
-
 def test_commune_label_point_lies_inside_its_province(connection):
     outside = {
         row[0]
@@ -57,7 +48,7 @@ def test_commune_label_point_lies_inside_its_province(connection):
             )
         )
     }
-    assert outside == KNOWN_LABEL_OUTSIDE_PROVINCE
+    assert outside == set()
 
 
 def test_every_commune_links_to_an_existing_province(connection):
@@ -75,9 +66,9 @@ def test_commune_population_is_null_or_positive_and_sourced(connection):
 
 
 def test_commune_geojson_outline_covers_the_province_and_can_be_skipped(client):
-    with_outline = client.get("/api/v1/geojson/communes", params={"province": "24"}).json()
+    with_outline = client.get("/api/v1/geojson/communes", params={"province": "75"}).json()
     assert with_outline["outline"]["type"] == "MultiPolygon"
     assert len(with_outline["outline"]["coordinates"]) >= 1
-    without = client.get("/api/v1/geojson/communes", params={"province": "24", "outline": "false"}).json()
+    without = client.get("/api/v1/geojson/communes", params={"province": "75", "outline": "false"}).json()
     assert "outline" not in without
     assert len(without["features"]) == len(with_outline["features"])

@@ -1,32 +1,26 @@
 import argparse
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 import geopandas as gpd
 import pandas as pd
 
+from app.core.config import get_settings
 from app.database.session import SessionLocal
-from app.etl import download, geocode, mock_data, osm_parks, road_calibration, worldpop
+from app.etl import companies as company_etl, company_lists, download, geocode, housing, osm_layers, osm_parks, road_calibration, wemap_pois, worldpop
 from app.etl.boundaries import build_boundaries, gis_area_series, write_boundaries
 from app.etl.communes import build_communes, load_commune_population, write_communes
-from app.etl.import_data import import_all
-from app.etl.parks import load_housing, load_parks, load_rental_prices, load_worker_totals
+from app.etl.import_data import import_all, keep_province, log_etl_run, purge_unused_sources
+from app.etl.parks import load_parks
 from app.etl.paths import (
     BOUNDARY_OUTPUT_PATH,
     COMMUNE_OUTPUT_PATH,
     COMMUNE_POPULATION_PATH,
-    HOUSING_PATH,
-    MOCK_DIR,
     PARKS_OSM_PATH,
     PARKS_PATH,
     POPULATION_OUTPUT_PATH,
-    RENT_PATH,
-    ROAD_CALIBRATION_PATH,
-    WORKERS_PATH,
 )
 from app.etl.population import build_population, write_population
 from app.etl.quality import build_input_checks, build_quality_checks
-from app.etl.road_calibration import load_road_calibration
-from app.etl.worker_estimates import estimate_rent_prices, estimate_worker_totals
 from app.etl.validation import (
     area_warnings,
     check_boundaries,
@@ -65,39 +59,27 @@ def load_processed() -> tuple[gpd.GeoDataFrame, pd.DataFrame, gpd.GeoDataFrame, 
     return boundaries, population, communes, commune_population
 
 
-def load_into_database(mock: bool = False) -> None:
+def load_into_database() -> None:
+    focus = get_settings().focus_province
     boundaries, population, communes, commune_population = load_processed()
     run_at = datetime.now(timezone.utc)
     province_codes = set(boundaries["province_code"])
-    parks_path, housing_path, rent_path, workers_path = (
-        (MOCK_DIR / PARKS_PATH.name, MOCK_DIR / HOUSING_PATH.name, MOCK_DIR / RENT_PATH.name, MOCK_DIR / WORKERS_PATH.name)
-        if mock
-        else (PARKS_PATH, HOUSING_PATH, RENT_PATH, WORKERS_PATH)
-    )
-    parks = load_parks(parks_path, province_codes)
-    housing = load_housing(housing_path, province_codes)
-    rent = load_rental_prices(rent_path, province_codes)
-    workers = load_worker_totals(workers_path, province_codes)
-    roads = load_road_calibration(ROAD_CALIBRATION_PATH, province_codes) if not mock else pd.DataFrame()
-    if not mock and roads.empty:
-        print("WARNING input: road_calibration.csv missing or empty in data/processed; existing road calibration rows kept")
-    if not mock:
-        osm = load_parks(PARKS_OSM_PATH, province_codes)
-        if not osm.empty:
-            parks = pd.concat([parks, osm], ignore_index=True)
-            duplicated = parks["park_code"][parks["park_code"].duplicated()].tolist()
-            if duplicated:
-                raise ValueError(f"park_code appears in both park files: {duplicated[:5]}")
-        located = parks[parks["latitude"].notna() & parks["longitude"].notna()] if not parks.empty else parks
-        estimates = estimate_worker_totals(located, workers, date.today())
-        if not estimates.empty:
-            workers = pd.concat([workers, estimates], ignore_index=True)
-        rent_estimates = estimate_rent_prices(rent, province_codes, date.today())
-        if not rent_estimates.empty:
-            rent = pd.concat([rent, rent_estimates], ignore_index=True)
-    for name, table in (("industrial_parks", parks), ("housing_projects", housing), ("rental_prices", rent), ("province_workers", workers)):
-        if table.empty:
-            print(f"WARNING input: {name}.csv missing or empty in data/raw; table left empty")
+    parks = load_parks(PARKS_PATH, province_codes)
+    osm = load_parks(PARKS_OSM_PATH, province_codes)
+    if not osm.empty:
+        parks = pd.concat([parks, osm], ignore_index=True)
+        duplicated = parks["park_code"][parks["park_code"].duplicated()].tolist()
+        if duplicated:
+            raise ValueError(f"park_code appears in both park files: {duplicated[:5]}")
+    boundaries = keep_province(boundaries, focus)
+    population = keep_province(population, focus)
+    communes = keep_province(communes, focus)
+    commune_population = commune_population[commune_population["commune_code"].isin(set(communes["commune_code"]))]
+    parks = keep_province(parks, focus)
+    if boundaries.empty:
+        raise ValueError(f"province {focus} is missing from the boundary file")
+    if parks.empty:
+        print(f"WARNING input: no industrial_parks rows for province {focus} in data/raw; table left empty")
     quality_rows = [
         *build_quality_checks(
             pd.DataFrame(communes.drop(columns="geometry")),
@@ -105,14 +87,28 @@ def load_into_database(mock: bool = False) -> None:
             population,
             run_at,
         ),
-        *build_input_checks(parks, housing, run_at),
+        *build_input_checks(parks, run_at),
     ]
     with SessionLocal() as session:
-        counts, all_rows = import_all(
-            session, boundaries, population, communes, commune_population, quality_rows, parks, housing, rent, workers, mock, roads
-        )
-    print(f"imported {len(boundaries)} provinces, {len(communes)} communes and {len(population)} population rows")
-    print(f"imported {counts['parks']} parks, {counts['housing']} housing projects, {counts['rent']} rent rows, {counts['workers']} worker totals")
+        counts, all_rows = import_all(session, focus, boundaries, population, communes, commune_population, quality_rows, parks)
+    with SessionLocal() as session:
+        layer_started = datetime.now(timezone.utc)
+        loaded = osm_layers.load_roads(session)
+        log_etl_run(session, "roads", layer_started, loaded, dataset="roads")
+        layer_started = datetime.now(timezone.utc)
+        loaded_pois = osm_layers.load_pois(session)
+        log_etl_run(session, "pois", layer_started, loaded_pois, dataset="pois")
+        layer_started = datetime.now(timezone.utc)
+        loaded_companies = company_etl.load_companies(session)
+        log_etl_run(session, "companies", layer_started, loaded_companies, dataset="companies")
+        extension = housing.load_extension(session, focus)
+        removed_sources = purge_unused_sources(session)
+        session.commit()
+    print(f"removed {removed_sources} unused data sources")
+    print(f"imported {loaded} roads, {loaded_pois} points of interest and {loaded_companies} companies")
+    print(f"imported {len(boundaries)} province, {len(communes)} communes and {len(population)} population rows")
+    print(f"imported {counts['parks']} parks")
+    print("imported " + ", ".join(f"{count} {name}" for name, count in extension.items()))
     for row in all_rows:
         if row["status"] != "pass":
             print(f"QUALITY {row['status']}: {row['check_name']} {row['scope']}: {row['message']}")
@@ -120,29 +116,44 @@ def load_into_database(mock: bool = False) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.etl")
-    parser.add_argument("step", choices=["download", "transform", "import", "all", "worldpop", "mock", "geocode", "osmparks", "roadcal"])
-    parser.add_argument("--mock", action="store_true", help="import MOCK DATA from data/mock instead of data/raw")
+    parser.add_argument(
+        "step",
+        choices=["download", "transform", "import", "all", "worldpop", "geocode", "osmparks", "osmlayers", "companylists", "roadcal", "housing", "wemappois", "wemapcompare"],
+    )
     arguments = parser.parse_args()
-    if arguments.step == "worldpop":
+    if arguments.step == "wemappois":
+        wemap_pois.run()
+    elif arguments.step == "wemapcompare":
+        wemap_pois.run_compare()
+    elif arguments.step == "worldpop":
         worldpop.run()
     elif arguments.step == "geocode":
         geocode.run()
+        with SessionLocal() as session:
+            filled, skipped = company_etl.geocode_manual(session)
+        print(f"geocoded {filled} companies")
+        for message in skipped:
+            print(f"WARNING geocode: {message}")
     elif arguments.step == "osmparks":
         osm_parks.run()
+    elif arguments.step == "companylists":
+        company_lists.run()
+    elif arguments.step == "osmlayers":
+        osm_layers.run()
+    elif arguments.step == "housing":
+        housing.run()
     elif arguments.step == "roadcal":
         road_calibration.run()
-    elif arguments.step == "mock":
-        print(mock_data.build())
     elif arguments.step == "download":
         download.run()
     elif arguments.step == "transform":
         transform()
     elif arguments.step == "import":
-        load_into_database(arguments.mock)
+        load_into_database()
     else:
         download.run()
         transform()
-        load_into_database(arguments.mock)
+        load_into_database()
 
 
 if __name__ == "__main__":

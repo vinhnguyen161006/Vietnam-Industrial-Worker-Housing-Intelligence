@@ -153,3 +153,65 @@ def housing_feature_collection(db: Session, province: str) -> dict[str, Any]:
         code_column="project_code", properties=HOUSING_PROPERTIES.format(status=STATUS_SQL), table="housing_projects"
     )
     return db.execute(text(sql), {"province": province}).scalar_one()
+
+
+BBOX_SQL = "(CAST(:min_x AS float8) IS NULL OR ST_Intersects({alias}.geometry, ST_MakeEnvelope(:min_x, :min_y, :max_x, :max_y, 4326)))"
+
+POI_FEATURE_COLLECTION_SQL = """
+SELECT json_build_object(
+    'type', 'FeatureCollection',
+    'features', COALESCE(json_agg(features.feature ORDER BY features.id), '[]'::json)
+) AS collection
+FROM (
+    SELECT
+        p.id,
+        json_build_object(
+            'type', 'Feature',
+            'properties', json_build_object('id', p.id, 'name', p.name, 'category', p.category, 'subtype', p.subtype, 'commune_code', p.commune_code),
+            'geometry', CAST(ST_AsGeoJSON(p.geometry, 6) AS json)
+        ) AS feature
+    FROM pois p
+    WHERE (CAST(:category AS text) IS NULL OR p.category = CAST(:category AS text))
+      AND (CAST(:commune AS text) IS NULL OR p.commune_code = CAST(:commune AS text))
+      AND """ + BBOX_SQL.format(alias="p") + """
+) AS features
+"""
+
+
+def bbox_params(bbox: tuple[float, float, float, float] | None) -> dict[str, float | None]:
+    keys = ("min_x", "min_y", "max_x", "max_y")
+    return dict(zip(keys, bbox)) if bbox else dict.fromkeys(keys)
+
+
+def poi_feature_collection(db: Session, category: str | None, commune: str | None = None, bbox=None) -> dict[str, Any]:
+    return db.execute(text(POI_FEATURE_COLLECTION_SQL), {"category": category, "commune": commune, **bbox_params(bbox)}).scalar_one()
+
+
+COMPANY_FEATURE_COLLECTION_SQL = """
+SELECT json_build_object(
+    'type', 'FeatureCollection',
+    'features', COALESCE(json_agg(features.feature ORDER BY features.id), '[]'::json)
+) AS collection
+FROM (
+    SELECT
+        c.id,
+        json_build_object(
+            'type', 'Feature',
+            'properties', json_build_object(
+                'id', c.id, 'name', c.name, 'industry', c.industry, 'industry_code', c.industry_code, 'park_code', c.park_code,
+                'commune_code', c.commune_code, 'origin', c.origin, 'location_type', c.location_type, 'location_precision', c.location_precision
+            ),
+            'geometry', CAST(ST_AsGeoJSON(c.geometry, 6) AS json)
+        ) AS feature
+    FROM companies c
+    WHERE (CAST(:industry AS text) IS NULL OR c.industry_code = CAST(:industry AS text))
+      AND (CAST(:commune AS text) IS NULL OR c.commune_code = CAST(:commune AS text))
+      AND (CAST(:location_type AS text) IS NULL OR c.location_type = CAST(:location_type AS text))
+      AND """ + BBOX_SQL.format(alias="c") + """
+) AS features
+"""
+
+
+def company_feature_collection(db: Session, industry: str | None = None, commune: str | None = None, location_type: str | None = None, bbox=None) -> dict[str, Any]:
+    params = {"industry": industry, "commune": commune, "location_type": location_type, **bbox_params(bbox)}
+    return db.execute(text(COMPANY_FEATURE_COLLECTION_SQL), params).scalar_one()

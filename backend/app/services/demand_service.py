@@ -1,21 +1,20 @@
 from dataclasses import dataclass, replace
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.models import Commune, DataSource, HousingProject, IndustrialPark, Province, ProvinceWorker, RoadCalibration
+from app.models import Commune, DataSource, HousingProject, IndustrialPark, ProvinceWorker, RoadCalibration
 from app.schemas.data_source import SourceRef
-from app.schemas.demand import Assumption, CommuneDemand, DemandResponse, ParkDemand, ProvinceDemandList, ProvinceDemandSummary
+from app.schemas.demand import Assumption, CommuneDemand, DemandResponse, ParkDemand
 from app.services.commune_service import ensure_province
 from app.services.demand_model import ParkInput, Scenario, run_scenario
 
-BORROWED_PROVINCE = "24"
+DEFAULT_OUT_OF_PROVINCE_SHARE = 0.72
+DEFAULT_SHARE_ORIGIN = "default assumption, share reported for Bắc Ninh industrial parks"
 DEFAULT_TORTUOSITY = 1.3
 USER_ORIGIN = "user input"
 MEASURED_ORIGIN = "measured from WeMap road routes, province median"
-NATIONAL_ORIGIN = "measured from WeMap road routes, median of provinces"
 DEFAULT_ORIGIN = "default assumption"
-MEASURED_ORIGINS = {MEASURED_ORIGIN, NATIONAL_ORIGIN}
 NO_PARKS = "no industrial parks with a location are loaded for this province"
 COMMUNE_PARK_DISTANCE_SQL = text(
     "SELECT a.commune_code, a.park_code, a.metres FROM commune_access a "
@@ -46,9 +45,6 @@ def resolve_tortuosity(db: Session, parameters: DemandParameters, province: str)
     own = db.get(RoadCalibration, province)
     if own is not None:
         return replace(parameters, tortuosity=float(own.k_median), tortuosity_origin=MEASURED_ORIGIN)
-    national = db.scalar(select(func.percentile_cont(0.5).within_group(RoadCalibration.k_median)))
-    if national is not None:
-        return replace(parameters, tortuosity=float(national), tortuosity_origin=NATIONAL_ORIGIN)
     return replace(parameters, tortuosity=DEFAULT_TORTUOSITY, tortuosity_origin=DEFAULT_ORIGIN)
 
 
@@ -65,15 +61,12 @@ def nested(rows, key_column: str) -> dict[str, dict[str, float]]:
     return result
 
 
-def resolve_share(db: Session, province: str, own: ProvinceWorker | None, override: float | None) -> tuple[float | None, str | None]:
+def resolve_share(own: ProvinceWorker | None, override: float | None) -> tuple[float, str]:
     if override is not None:
         return override, "user input"
     if own is not None and own.out_of_province_share is not None:
         return float(own.out_of_province_share), "province source"
-    borrowed = latest_workers(db, BORROWED_PROVINCE)
-    if borrowed is not None and borrowed.out_of_province_share is not None:
-        return float(borrowed.out_of_province_share), "borrowed from Bắc Ninh"
-    return None, None
+    return DEFAULT_OUT_OF_PROVINCE_SHARE, DEFAULT_SHARE_ORIGIN
 
 
 def assumptions_for(parameters: DemandParameters, share: float | None, share_origin: str | None) -> list[Assumption]:
@@ -85,7 +78,7 @@ def assumptions_for(parameters: DemandParameters, share: float | None, share_ori
             label="Road tortuosity factor (k)",
             value=float(parameters.tortuosity or DEFAULT_TORTUOSITY),
             unit="factor",
-            level="C" if parameters.tortuosity_origin in MEASURED_ORIGINS else "D",
+            level="C" if parameters.tortuosity_origin == MEASURED_ORIGIN else "D",
             origin=parameters.tortuosity_origin or DEFAULT_ORIGIN,
         ),
         Assumption(name="persons_per_unit", label="Persons per housing unit", value=parameters.persons_per_unit, unit="persons", level="D", origin="user assumption"),
@@ -147,11 +140,9 @@ def load_scenario_inputs(db: Session, province: str, parameters: DemandParameter
         return NO_PARKS
     own = latest_workers(db, province)
     workers_total = parameters.workers if parameters.workers is not None else (float(own.workers) if own else None)
-    share, share_origin = resolve_share(db, province, own, parameters.out_of_province_share)
+    share, share_origin = resolve_share(own, parameters.out_of_province_share)
     if workers_total is None:
         return "no verified worker total for this province; enter a value to run a scenario"
-    if share is None:
-        return "no out-of-province share available; enter a value to run a scenario"
     scenario = Scenario(
         out_of_province_share=share,
         rent_share=parameters.rent_share,
@@ -244,23 +235,3 @@ def compute_demand(db: Session, province: str, parameters: DemandParameters) -> 
         total_allocated=result.total_allocated,
         unallocated_parks=result.unallocated_parks,
     )
-
-
-def province_summaries(db: Session, parameters: DemandParameters) -> ProvinceDemandList:
-    items = []
-    for province in db.scalars(select(Province).order_by(Province.province_code)).all():
-        result = compute_demand(db, province.province_code, parameters)
-        items.append(
-            ProvinceDemandSummary(
-                province_code=province.province_code,
-                province_name=province.province_name,
-                status=result.status,
-                parks=len(result.parks),
-                workers_total=result.workers_total,
-                workers_level=result.workers_level,
-                total_demand=result.total_demand,
-                total_supply=result.total_supply,
-                total_gap=result.total_gap,
-            )
-        )
-    return ProvinceDemandList(items=items)

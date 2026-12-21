@@ -1,40 +1,36 @@
-import { expect, test } from './helpers'
+import { expect, SERVICE_DOWN, test } from './helpers'
 
-const SERVICE_DOWN = JSON.stringify({
-  error: { code: 'database_unavailable', message: 'The database is not reachable', details: null },
+test('the dashboard shows an error state and recovers on retry', async ({ page, watch }) => {
+  watch.allowed.push(/\/api\/v1\//)
+  await page.route('**/analytics/overview', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: SERVICE_DOWN }))
+  await page.goto('/dashboard')
+  await expect(page.getByText(/Không tải được tổng quan/)).toBeVisible()
+  await page.unroute('**/analytics/overview')
+  await page.getByRole('button', { name: 'Thử lại' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan thị trường Đồng Nai')
 })
 
-const PAGES: [string, RegExp][] = [
-  ['/', /Không tải được ranh giới tỉnh/],
-  ['/analytics', /Không tải được dữ liệu/],
-  ['/scoring', /Không tính được điểm/],
-]
+test('the data sources page shows an error state when the catalog fails', async ({ page, watch }) => {
+  watch.allowed.push(/\/api\/v1\//)
+  await page.route('**/api/v1/datasets', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: SERVICE_DOWN }))
+  await page.goto('/data-sources')
+  await expect(page.getByText(/Không tải được danh mục dữ liệu/)).toBeVisible()
+})
 
-for (const [path, message] of PAGES) {
-  test(`${path} shows an error state when the API fails and recovers when it returns`, async ({ page, watch }) => {
-    watch.allowed.push(/\/api\/v1\//)
-    await page.route('**/api/v1/**', (route) =>
-      route.request().url().includes('/auth/me')
-        ? route.continue()
-        : route.fulfill({ status: 503, contentType: 'application/json', body: SERVICE_DOWN }),
-    )
-    await page.goto(path)
-    await expect(page.getByText(message).first()).toBeVisible()
-    await page.unroute('**/api/v1/**')
-    await page.getByRole('button', { name: 'Thử lại' }).first().click()
-    await expect(page.getByText(message)).toHaveCount(0)
+test('the search shows an error line when the service fails', async ({ page, watch }) => {
+  watch.allowed.push(/\/api\/v1\/search/)
+  await page.route('**/api/v1/search**', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: SERVICE_DOWN }))
+  await page.goto('/dashboard')
+  await page.getByRole('combobox', { name: 'Tìm kiếm' }).fill('bien hoa')
+  await expect(page.getByText('Không tìm được, thử lại sau')).toBeVisible()
+})
+
+test('the loading state appears while the overview is slow', async ({ page, watch }) => {
+  await page.route('**/analytics/overview', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    await route.continue()
   })
-}
-
-test('the scoring page shows the empty state when nothing can be scored', async ({ page, watch }) => {
-  await page.route(
-    (url) => url.pathname === '/api/v1/score',
-    async (route) => {
-      const response = await route.fetch()
-      const body = await response.json()
-      await route.fulfill({ response, json: { ...body, items: [], total: 0 } })
-    },
-  )
-  await page.goto('/scoring')
-  await expect(page.getByText('Chưa có dữ liệu để chấm điểm.')).toBeVisible()
+  await page.goto('/dashboard')
+  await expect(page.getByText('Đang tải tổng quan...')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan thị trường Đồng Nai')
 })

@@ -13,7 +13,6 @@ export interface ScoreRequest {
   weights?: Record<string, number>
   scenario?: ScoreScenario
   top_n?: number
-  province?: string
   commune?: string
 }
 
@@ -75,20 +74,4 @@ export interface SensitivityResponse {
   baseline_rank: number
   top_n: number
   rows: SensitivityRow[]
-}
-
-export interface ProvinceScoreSummary {
-  province_code: string
-  communes: number
-  mean_score: number
-  median_score: number
-  max_score: number
-  top_100: number
-  criteria: Record<CriterionKey, number | null>
-  histogram: number[]
-}
-
-export interface ProvinceScoreList {
-  weights: Record<CriterionKey, number>
-  items: ProvinceScoreSummary[]
 }

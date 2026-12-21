@@ -3,7 +3,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import StatusPanel from '../common/StatusPanel'
 import { MapContext, StyleVersionContext } from './MapContext'
 import { hideBasemapLabels } from './mapLayerUtils'
-import { ATTRIBUTION, BASEMAP_STYLE, INITIAL_ZOOM, MAX_ZOOM, MIN_ZOOM, VIETNAM_BOUNDS, VIETNAM_CENTER } from './mapStyle'
+import { FOCUS_BOUNDS, FOCUS_CENTER, FOCUS_MAX_BOUNDS } from '../../utils/focus'
+import { ATTRIBUTION, BASEMAP_STYLE, MAX_ZOOM, MIN_ZOOM } from './mapStyle'
 import wemapgl, { type WemapMap } from './wemap'
 
 const ACCESS_TOKEN = import.meta.env.VITE_WEMAP_ACCESS_TOKEN as string | undefined
@@ -14,7 +15,13 @@ function initialFailure(): string | null {
   return null
 }
 
-export default function ProvinceMap({ children }: { children?: ReactNode }) {
+interface ProvinceMapProps {
+  children?: ReactNode
+  compact?: boolean
+  sidePadding?: boolean
+}
+
+export default function ProvinceMap({ children, compact = false, sidePadding = false }: ProvinceMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<WemapMap | null>(null)
   const [failure, setFailure] = useState<string | null>(initialFailure)
@@ -26,11 +33,11 @@ export default function ProvinceMap({ children }: { children?: ReactNode }) {
       accessToken: ACCESS_TOKEN,
       container: container.current,
       style: BASEMAP_STYLE,
-      center: VIETNAM_CENTER,
-      zoom: INITIAL_ZOOM,
+      center: FOCUS_CENTER,
+      zoom: 8.3,
       minZoom: MIN_ZOOM,
       maxZoom: MAX_ZOOM,
-      maxBounds: VIETNAM_BOUNDS,
+      maxBounds: FOCUS_MAX_BOUNDS,
       attributionControl: false,
     })
     let loaded = false
@@ -43,11 +50,18 @@ export default function ProvinceMap({ children }: { children?: ReactNode }) {
     })
     instance.on('load', () => {
       loaded = true
+      const wide = window.innerWidth >= 768
+      const padding = compact
+        ? 16
+        : { top: 70, bottom: 70, left: sidePadding && wide ? 290 : 20, right: sidePadding && wide ? 340 : 20 }
+      instance.fitBounds(FOCUS_BOUNDS, { padding, duration: 0 })
       instance.addControl(new wemapgl.NavigationControl({ showCompass: false }), 'bottom-left')
-      instance.addControl(new wemapgl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left')
-      instance.addControl(new wemapgl.GeolocateControl({ showUserHeading: false }), 'bottom-left')
-      instance.addControl(new wemapgl.FullscreenControl(), 'bottom-right')
-      instance.addControl(new wemapgl.WeStyleSelector({ selectedId: 'osm-bright' }), 'bottom-right')
+      if (!compact) {
+        instance.addControl(new wemapgl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left')
+        instance.addControl(new wemapgl.GeolocateControl({ showUserHeading: false }), 'bottom-left')
+        instance.addControl(new wemapgl.FullscreenControl(), 'bottom-right')
+        instance.addControl(new wemapgl.WeStyleSelector({ selectedId: 'osm-bright' }), 'bottom-right')
+      }
       instance.addControl(new wemapgl.AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), 'bottom-right')
       setMap(instance)
     })
@@ -55,7 +69,7 @@ export default function ProvinceMap({ children }: { children?: ReactNode }) {
       setMap(null)
       instance.remove()
     }
-  }, [failure])
+  }, [failure, compact, sidePadding])
 
   if (failure) return <StatusPanel tone="error">{failure}</StatusPanel>
 

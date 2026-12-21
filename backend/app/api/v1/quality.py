@@ -13,7 +13,7 @@ router = APIRouter(prefix="/quality", tags=["quality"])
 
 @router.get("", response_model=Page[QualityCheck])
 def list_quality_checks(
-    scope: Annotated[str | None, Query(max_length=32, description="For example national or province:24")] = None,
+    scope: Annotated[str | None, Query(max_length=32, description="For example province:75")] = None,
     status: Annotated[Literal["pass", "warn", "fail"] | None, Query(description="Filter by check status")] = None,
     db: Session = Depends(get_db),
 ) -> Page[QualityCheck]:

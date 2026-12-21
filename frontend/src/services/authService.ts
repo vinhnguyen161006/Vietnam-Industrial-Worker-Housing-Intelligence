@@ -4,6 +4,7 @@ export interface AuthUser {
   email: string
   name: string | null
   picture: string | null
+  is_admin: boolean
 }
 
 export interface AuthSession {
