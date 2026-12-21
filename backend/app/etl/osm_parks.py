@@ -10,6 +10,7 @@ from shapely.geometry import Point
 from shapely.ops import unary_union
 from shapely.validation import make_valid
 
+from app.core.config import get_settings
 from app.etl.download import fetch_with_retry
 from app.etl.parks import PARK_COLUMNS, load_parks
 from app.etl.paths import BOUNDARY_OUTPUT_PATH, OSM_PBF_PATH, PARKS_OSM_PATH, PARKS_PATH
@@ -135,6 +136,7 @@ def run() -> None:
         fetch_with_retry(GEOFABRIK_URL, OSM_PBF_PATH)
     provinces = gpd.read_file(BOUNDARY_OUTPUT_PATH)
     provinces["province_code"] = provinces["province_code"].astype(str)
+    provinces = provinces[provinces["province_code"] == get_settings().focus_province]
     csv_parks = load_parks(PARKS_PATH)
     polygons = read_polygons(OSM_PBF_PATH)
     retrieved = date.fromtimestamp(OSM_PBF_PATH.stat().st_mtime)

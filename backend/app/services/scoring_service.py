@@ -1,15 +1,13 @@
 from collections import OrderedDict
 from dataclasses import dataclass
-from statistics import median
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models import Commune, Province, RentalPrice
 from app.schemas.scoring import (
     CriterionOut,
-    ProvinceScoreList,
-    ProvinceScoreSummary,
     ScenarioParams,
     ScoredCommune,
     ScoreRequest,
@@ -20,7 +18,6 @@ from app.schemas.scoring import (
     SensitivityRowOut,
 )
 from app.services.commune_scoring import (
-    CRITERIA,
     DEFAULT_WEIGHTS,
     LOWER_IS_BETTER,
     CommuneInput,
@@ -30,7 +27,7 @@ from app.services.commune_scoring import (
     sensitivity,
 )
 from app.services.demand_model import ParkInput, distance_weight, run_scenario
-from app.services.demand_service import NO_PARKS, DemandParameters, assumptions_for, load_scenario_inputs, nested, resolve_tortuosity
+from app.services.demand_service import DEFAULT_SHARE_ORIGIN, NO_PARKS, DemandParameters, assumptions_for, load_scenario_inputs, nested, resolve_tortuosity
 
 CACHE_SIZE = 32
 HISTOGRAM_BINS = 20
@@ -67,7 +64,6 @@ class CommuneMeta:
 
 
 def parameters_for(db: Session, scenario: ScenarioParams, province: str) -> DemandParameters:
-    workers = (scenario.workers or {}).get(province)
     return resolve_tortuosity(
         db,
         DemandParameters(
@@ -76,7 +72,7 @@ def parameters_for(db: Session, scenario: ScenarioParams, province: str) -> Dema
             tortuosity=scenario.k,
             persons_per_unit=scenario.persons_per_unit,
             out_of_province_share=scenario.m,
-            workers=workers,
+            workers=scenario.workers,
         ),
         province,
     )
@@ -96,7 +92,7 @@ _cache: "OrderedDict[tuple[str, tuple], Gathered]" = OrderedDict()
 
 
 def grouped_notes(groups: dict[str, list[str]]) -> list[str]:
-    return [f"Provinces {', '.join(sorted(codes))}: {message}." for message, codes in groups.items() if codes]
+    return [f"Province {', '.join(sorted(codes))}: {message}." for message, codes in groups.items() if codes]
 
 
 def gather(db: Session, scenario: ScenarioParams) -> Gathered:
@@ -104,8 +100,7 @@ def gather(db: Session, scenario: ScenarioParams) -> Gathered:
     meta: dict[str, CommuneMeta] = {}
     groups: dict[str, list[str]] = {
         "no industrial parks loaded, so allocated gap and access are 0": [],
-        "out-of-province share borrowed from Bắc Ninh (level D)": [],
-        "worker total estimated from Bắc Ninh workers per hectare (level D)": [],
+        "out-of-province share is a default assumption (level D)": [],
         "worker total is a user input (level D)": [],
     }
     notes: list[str] = []
@@ -146,12 +141,10 @@ def gather(db: Session, scenario: ScenarioParams) -> Gathered:
             commune_gap = result.commune_gap
             park_levels = {park.park_code: park.confidence_level for park in loaded.parks}
             commune_park = loaded.commune_distances
-            if loaded.share_origin == "borrowed from Bắc Ninh":
-                groups["out-of-province share borrowed from Bắc Ninh (level D)"].append(province)
+            if loaded.share_origin == DEFAULT_SHARE_ORIGIN:
+                groups["out-of-province share is a default assumption (level D)"].append(province)
             if parameters.workers is not None:
                 groups["worker total is a user input (level D)"].append(province)
-            elif loaded.workers_level == "D":
-                groups["worker total estimated from Bắc Ninh workers per hectare (level D)"].append(province)
         rows = db.execute(
             text("SELECT project_code, units, rent_vnd_month, confidence_level FROM housing_projects WHERE province_code = :p"),
             {"p": province},
@@ -244,55 +237,18 @@ def score(db: Session, request: ScoreRequest) -> ScoreResponse:
     inputs, meta, notes = gather_cached(db, request.scenario)
     weights = normalise_weights(request.weights or DEFAULT_WEIGHTS)
     ranked = score_communes(inputs, weights)
-    if request.province:
-        scoped = [entry for entry in ranked if meta[entry.commune_code].province_code == request.province]
-    else:
-        scoped = ranked
     selected = next((entry for entry in ranked if entry.commune_code == request.commune), None)
-    parameters = parameters_for(db, request.scenario, "24")
+    parameters = parameters_for(db, request.scenario, get_settings().focus_province)
     return ScoreResponse(
         weights={key: round(value, 6) for key, value in weights.items()},
         assumptions=assumptions_for(parameters, request.scenario.m, "user input" if request.scenario.m is not None else None),
         total=len(ranked),
         histogram=score_histogram([entry.score for entry in ranked]),
-        items=[to_scored(entry, meta) for entry in scoped[: request.top_n]],
+        items=[to_scored(entry, meta) for entry in ranked[: request.top_n]],
         selected=to_scored(selected, meta) if selected else None,
         notes=notes,
         disclaimer=DISCLAIMER,
     )
-
-
-def province_scores(db: Session, request: ScoreRequest) -> ProvinceScoreList:
-    inputs, meta, _ = gather_cached(db, request.scenario)
-    weights = normalise_weights(request.weights or DEFAULT_WEIGHTS)
-    groups: dict[str, list[CommuneScore]] = {}
-    for entry in score_communes(inputs, weights):
-        groups.setdefault(meta[entry.commune_code].province_code, []).append(entry)
-    items = []
-    for code, entries in sorted(groups.items()):
-        scores = sorted(entry.score for entry in entries)
-        criteria: dict[str, float | None] = {}
-        for key in CRITERIA:
-            values = [
-                item.scaled
-                for entry in entries
-                for item in entry.criteria
-                if item.criterion == key and item.scaled is not None
-            ]
-            criteria[key] = round(sum(values) / len(values), 2) if values else None
-        items.append(
-            ProvinceScoreSummary(
-                province_code=code,
-                communes=len(entries),
-                mean_score=round(sum(scores) / len(scores), 2),
-                median_score=round(median(scores), 2),
-                max_score=scores[-1],
-                top_100=sum(1 for entry in entries if entry.rank <= 100),
-                criteria=criteria,
-                histogram=score_histogram(scores),
-            )
-        )
-    return ProvinceScoreList(weights={key: round(value, 6) for key, value in weights.items()}, items=items)
 
 
 def commune_sensitivity(db: Session, request: SensitivityRequest) -> SensitivityResponse:

@@ -9,6 +9,7 @@ class AuthUser(BaseModel):
     email: str
     name: str | None
     picture: str | None
+    is_admin: bool = False
 
 
 class AuthSession(BaseModel):

@@ -1,0 +1,32 @@
+import { useEffect, useRef } from 'react'
+
+import { useMapInstance } from './MapContext'
+
+interface MapClickPickerProps {
+  enabled: boolean
+  onPick: (point: { lat: number; lng: number }) => void
+}
+
+export default function MapClickPicker({ enabled, onPick }: MapClickPickerProps) {
+  const map = useMapInstance()
+  const pickRef = useRef(onPick)
+
+  useEffect(() => {
+    pickRef.current = onPick
+  })
+
+  useEffect(() => {
+    if (!enabled) return
+    function handle(event: { lngLat: { lat: number; lng: number } }) {
+      pickRef.current({ lat: event.lngLat.lat, lng: event.lngLat.lng })
+    }
+    map.on('click', handle)
+    map.getCanvas().style.cursor = 'crosshair'
+    return () => {
+      map.off('click', handle)
+      map.getCanvas().style.cursor = ''
+    }
+  }, [map, enabled])
+
+  return null
+}

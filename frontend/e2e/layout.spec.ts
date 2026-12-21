@@ -1,25 +1,24 @@
 import { expect, test } from './helpers'
 
-const PAGES = ['/', '/?province=75&layer=gap', '/?province=24&layer=score', '/analytics', '/scoring']
+const PAGES = ['/dashboard', '/map', '/analytics/population', '/analytics/poi', '/analytics/business', '/compare?communes=26020,26041', '/spatial-analysis', '/data-sources', '/admin/data', '/extension/housing', '/extension/scoring']
 
-test('the mobile menu opens, navigates and closes', async ({ page, watch }) => {
-  await page.goto('/')
-  const menuButton = page.getByRole('button', { name: 'Menu' })
-  await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
-  await menuButton.click()
-  await expect(menuButton).toHaveAttribute('aria-expanded', 'true')
-  await page.locator('#mobile-nav').getByRole('link', { name: 'Phân tích' }).click()
-  await expect(page).toHaveURL(/\/analytics$/)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Phân tích')
-  await expect(page.locator('#mobile-nav')).toHaveCount(0)
+test('the sidebar is a drawer on a phone', async ({ page, watch }) => {
+  await page.goto('/dashboard')
+  const sidebar = page.getByRole('complementary', { name: 'Điều hướng chính' })
+  await expect(sidebar).not.toBeInViewport()
+  await page.getByRole('button', { name: 'Mở menu' }).click()
+  await expect(sidebar).toBeInViewport()
+  await sidebar.getByRole('link', { name: 'Dân số', exact: true }).click()
+  await expect(page).toHaveURL(/\/analytics\/population$/)
+  await expect(sidebar).not.toBeInViewport()
 })
 
-test('the map layer panel starts collapsed on a phone', async ({ page, watch }) => {
-  await page.goto('/')
-  const toggle = page.getByRole('region', { name: 'Lớp bản đồ' }).getByRole('button').first()
+test('the map layer panel can be collapsed on a phone', async ({ page, watch }) => {
+  await page.goto('/map')
+  const toggle = page.getByRole('region', { name: 'Lớp bản đồ' }).getByRole('button', { name: 'Lớp dữ liệu' })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await toggle.click()
-  await expect(page.getByRole('radio', { name: 'Thiếu hụt nhà ở' })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Ranh giới tỉnh' })).toBeVisible()
 })
 
 for (const path of PAGES) {
@@ -27,16 +26,7 @@ for (const path of PAGES) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeAttached()
     await page.waitForLoadState('networkidle')
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    )
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
   })
 }
-
-test('a selected province shows the info panel on a phone', async ({ page, watch }) => {
-  await page.goto('/?province=24')
-  await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true')
-  await expect(page.getByTestId('map')).toHaveAttribute('data-selected-provinces', '24')
-  await expect(page.getByRole('complementary', { name: 'Thông tin' }).getByRole('heading', { name: 'Bắc Ninh' })).toBeVisible()
-})

@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from app.schemas.data_source import SourceRef
-from app.schemas.province import LatLng
+from app.schemas.common import LatLng
 
 
 class CommuneSummary(BaseModel):

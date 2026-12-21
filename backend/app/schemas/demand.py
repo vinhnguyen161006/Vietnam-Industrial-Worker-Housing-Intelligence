@@ -50,19 +50,3 @@ class DemandResponse(BaseModel):
     total_gap: float
     total_allocated: float
     unallocated_parks: list[str]
-
-
-class ProvinceDemandSummary(BaseModel):
-    province_code: str
-    province_name: str
-    status: str
-    parks: int
-    workers_total: float | None
-    workers_level: str | None
-    total_demand: float
-    total_supply: float
-    total_gap: float
-
-
-class ProvinceDemandList(BaseModel):
-    items: list[ProvinceDemandSummary]

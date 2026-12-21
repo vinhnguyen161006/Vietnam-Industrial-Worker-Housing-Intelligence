@@ -17,3 +17,8 @@ class EtlRun(Base):
     status: Mapped[str] = mapped_column(String(8))
     rows: Mapped[int | None] = mapped_column(Integer)
     message: Mapped[str | None] = mapped_column(Text)
+    dataset: Mapped[str | None] = mapped_column(String(32))
+    file_name: Mapped[str | None] = mapped_column(String(255))
+    user_email: Mapped[str | None] = mapped_column(String(255))
+    rows_ok: Mapped[int | None] = mapped_column(Integer)
+    rows_failed: Mapped[int | None] = mapped_column(Integer)

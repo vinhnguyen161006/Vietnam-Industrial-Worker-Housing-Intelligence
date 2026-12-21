@@ -2,58 +2,56 @@
 
 Base URL: `http://localhost:8010/api/v1`. Interactive reference (generated from the code): `http://localhost:8010/docs`.
 
-Every request example below was run against the imported 2025 data. Response bodies are shortened with `…`.
+The system covers one province, Đồng Nai (`province_code` 75, 95 communes and wards, 2025 structure). Every example below was run against the imported data. Response bodies are shortened with `…`.
 
 ## Conventions
 
-- **Units.** Population in persons, area in km², density in persons/km². National figures use the same units.
-- **Years.** Population endpoints take `year`. Without it the latest imported year is used. An unknown year returns 404.
+- **Units.** Population in persons, area in km², density in persons/km², road length in km, distance in metres.
 - **Paginated lists** return `items`, `total`, `page`, `page_size`. `page` starts at 1.
-- **Dataset metadata.** Population, ranking, statistics, overview and decision-support responses include `meta`: `statistical_year`, `administrative_version`, `units`, `sources` and `has_mock_data`.
 - **Errors** share one shape:
 
 ```json
-{"error": {"code": "not_found", "message": "Province 99 not found", "details": null}}
+{"error": {"code": "not_found", "message": "Commune 00000 not found", "details": null}}
 ```
 
 | HTTP status | `error.code` | When |
 |---|---|---|
-| 404 | `not_found` | Unknown province code, unknown year, unknown route |
+| 401 | `unauthorized` | A protected endpoint was called without a valid token |
+| 403 | `forbidden` | The token is valid but its email is not in `ADMIN_EMAILS` |
+| 404 | `not_found` | Unknown code, id or route |
 | 405 | `method_not_allowed` | Wrong method on a known route |
+| 413 | `payload_too_large` | Upload above 20 MB |
 | 422 | `validation_error` | Bad parameter or body. `details` lists each problem with its `location`, `message` and `type` |
 | 503 | `database_unavailable` | The database cannot be reached |
 
-## Endpoints
+- **Access.** Every read endpoint is public. Only the editing endpoints and the import need an administrator: a Bearer token whose email is listed in `ADMIN_EMAILS`.
+
+## Endpoint index
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Service and database status |
-| GET | `/provinces` | Paginated list of the 34 units with latest population |
-| GET | `/provinces/{province_code}` | One unit with ranks, label point and sources |
-| GET | `/geojson/provinces` | Boundaries as a GeoJSON FeatureCollection |
-| GET | `/population` | Filtered, sorted, paginated population table |
-| GET | `/population/rankings` | Top or bottom N provinces by one metric |
-| GET | `/population/statistics` | National totals and min, median, mean, max |
-| GET | `/dashboard/overview` | Headline national KPIs (no page uses it since the three-tab redesign) |
-| GET | `/decision-support/rankings` | Preliminary screening scores for all provinces (Task 5 model, no page) |
-| POST | `/decision-support/compare` | Scores for 2 to 5 selected provinces |
+| GET | `/search` | Search communes, points of interest, companies and roads |
+| GET | `/map/layers` | Record count, year and last update of each map dataset |
+| GET | `/communes`, `/communes/{commune_code}` | Communes and wards |
+| GET | `/communes/{commune_code}/statistics` | Counts and figures of one commune |
+| GET | `/geojson/provinces`, `/geojson/communes` | Boundaries |
+| GET | `/geojson/pois`, `/geojson/companies` | Point layers with filters |
+| GET | `/tiles/roads/{z}/{x}/{y}.pbf` | Road vector tiles |
+| GET | `/pois`, `/pois/{id}` | Points of interest |
+| GET | `/companies`, `/companies/{id}` | Companies |
+| GET | `/roads/{id}` | One road segment |
+| GET | `/parks`, `/parks/{park_code}`, `/geojson/parks` | Industrial parks |
+| GET | `/analytics/overview` | Dashboard figures |
+| GET | `/analytics/population`, `/analytics/poi`, `/analytics/business` | Analysis pages |
+| POST | `/analytics/compare` | Compare 2 to 4 communes |
+| POST | `/spatial/buffer`, `/spatial/density`, `/spatial/market-gap` | Spatial analysis |
+| GET | `/datasets`, `/datasets/{id}/quality`, `/datasets/{id}/history` | Catalog, quality, import history |
+| POST | `/datasets/import` | Administrator: validate or load a file |
+| PATCH, DELETE, POST | `/pois/{id}`, `/companies/{id}`, `…/verify` | Administrator: edit, delete, verify |
+| GET | `/quality` | Import data quality checks |
 | GET | `/data-sources` | Every registered data source with provenance |
-| GET | `/communes` | Paginated list of the 3,321 communes and wards, filter by `province` and `q` |
-| GET | `/communes/{commune_code}` | One commune or ward with its sources and label point |
-| GET | `/geojson/communes` | Commune boundaries of one province as a GeoJSON FeatureCollection |
-| GET | `/quality` | Import data quality checks, filter by `scope` and `status` |
-| GET | `/parks` | Paginated industrial parks, filter by `province` and `status` |
-| GET | `/parks/{park_code}` | One industrial park with its source |
-| GET | `/housing-projects` | Housing projects, filter by `province` and `status` |
-| GET | `/rental-prices` | Rent bands by province |
-| GET | `/province-workers` | Sourced worker totals and out-of-province shares |
-| GET | `/geojson/parks` | Parks of one locality as point features |
-| GET | `/geojson/housing` | Housing projects of one locality as point features |
-| GET | `/demand` | Park workers, demand, supply, gap and the gap allocated to communes |
-| POST | `/score` | Commune scores for the 308 communes of the three localities |
-| GET | `/communes/{commune_code}/breakdown` | One commune score criterion by criterion |
-| POST | `/score/provinces` | Per-province mean, median and top-100 count of commune scores |
-| POST | `/sensitivity` | Score and rank change for each weight moved by 10 points |
+| POST | `/auth/google`, GET `/auth/me` | Google sign-in |
 
 ## GET /health
 
@@ -63,333 +61,195 @@ Returns `ok` when the database answers, `degraded` otherwise. The HTTP status is
 curl -s http://localhost:8010/api/v1/health
 ```
 
-```json
-{"status":"ok","database":"ok","postgis_version":"3.5 USE_GEOS=1 USE_PROJ=1 USE_STATS=1"}
-```
+## GET /search
 
-## GET /provinces
-
-| Parameter | Type | Default | Rules |
-|---|---|---|---|
-| `q` | string | none | Max 100 characters. Matches the Vietnamese or English name, accents ignored, or the code fragment |
-| `page` | int | 1 | ≥ 1 |
-| `page_size` | int | 50 | 1 to 100 |
+Parameters: `q` (1 to 100 characters, accent-insensitive, `%` and `_` are literal), `types` (repeat for several: `commune`, `poi`, `company`, `road`; default all). At most 8 results per type. Roads are grouped by name and carry the centroid. Each item has `type`, `id`, `name`, `subtitle` and `point`.
 
 ```bash
-curl -s "http://localhost:8010/api/v1/provinces?q=ha%20noi&page_size=2"
+curl -s "http://localhost:8010/api/v1/search?q=bien%20hoa&types=commune"
 ```
 
 ```json
-{"items":[{"province_code":"01","province_name":"Hà Nội","province_name_en":"Hanoi","unit_type":"city","administrative_version":"2025-07-01","statistical_year":2025,"population":8857500,"area_km2":3360.2,"population_density":2636.0}],"total":1,"page":1,"page_size":2}
+{"query":"bien hoa","items":[{"type":"commune","id":"26068","name":"Biên Hoà","subtitle":"ward","point":{"lat":10.934,"lng":106.803}}]}
 ```
 
-## GET /provinces/{province_code}
+## GET /map/layers
 
-`province_code` is two digits. Any other format returns 422. Unknown codes return 404.
+One item per dataset (`boundaries`, `roads`, `pois`, `population`, `companies`) with `records`, `year` and `updated`.
+
+## Communes
+
+`GET /communes` lists the 95 communes and wards (`q`, `sort` = `code`, `name`, `density`, `page`, `page_size` up to 500). `GET /communes/{commune_code}` returns one with its sources. Population is a WorldPop estimate (level C).
+
+`GET /communes/{commune_code}/statistics` returns the figures the map panel and the comparison use: `population`, `population_year`, `area_km2`, `density`, `poi_counts` (by group), `poi_total`, `company_counts` (by industry), `company_total`, `companies_per_km2`, `companies_per_1000_people` (null without population), `road_km` (by class), `road_km_total` and `parks`. An unknown commune returns 404.
 
 ```bash
-curl -s http://localhost:8010/api/v1/provinces/01
+curl -s http://localhost:8010/api/v1/communes/26020/statistics
 ```
 
-```json
-{"province_code":"01","province_name":"Hà Nội","province_name_en":"Hanoi","unit_type":"city","administrative_version":"2025-07-01","statistical_year":2025,"population":8857500,"area_km2":3360.2,"population_density":2636.0,"population_rank":2,"density_rank":1,"province_count":34,"label_point":{"lat":20.974098,"lng":105.673651},"population_source":{…},"geometry_source":{…}}
-```
+## Points of interest, companies and roads
+
+### GET /pois and GET /pois/{id}
+
+Parameters: `category` (`commercial`, `healthcare`, `education`, `transportation`, `financial`, `food`, `accommodation`, `public_services`, `religion`, `industrial`), `commune`, `q`, `bbox` (`minLng,minLat,maxLng,maxLat`), `source` (data source id), `park`, `page`, `page_size` (at most 500). An item carries `commune_name`, `source_name`, `source_url`, `source_date`, `verified_at`, `edited_at` and `confidence_level`. A malformed or unordered `bbox` returns 422.
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8010/api/v1/provinces/99
+curl -s "http://localhost:8010/api/v1/pois?category=education&page_size=3"
 ```
 
-Returns `404` with `"message": "Province 99 not found"`.
+### GET /companies and GET /companies/{id}
 
-## GET /geojson/provinces
-
-Returns a FeatureCollection with 34 MultiPolygon features. Each feature carries `province_code`, `province_name`, `unit_type`, population and density.
-
-| Parameter | Type | Default | Rules |
-|---|---|---|---|
-| `tolerance` | float | 0.002 | 0 to 0.05 degrees. Simplification tolerance |
-| `precision` | int | 5 | 3 to 7 decimal digits per coordinate |
+Parameters: `industry` (`manufacturing`, `logistics`, `retail`, `construction`, `real_estate`, `food_beverage`, `it`, `industrial_infrastructure`, `other_services`, `unknown`), `location_type` (`headquarters`, `operating_site`, `unknown`), `park`, `commune`, `q`, `source`, `bbox`, `page`, `page_size`. `address` and `tax_code` are null where the source has none; the interface shows a dash. `location_precision` is `exact`, `address` or `park`; for `park` the point is the industrial park, not the factory. `origin` is `manual` (official list), `osm` or `admin`.
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/geojson/provinces?tolerance=0.01"
+curl -s "http://localhost:8010/api/v1/companies?industry=manufacturing&page_size=3"
 ```
+
+### GET /roads/{id}
+
+One road segment: `name`, `ref`, `road_class` (`national`, `provincial`, `inter_commune`, `local`, `alley`), `highway`, `length_m`, the communes it crosses, the source and `centroid`. The `id` is the feature id in the road tiles.
+
+### GET /tiles/roads/{z}/{x}/{y}.pbf
+
+Mapbox vector tile, layer `roads`, properties `name` and `road_class`, feature id = road id. The classes in a tile depend on the zoom: below 10 national, below 12 plus provincial, below 13 plus inter-commune, below 14 plus local, from 14 alleys too. Returns 204 for an empty tile and 422 outside the grid. Cached for a day.
+
+### GET /geojson/pois and GET /geojson/companies
+
+Point feature collections. `/geojson/pois` accepts `category`, `commune`, `bbox`. `/geojson/companies` accepts `industry`, `commune`, `location_type`, `bbox`.
+
+## Analytics
+
+### GET /analytics/overview
+
+`kpis` (`population`, `population_year`, `communes`, `area_km2`, `pois`, `companies`, `road_km`), `top_population` and `top_density` (10 communes), `poi_groups`, `industries` and `insights` (computed, each with a `key`, `value` and a `link` to the page that explains it). Totals equal the table counts.
+
+### GET /analytics/population
+
+Filters: `year` (only years that exist, otherwise 404), `unit_type` (`ward`, `commune`, `special_zone`), `min_density`, `max_density`, `min_population`, `max_population`. Returns `total_population`, `average_density`, `units`, `highest_population`, `highest_density`, `rows` (with `population_rank` and `density_rank` computed over all communes before filtering), `by_unit_type` and `confidence_level`.
+
+### GET /analytics/poi
+
+Filters: `group`, `commune`, `source`. Returns `total`, `groups`, `matrix` (one row per commune: `total`, `counts` by group, `per_km2`) and `sources`.
+
+### GET /analytics/business
+
+Filters: `industry`, `commune`, `location_type`. Returns `total`, `communes_covered`, `industries`, `matrix`, `top_by_count`, `top_by_density` and `location_types`.
+
+### POST /analytics/compare
+
+Body `{"communes": ["26020", "26041"]}` with 2 to 4 different codes. Fewer, more, a duplicate or an unknown code is rejected (422 or 404). Returns the figures of each commune and `insights`; an insight appears only when at least two communes have a value and the values differ.
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/geojson/provinces?tolerance=5"
+curl -s -X POST http://localhost:8010/api/v1/analytics/compare \
+  -H "Content-Type: application/json" -d '{"communes":["26020","26041"]}'
 ```
 
-The first call returns `200`. The second returns `422` with `location` `["query","tolerance"]`.
+## Spatial analysis
 
-## GET /communes
+### POST /spatial/buffer
 
-Paginated list of the 3,321 communes and wards of the 2025 structure. Commune population is a WorldPop estimate (level C) for every commune except Hoàng Sa and Trường Sa, whose `population` is `null` and `population_status` is `no data`.
-
-| Parameter | Type | Default | Rules |
-|---|---|---|---|
-| `province` | string | none | Two digits. Unknown code returns 404 |
-| `q` | string | none | Up to 100 characters. Matches name (accent-insensitive) or code |
-| `page` | int | 1 | At least 1 |
-| `page_size` | int | 50 | 1 to 500 |
-| `sort` | string | `code` | `code`, `name`, or `density` (population per km² of GIS area, highest first; communes without population last) |
+Body: `center` (exactly one of `point` `{lat,lng}`, `poi_id`, `company_id`, `park_code`) and `radius_km` (1, 3, 5 or 10). The centre must lie inside Đồng Nai (422 otherwise). Distances are straight-line (PostGIS geography). The response has the buffer `polygon`, the points of interest and companies inside it (counts by group and the nearest 1,000 of each), the intersecting communes with `area_share`, and `estimated_population`. `population_method` is `area_weighted`: each commune's population times the share of its area inside the buffer, which assumes people are spread evenly. The figure is an estimate and the interface shows it with "≈".
 
 ```bash
-curl -s "http://localhost:8010/api/v1/communes?province=24&page_size=1"
+curl -s -X POST http://localhost:8010/api/v1/spatial/buffer \
+  -H "Content-Type: application/json" -d '{"center":{"park_code":"<code from /parks>"},"radius_km":3}'
 ```
+
+### POST /spatial/density
+
+Body `{"metric": "population" | "poi" | "business", "group"?, "industry"?}`. Returns `rows` (value per km² for each commune, highest first), five quantile `breaks` and the `unit`.
+
+### POST /spatial/market-gap
+
+Body `{"target_subtypes": ["cafe"], "weights": {"population": 0.4, "accessibility": 0.3, "competition": 0.3}}`. The weights default to those values and must sum to 1, otherwise 422. Each commune gets three inputs: population density, kilometres of national, provincial and inter-commune road per km², and existing target points per 10,000 people (inverted). Each input is min-max scaled to 0 to 100 across the communes (a constant input scales to 0, a missing competition value scores 0). The score is the weighted sum. The response lists `rows` ranked, the inputs, and a `method` text. A screening score, not a revenue forecast.
+
+## Datasets
+
+### GET /datasets
+
+Five datasets (`boundaries`, `roads`, `pois`, `population`, `companies`): `records`, `sources`, `source_urls`, `year`, `updated`, `confidence_level`, `coverage` and `status`.
+
+### GET /datasets/{id}/quality
+
+Computed on request:
+
+| Metric | Formula |
+|---|---|
+| `completeness` | rows with every required field / rows |
+| `coordinate_validity` | rows with valid geometry inside the Vietnam bounds / rows |
+| `geographic_coverage` | rows inside the Đồng Nai boundary (roads: with a commune) / rows |
+| `duplicate_rate` | rows with the same folded name within 50 m of an earlier row / rows (points of interest and companies) |
+| `verification_rate` | rows verified by an administrator / rows (points of interest and companies) |
+
+A metric that does not apply returns `value` null. `optional_fields` gives the fill rate of fields such as road name or company address.
+
+### GET /datasets/{id}/history
+
+Import runs from `etl_runs` for that dataset, newest first: `status`, `rows_ok`, `rows_failed`, `file_name`, `user_email`, `message`.
+
+## Administrator endpoints
+
+All need `Authorization: Bearer <token>` of an email in `ADMIN_EMAILS` (401 without a token, 403 otherwise).
+
+### POST /datasets/import
+
+The request body is the raw file (`Content-Type: application/octet-stream`); no multipart. Query: `dataset` (`pois`, `companies`, `population`), `file_name` (CSV, GeoJSON, GeoPackage or zipped Shapefile, at most 20 MB), `mode` (`preview` default, or `commit`).
+
+Validation: required columns (`name, category, lat, lng` for points of interest; `name, lat, lng` for companies; `commune_code, population` for population), coordinate range, the point inside Đồng Nai, category and industry codes, duplicates inside the file and within 50 m of an existing record of the same name. The report lists each problem with its row and field. `preview` never writes. `commit` writes in one transaction only when every row is valid, and logs the run (success or failure) in `etl_runs`. Uploaded rows carry confidence level D and survive later imports of the OpenStreetMap layers.
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/communes?province=99"
+curl -s -X POST "http://localhost:8010/api/v1/datasets/import?dataset=pois&mode=preview&file_name=poi.csv" \
+  -H "Authorization: Bearer <token>" -H "Content-Type: application/octet-stream" --data-binary @poi.csv
 ```
 
-The first call returns `total` 99 with one item (`commune_code` 07210, `unit_type` `ward`, `population` 123090, `population_status` `loaded`). The second returns `404`.
+### PATCH, DELETE and POST …/verify
 
-## GET /communes/{commune_code}
+`PATCH /pois/{id}` (`name`, `category`, `subtype`, `latitude` and `longitude` together), `PATCH /companies/{id}` (`name`, `industry`, `industry_code`, `address`, `tax_code`, `location_type`, coordinates), `DELETE` (204) and `POST …/verify` (stamps `verified_at` and `verified_by`). An edited record is never replaced by a later import.
 
-One commune or ward, with `label_point`, `population_source` (null when no population is loaded) and `geometry_source`.
+## Worker housing extension (Task 20)
+
+The pages under "Mở rộng" (`/extension/housing`, `/extension/scoring`) and the housing layer of the map use these endpoints. They are public. The model is a screening tool, not an investment appraisal.
+
+### Housing projects, rents and worker totals
+
+Every row carries `confidence_level`, a `source` object and `notes`.
 
 ```bash
-curl -s "http://localhost:8010/api/v1/communes/07210"
+curl -s "http://localhost:8010/api/v1/housing-projects?province=75&status=operating"
+curl -s "http://localhost:8010/api/v1/rental-prices?province=75"
+curl -s "http://localhost:8010/api/v1/province-workers?province=75"
+curl -s "http://localhost:8010/api/v1/geojson/housing?province=75"
 ```
+
+The housing project list has `status` filtering; the geojson route needs `province`. Rows come from `housing_projects.csv`, `rental_prices.csv` and `province_workers.csv`; only Đồng Nai rows are loaded by `python -m app.etl import` or `python -m app.etl housing`.
+
+### GET /demand
+
+Workers, demand, supply and gap per park of Đồng Nai, and the gap allocated to each commune.
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/communes/123"
+curl -s "http://localhost:8010/api/v1/demand?r=0.6&T=30&persons_per_unit=2.5"
+curl -s "http://localhost:8010/api/v1/demand?workers=120000&m=0.5"
 ```
 
-The first call returns `200`. The second returns `422` (code must be five digits). An unknown five-digit code returns `404`.
-
-## GET /communes/{commune_code}/nearest-park
-
-The industrial park nearest to a commune or ward by straight-line distance, with both representative points. The browser asks the WeMap route API for the road between them. Parks are limited to 120 km, the same radius as `commune_access`.
-
-```bash
-curl -s "http://localhost:8010/api/v1/communes/04123/nearest-park"
-```
-
-The response has `commune_code`, `commune_name`, `park_code`, `park_name`, `straight_m`, `commune` and `park` (each `lat`, `lng`). A commune with no park inside 120 km, or an unknown code, returns `404`.
-
-## GET /geojson/communes
-
-Commune boundaries of one province as a FeatureCollection. `province` is required.
-
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/geojson/communes?province=75"
-```
-
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/geojson/communes"
-```
-
-The first call returns `200`. The second returns `422`.
-
-## GET /quality
-
-Results of the last import checks. `scope` filters by `national` or `province:XX`.
-
-```bash
-curl -s "http://localhost:8010/api/v1/quality?scope=province:24"
-```
-
-Returns `commune_count` (pass, observed 99) and `population_reconciliation` (warn, no verified commune population loaded).
-
-`status` (`pass`, `warn` or `fail`) filters by result. An unknown status returns 422.
-
-## GET /population
-
-| Parameter | Type | Default | Rules |
-|---|---|---|---|
-| `q` | string | none | Max 100 characters, same matching as `/provinces` |
-| `unit_type` | `province` or `city` | none | Filter |
-| `year` | int | latest | 1900 to 2100 |
-| `sort_by` | `province_code`, `province_name`, `population`, `population_density`, `area_km2` | `province_code` | Other values return 422 |
-| `order` | `asc` or `desc` | `asc` | |
-| `page` | int | 1 | ≥ 1 |
-| `page_size` | int | 20 | 1 to 100 |
-
-Null values sort last in both directions. Ranks (`population_rank`, `density_rank`) are computed over all provinces before any filter, so a province keeps its rank whatever the list shows.
-
-```bash
-curl -s "http://localhost:8010/api/v1/population?sort_by=population&order=desc&page_size=2"
-```
-
-```json
-{"items":[{"province_code":"79","province_name":"Hồ Chí Minh","province_name_en":"Ho Chi Minh","unit_type":"city","…":"…","population":13803700,"area_km2":6771.25,"population_density":2038.57,"population_rank":1,"density_rank":2},{"province_code":"01", …}],"total":34,"page":1,"page_size":2,"meta":{…}}
-```
-
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/population?sort_by=foo"
-```
-
-Returns `422`.
-
-## GET /population/rankings
-
-| Parameter | Type | Default | Rules |
-|---|---|---|---|
-| `metric` | `population`, `population_density`, `area_km2` | `population` | |
-| `order` | `asc` or `desc` | `desc` | |
-| `limit` | int | 10 | 1 to 100 |
-| `year` | int | latest | 1900 to 2100 |
-
-```bash
-curl -s "http://localhost:8010/api/v1/population/rankings?metric=population_density&limit=2"
-```
-
-```json
-{"metric":"population_density","order":"desc","items":[{"rank":1,"province_code":"01","province_name":"Hà Nội","province_name_en":"Hanoi","value":2636.0},{"rank":2,"province_code":"79","province_name":"Hồ Chí Minh","province_name_en":"Ho Chi Minh","value":2038.57}],"meta":{…}}
-```
-
-## GET /population/statistics
-
-Totals and distribution across the 34 units for the chosen year.
-
-```bash
-curl -s http://localhost:8010/api/v1/population/statistics
-```
-
-```json
-{"province_count":34,"total_population":102345200,"total_area_km2":331321.56,"national_density":308.8999098036361,"population":{"min":501200.0,"max":13803700.0,"mean":3010152.94,"median":2918350.0,"min_province":{…},"max_province":{…}},"population_density":{…},"meta":{…}}
-```
-
-`national_density` is total population divided by total area. It is not the mean of province densities.
-
-## GET /dashboard/overview
-
-| Parameter | Type | Default |
-|---|---|---|
-| `year` | int | latest |
-
-```bash
-curl -s http://localhost:8010/api/v1/dashboard/overview
-```
-
-```json
-{"province_count":34,"total_population":102345200,"national_density":308.8999098036361,"top_population":{"rank":1,"province_code":"79","province_name":"Hồ Chí Minh","value":13803700.0,…},"top_density":{"rank":1,"province_code":"01","province_name":"Hà Nội","value":2636.0,…},"meta":{…}}
-```
-
-## GET /decision-support/rankings
-
-Preliminary market screening scores. Each indicator is min-max scaled to 0–100 across all 34 units, then combined as `Score = population_weight × PopulationScore + density_weight × DensityScore`.
-
-| Parameter | Type | Default | Rules |
-|---|---|---|---|
-| `population_weight` | float | 0.5 | 0 to 1 |
-| `density_weight` | float | 0.5 | 0 to 1. The two weights must sum to 1 |
-| `year` | int | latest | 1900 to 2100 |
-
-```bash
-curl -s "http://localhost:8010/api/v1/decision-support/rankings?population_weight=0.6&density_weight=0.4"
-```
-
-```json
-{"weights":{"population_weight":0.6,"density_weight":0.4},"indicators":[{"key":"population","label":"Population","unit":"persons","weight":0.6,"min":501200.0,"max":13803700.0},{"key":"population_density","label":"Population density","unit":"persons/km²","weight":0.4,"min":55.0,"max":2636.0}],"items":[{"rank":1,"province_code":"79","…":"…","score":90.74110809763658,"indicators":{"population":{"value":13803700.0,"score":100.0,"contribution":60.0},"population_density":{…}}}],"province_count":34,"meta":{…}}
-```
-
-The result is preliminary. It is not an investment feasibility assessment. Population alone does not capture industrial demand, housing supply or accessibility.
-
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8010/api/v1/decision-support/rankings?population_weight=0.9&density_weight=0"
-```
-
-Returns `422` because the weights do not sum to 1.
-
-## POST /decision-support/compare
-
-Body fields:
-
-| Field | Type | Rules |
-|---|---|---|
-| `province_codes` | list of two-digit strings | 2 to 5 unique codes. Unknown codes return 422 with the code named in `details` |
-| `weights` | object | Same rules as the rankings endpoint. Default 0.5 and 0.5 |
-| `year` | int or null | Optional. Same rules as the rankings endpoint |
-
-Scores use the national scale, so the same province has the same score here as in the rankings.
-
-```bash
-curl -s -X POST http://localhost:8010/api/v1/decision-support/compare \
-  -H "Content-Type: application/json" \
-  -d '{"province_codes":["79","01"],"weights":{"population_weight":0.5,"density_weight":0.5}}'
-```
-
-```json
-{"weights":{"population_weight":0.5,"density_weight":0.5},"indicators":[…],"items":[{"rank":1,"province_code":"79","…":"…","score":88.42638512204573,…},{"rank":2,"province_code":"01","…":"…","score":81.41…,…}],"province_count":34,"meta":{…}}
-```
-
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8010/api/v1/decision-support/compare \
-  -H "Content-Type: application/json" -d '{"province_codes":["79","99"]}'
-```
-
-Returns `422` because `99` is not a province.
-
-## GET /data-sources
-
-Every registered source with its provenance fields. Use it to show where each dataset came from.
-
-```bash
-curl -s http://localhost:8010/api/v1/data-sources
-```
-
-```json
-[{"id":1,"source_name":"Vietnam province boundaries (GIS dataset, thanglequoc/vietnamese-provinces-database)","publisher":"…","source_url":"https://github.com/thanglequoc/vietnamese-provinces-database","statistical_year":2025,"administrative_version":"2025-07-01","data_status":"derived","collection_date":"…","data_description":"…","file_format":"…","license":"…","notes":"…"}]
-```
-
-`data_status` is one of `official`, `derived` or `mock`. Mock data must be labelled as such in the UI.
-
-## Industrial parks, housing and rents
-
-Every row carries `confidence_level`, a `source` object and `notes`. Rows from the MOCK DATA set (`python -m app.etl import --mock`) have `source.data_status` equal to `mock`. The example below comes from the real data set.
-
-```bash
-curl -s "http://localhost:8010/api/v1/parks?province=24&page_size=1"
-curl -s "http://localhost:8010/api/v1/parks/75-01"
-curl -s "http://localhost:8010/api/v1/housing-projects?province=24&status=operating"
-curl -s "http://localhost:8010/api/v1/rental-prices?province=24"
-curl -s "http://localhost:8010/api/v1/province-workers?province=24"
-curl -s "http://localhost:8010/api/v1/geojson/parks?province=24"
-curl -s "http://localhost:8010/api/v1/geojson/housing?province=24"
-```
-
-```json
-{"items":[{"park_code":"24-01","name":"Gia Bình I","province_code":"24","status":"operating","area_ha":316.7,"occupancy":0.86,"latitude":21.062051,"longitude":106.149764,"notes":"Occupancy is a province average (estimate). Coordinates from OpenStreetMap via Nominatim (ODbL), place_id 237803931. Area estimated from the OpenStreetMap polygon.","confidence_level":"C","source":{"source_name":"OpenStreetMap - named industrial land use (Khu công nghiệp)","publisher":"OpenStreetMap contributors","source_url":"https://www.openstreetmap.org/","…":"…","data_status":"derived","license":"ODbL 1.0"}}],"total":22,"page":1,"page_size":1}
-```
-
-Every province code is valid for the GeoJSON routes. Parks come from `industrial_parks.csv` (three localities, hand-checked) and from `industrial_parks_osm.csv` (OpenStreetMap, all provinces). Parks without a stored coordinate are not imported and are reported by the `park_missing_location` quality check. An unknown `park_code` returns 404.
-
-## GET /demand
-
-Workers, demand, supply and gap per park, and the gap allocated to each commune.
-
-```bash
-curl -s "http://localhost:8010/api/v1/demand?province=24&r=0.6&T=30&persons_per_unit=2.5"
-curl -s "http://localhost:8010/api/v1/demand?province=75&workers=120000&m=0.5"
-```
+The first call returns `status` `ok`, `workers_total` 730000 (`workers_level` C), 33 parks, `total_demand` 315360 and `total_gap` 312205.
 
 | Parameter | Range | Default | Meaning |
 |---|---|---|---|
-| `province` | two-digit code | required | Any of the 34 provinces. A province with no park returns `no parks` |
 | `r` | 0 to 1 | 0.6 | Share of out-of-province workers who rent (level D) |
 | `T` | above 0, up to 100 | 30 | Distance threshold in km (level D) |
-| `k` | 1 to 3 | measured per province | Road tortuosity factor. Omitted: the measured value from WeMap road routes (level C, `road_calibration`), or the national median of measured provinces, or 1.3 (level D) when neither exists. Given: a user override (level D) |
+| `k` | 1 to 3 | measured | Road tortuosity factor. Omitted: the measured value from WeMap road routes (level C, `road_calibration`), or 1.3 (level D) when none exists. Given: a user override (level D) |
 | `persons_per_unit` | above 0, up to 10 | 2.5 | Persons per housing unit (level D) |
-| `m` | 0 to 1 | sourced share | Out-of-province share. Without a source, the Bắc Ninh value is borrowed and labelled level D |
-| `workers` | above 0 | sourced total | Province worker total override (level D) |
+| `m` | 0 to 1 | 0.72 | Out-of-province share. Đồng Nai has no sourced share, so the default is the 0.72 derived for Bắc Ninh industrial parks, labelled level D |
+| `workers` | above 0 | sourced total | Worker total override (level D) |
 
 Model: `W_k = W_p * A_k * o_k / sum(A_j * o_j)`, `D_k = W_k * m * r`, `G_k = max(0, D_k - S_k)`, and the gap of park `k` goes to commune `i` with weight `g(t) = max(0, 1 - t * k / T)` normalised over the communes. A park with a gap and no commune inside `T` is listed in `unallocated_parks`. The sum of allocated gap never exceeds the total gap.
 
 The response has `status` (`ok`, `no verified data` or `no parks`), `message`, `workers_total`, `workers_level`, `workers_source`, `share_origin`, `assumptions` (each with `level` and `origin`), `parks`, `communes`, `unallocated_parks`, `total_demand`, `total_supply`, `total_gap` and `total_allocated`. When no verified worker total exists and none is supplied, `status` is `no verified data`, `message` says why and the numbers are empty. Out-of-range parameters return 422.
 
-## GET /demand/provinces
+### POST /score
 
-The default scenario of `/demand` for each of the 34 provinces, in one call. Accepts `r`, `T`, `k` and `persons_per_unit`.
-
-```bash
-curl -s "http://localhost:8010/api/v1/demand/provinces"
-```
-
-Each item has `province_code`, `province_name`, `status`, `parks`, `workers_total`, `workers_level`, `total_demand`, `total_supply` and `total_gap`.
-
-## POST /score
-
-Preliminary screening score for every commune and ward of the country. It is not an investment feasibility assessment.
+Preliminary screening score for each of the 95 communes and wards of Đồng Nai. It is not an investment feasibility assessment.
 
 ```bash
 curl -s -X POST http://localhost:8010/api/v1/score \
@@ -400,24 +260,13 @@ curl -s -X POST http://localhost:8010/api/v1/score \
 | Field | Notes |
 |---|---|
 | `weights` | Any non-negative numbers. They are rescaled to sum to 1 and the response returns the rescaled values. All zero or a negative value returns 422. Default 30, 15, 20, 10, 15, 10 (team choice, not sourced) |
-| `scenario` | `r`, `T`, `persons_per_unit`, optional `k`, `m` and `workers` (a map from province code to total). Same ranges as `/demand`. Omit `k` (or send `null`) to use the measured road factor of each province |
-| `top_n` | 1 to 400, default 10. The map asks for 400 to colour every commune |
-| `province` | Limits the returned items to one province. Scaling and ranks still use every commune of the country |
+| `scenario` | `r`, `T`, `persons_per_unit`, optional `k`, `m` and `workers` (a number). Same ranges as `/demand`. Omit `k` (or send `null`) to use the measured road factor |
+| `top_n` | 1 to 400, default 10 |
 | `commune` | Returns that commune as `selected` even when outside the top N |
 
-Each item has `rank`, `score` (0 to 100), `confidence` (0.25 to 1), `missing` and one `criteria` entry per criterion with `raw`, `scaled`, `weight`, `contribution`, `no_spread` and `missing`. The contributions add up to the score. Criteria are scaled with the 5th and 95th percentile over all scored communes, clipped to 0 to 100. The response also has `total` (communes scored) and `histogram`, the national count of communes per 5-point score band (20 bins). Competing supply is inverted (lower is better). A criterion with no spread scores 50 and is marked `no_spread`. A commune missing a criterion has its weights renormalised over the other criteria.
+Each item has `rank`, `score` (0 to 100), `confidence` (0.25 to 1), `missing` and one `criteria` entry per criterion with `raw`, `scaled`, `weight`, `contribution`, `no_spread` and `missing`. The contributions add up to the score. Criteria are scaled with the 5th and 95th percentile over all scored communes, clipped to 0 to 100. The response also has `total` (communes scored) and `histogram`, the count of communes per 5-point score band (20 bins). Competing supply is inverted (lower is better). A criterion with no spread scores 50 and is marked `no_spread`. A commune missing a criterion has its weights renormalised over the other criteria.
 
-## POST /score/provinces
-
-Per-province summary of the commune scores, for the Analytics tab. It takes the same body as `POST /score` (`weights`, `scenario`; `top_n`, `province` and `commune` are ignored) and scores every commune of the country first.
-
-```bash
-curl -s -X POST http://localhost:8010/api/v1/score/provinces -H "Content-Type: application/json" -d '{}'
-```
-
-Each of the 34 items has `province_code`, `communes` (communes scored), `mean_score`, `median_score`, `max_score`, `top_100` (communes of the province in the national top 100), `criteria` (mean scaled value 0 to 100 per criterion, null when no commune of the province has the criterion) and `histogram` (20 bins of 5 points). The response also returns the rescaled `weights`.
-
-## GET /communes/{commune_code}/breakdown
+### GET /communes/{commune_code}/breakdown
 
 The `selected` entry of `/score` for one commune with the default weights and scenario. Returns 404 for an unknown commune code.
 
@@ -425,7 +274,7 @@ The `selected` entry of `/score` for one commune with the default weights and sc
 curl -s http://localhost:8010/api/v1/communes/25195/breakdown
 ```
 
-## POST /sensitivity
+### POST /sensitivity
 
 Moves each weight by plus and minus 10 points, rescales the others, and reports the new score, the change, the rank and whether the commune stays in the top N.
 
@@ -437,24 +286,20 @@ curl -s -X POST http://localhost:8010/api/v1/sensitivity \
 
 The body is the `/score` body with `commune` required. Directions are `minus` and `plus`. An unknown commune returns 404.
 
-## POST /auth/google
+### GET /communes/{commune_code}/nearest-park
 
-Exchanges a Google ID token (from Google Identity Services) for an API token. The server checks the signature, the audience (`GOOGLE_CLIENT_ID`) and `email_verified`, creates or updates the row in `users`, and returns an HS256 JWT valid for `JWT_TTL_HOURS` (default 168). An invalid credential returns 401. A server without `GOOGLE_CLIENT_ID` and `JWT_SECRET` returns 503.
-
-```bash
-curl -s -X POST http://localhost:8010/api/v1/auth/google \
-  -H "Content-Type: application/json" \
-  -d '{"credential": "<google id token>"}'
-```
-
-The response holds `access_token`, `token_type` and `user` (`email`, `name`, `picture`).
-
-## GET /auth/me
-
-Returns the user of the token, or 401 when the token is missing, expired or forged.
+The industrial park nearest to a commune or ward by straight-line distance, with both representative points. The browser asks the WeMap route API for the road between them. Parks are limited to 120 km, the same radius as `commune_access`.
 
 ```bash
-curl -s http://localhost:8010/api/v1/auth/me -H "Authorization: Bearer <access_token>"
+curl -s "http://localhost:8010/api/v1/communes/25210/nearest-park"
 ```
 
-Only the web interface hides the Phân tích and Chấm điểm tabs from signed-out visitors. Every data endpoint stays public.
+The response has `commune_code`, `commune_name`, `park_code`, `park_name`, `straight_m`, `commune` and `park` (each `lat`, `lng`). A commune with no park inside 120 km, or an unknown code, returns `404`.
+
+## Other endpoints
+
+- `GET /quality` returns the import checks (`scope`, `status` filters).
+- `GET /data-sources` lists every registered source with provenance.
+- `GET /parks`, `GET /parks/{park_code}`, `GET /geojson/parks?province=75` return the industrial parks.
+- `GET /geojson/provinces` and `GET /geojson/communes?province=75` return boundaries.
+- `POST /auth/google` exchanges a Google ID token for an HS256 token valid `JWT_TTL_HOURS` hours (default 168). `GET /auth/me` returns `email`, `name`, `picture` and `is_admin`.

@@ -22,13 +22,13 @@ Every dataset row points to a source. Unique on `(source_name, statistical_year)
 | license | varchar(64) | Nullable |
 | file_format | varchar(32) | |
 | collection_date | date | Date the data was downloaded |
-| data_status | varchar(16) | CHECK in `official`, `derived`, `mock` |
+| data_status | varchar(16) | CHECK in `official`, `derived`, `mock`. The `mock` value stays allowed by the constraint but no step writes it any more |
 | notes | text | Nullable |
 | confidence_level | varchar(1) | Nullable. CHECK in `A`, `B`, `C`, `D` (see Confidence levels) |
 
 ### provinces
 
-One row per provincial-level unit (34 rows under the 2025 structure).
+One row per provincial-level unit under the 2025 structure. Only Đồng Nai (`75`) is loaded.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -61,7 +61,7 @@ Unique on `(province_code, statistical_year, source_id)`. Re-running the import 
 
 ### communes
 
-One row per commune or ward of the 2025 structure (3,321 rows). Keyed on `commune_code`, the five-digit code from the boundary dataset.
+One row per commune or ward of the 2025 structure. Only the 95 communes and wards of Đồng Nai are loaded. Keyed on `commune_code`, the five-digit code from the boundary dataset.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -92,8 +92,8 @@ Results of the import checks. One row per `(check_name, scope)`, overwritten on 
 
 | Column | Type | Notes |
 |---|---|---|
-| check_name | varchar(64) | `commune_total`, `commune_count`, `population_reconciliation` |
-| scope | varchar(32) | `national` or `province:XX` |
+| check_name | varchar(64) | `commune_count`, `population_reconciliation` and the park checks |
+| scope | varchar(32) | `province:XX`, in practice `province:75` |
 | status | varchar(8) | CHECK in `pass`, `warn`, `fail` |
 | observed, expected, threshold | numeric | Nullable |
 | message | text | Human-readable reason |
@@ -117,6 +117,34 @@ Results of the import checks. One row per `(check_name, scope)`, overwritten on 
 | source_id | integer FK | references `data_sources.id` |
 | confidence_level | varchar(1) | CHECK in `A` to `D` |
 
+### etl_runs
+
+One row per ETL step and run: `step` (`roads`, `pois`, `companies`, `upload` and the other ETL steps), `started_at`, `finished_at`, `status` CHECK in `success`, `failed`, `rows`, `message`, and since `0014` `dataset`, `file_name`, `user_email`, `rows_ok`, `rows_failed`. The Data Sources and admin pages read the import history from here.
+
+### roads (migration `0008_roads`)
+
+OpenStreetMap highways inside Đồng Nai, one LineString per row. `osm_id` (bigint), `name` (nullable), `highway`, `ref` (nullable), `road_class` CHECK in `national`, `provincial`, `inter_commune`, `local`, `alley` (rules in `docs/data_sources.md`), `commune_code` (nullable, commune that contains the line midpoint), `length_m`, `geometry` LineString 4326 (GiST), `source_id`, `confidence_level` (C). Served as vector tiles at `/tiles/roads/{z}/{x}/{y}.pbf`.
+
+### poi_categories and industry_categories (migration `0012_categories`)
+
+Lookup tables filled by `import` from `backend/app/taxonomy.py`: `code` (primary key), `name_vi`, `group_order`, and `color` for points of interest or `keywords` for industries. Ten point of interest groups: `commercial`, `healthcare`, `education`, `transportation`, `financial`, `food`, `accommodation`, `public_services`, `religion`, `industrial`. Ten industries: `manufacturing`, `logistics`, `retail`, `construction`, `real_estate`, `food_beverage`, `it`, `industrial_infrastructure`, `other_services`, `unknown`.
+
+### pois (migrations `0009_pois`, `0012_categories`)
+
+Points of interest inside Đồng Nai. `osm_type` CHECK in `node`, `way`, `relation` and `osm_id` (nullable: an industrial park point has none), `name` (nullable), `category` (foreign key to `poi_categories`), `subtype`, `park_code` (nullable foreign key to `industrial_parks`, ON DELETE SET NULL), `commune_code` (nullable), `geometry` Point 4326 (GiST), `source_id`, `confidence_level` (C), and the audit columns `verified_at`, `verified_by`, `edited_at`. Unique on `(osm_type, osm_id)`. Industrial parks are also stored here as `industrial` points.
+
+### companies (migration `0010_companies`)
+
+Companies with coordinates. `name`, `industry` (free text) and `address` (nullable), `industry_code` (foreign key to `industry_categories`, default `unknown`, keyword class), `location_type` CHECK in `headquarters`, `operating_site`, `unknown`, `tax_code` (nullable, empty for every current source), the audit columns `verified_at`, `verified_by`, `edited_at`, `park_code` (nullable), `commune_code` (nullable), `origin` CHECK in `manual`, `osm`, `admin`, `osm_type` and `osm_id` (nullable), `location_precision` CHECK in `exact`, `address`, `park`, `geometry` Point 4326 (GiST), `source_url`, `access_date`, `source_id`, `confidence_level`. A manual row wins over an OpenStreetMap row with the same folded name within 300 m. A later import replaces only rows with `origin` `manual` or `osm` and `edited_at` null, so administrator edits and uploads survive.
+
+### users (migration `0006_users`)
+
+Google sign-in accounts: `google_sub` (unique), `email`, `name`, `picture`, `created_at`, `last_login_at`.
+
+## Worker housing extension tables (migration `0016_housing_extension`)
+
+Migration `0011_drop_housing` removed these tables in Task 19; `0016` recreates them with the same definitions for the Task 20 extension.
+
 ### housing_projects
 
 `project_code` (UNIQUE), `province_code` FK, `commune_code` FK (nullable, ON DELETE SET NULL, assigned with `ST_Contains` at import), `name`, `units` (above 0), `status` CHECK in `planned`, `under_construction`, `operating`, `rent_vnd_month` (nullable, above 0), `location` Point 4326 (GiST), `notes`, `source_id`, `confidence_level`.
@@ -133,19 +161,25 @@ Results of the import checks. One row per `(check_name, scope)`, overwritten on 
 
 One row per ETL step and run: `step`, `started_at`, `finished_at`, `status` CHECK in `success`, `failed`, `rows`, `message`.
 
-### Mock data
+### roads (migration `0008_roads`)
 
-`python -m app.etl mock` writes `data/mock/*.csv` and `python -m app.etl import --mock` loads them with `data_sources.data_status = 'mock'` and level D. A normal `import` deletes every row tied to a mock source, so mock and real data are never mixed.
+OpenStreetMap highways inside Đồng Nai, one LineString per row. `osm_id` (bigint), `name` (nullable), `highway`, `road_class` CHECK in `major`, `secondary`, `street`, `alley`, `commune_code` (nullable, commune that contains the line midpoint), `length_m`, `geometry` LineString 4326 (GiST), `source_id`, `confidence_level` (C). Served as vector tiles at `/tiles/roads/{z}/{x}/{y}.pbf`.
 
-### Data quality checks added with parks and housing
+### pois (migration `0009_pois`)
 
-| Check | Status rule |
-|---|---|
-| `park_missing_location`, `housing_missing_location` | warn when rows lack a coordinate |
-| `park_count` | warn below 10 parks in a locality |
-| `park_inside_province` | fail when a park point is outside its province |
-| `park_overlap` | warn when two parks lie within 50 m |
-| `housing_inside_province` | fail when a project point is outside its province |
+OpenStreetMap points of interest inside Đồng Nai. `osm_type` CHECK in `node`, `way`, `relation`, `osm_id`, `name` (nullable), `category` CHECK in `education`, `health`, `finance`, `food`, `shopping`, `accommodation`, `public`, `religion`, `transport`, `leisure`, `subtype`, `commune_code` (nullable), `geometry` Point 4326 (GiST), `source_id`, `confidence_level` (C). Unique on `(osm_type, osm_id)`.
+
+### companies (migration `0010_companies`)
+
+Companies with coordinates. `name`, `industry` and `address` (nullable), `park_code` (nullable), `commune_code` (nullable), `origin` CHECK in `manual`, `osm`, `osm_type` and `osm_id` (nullable), `location_precision` CHECK in `exact`, `address`, `park`, `geometry` Point 4326 (GiST), `source_url`, `access_date`, `source_id`, `confidence_level`. A manual row wins over an OpenStreetMap row with the same folded name within 300 m.
+
+### users (migration `0006_users`)
+
+Google sign-in accounts: `google_sub` (unique), `email`, `name`, `picture`, `created_at`, `last_login_at`.
+
+### road_calibration (migration `0007_road_calibration`)
+
+Median, quartiles and count of road to straight-line ratios per province, from WeMap routes (level C). Only the Đồng Nai row is loaded.
 
 ### Commune scoring and scenarios
 
@@ -159,7 +193,21 @@ Scores and the demand model are computed in Python (`services/demand_model.py`, 
 | `park_code` | varchar(32), FK `industrial_parks.park_code` ON DELETE CASCADE | Part of the primary key, indexed |
 | `metres` | numeric(12,1), at least 0 | `ST_Distance` on `geography` between `ST_PointOnSurface` of the commune and the park point |
 
-Rebuilt by `import` (delete, then insert) for every commune and park of the same province within 120 km, which covers the slider maximum (T 100 km at k 1). With every province in scope, computing these distances per request made `POST /score` take several seconds. The planned `housing_demand`, `investment_scores` and `score_details` tables were not built.
+Rebuilt by `import` (delete, then insert) for every commune and park of the same province within 120 km, which covers the slider maximum (T 100 km at k 1). Computing these distances per request made `POST /score` slow. The planned `housing_demand`, `investment_scores` and `score_details` tables were not built.
+
+### Data quality checks added with parks
+
+| Check | Status rule |
+|---|---|
+| `housing_missing_location` and `housing_inside_province` | written by the `housing` ETL step: warn when rows lack a coordinate, fail when a project point is outside the province |
+| `park_missing_location` | warn when rows lack a coordinate |
+| `park_count` | warn below 10 parks in a locality |
+| `park_inside_province` | fail when a park point is outside its province |
+| `park_overlap` | warn when two parks lie within 50 m |
+
+### Analytics are computed per request
+
+Population, point of interest, company and road statistics, buffers, density and the market gap score are computed from the tables above on every request. Nothing is stored for them. The quality figures of `/datasets/{id}/quality` are also computed live.
 
 ### Confidence levels
 
@@ -180,12 +228,14 @@ provinces    1 --- * population_statistics   (province_code)
 
 ```
 provinces    1 --- * industrial_parks        (province_code)
-provinces    1 --- * housing_projects        (province_code)
-communes     1 --- * housing_projects        (commune_code)
 data_sources 1 --- * industrial_parks        (source_id)
+industrial_parks 1 --- * companies, pois     (park_code)
+poi_categories 1 --- * pois                  (category)
+industry_categories 1 --- * companies        (industry_code)
+communes     1 --- * roads, pois, companies  (commune_code, set with spatial queries)
 ```
 
-`province_code` is the stable key for future tables (communes, industrial parks, enterprises, housing projects). Those tables should reference it rather than the surrogate `id`.
+`province_code` and `commune_code` are the stable keys. New tables should reference them rather than the surrogate `id`.
 
 ## Migrations
 
@@ -193,6 +243,7 @@ data_sources 1 --- * industrial_parks        (source_id)
 - `backend/alembic/versions/0002_unaccent_extension.py` enables `unaccent`, so province search ignores Vietnamese diacritics on the server (`ha noi` matches `Hà Nội`).
 - `backend/alembic/versions/0003_communes.py` adds `communes`, `administrative_history`, `data_quality`.
 - `backend/alembic/versions/0004_parks_housing.py` adds `industrial_parks`, `housing_projects`, `rental_prices`, `province_workers` and `etl_runs`. Offline SQL: `backend/sql/004_parks_housing.sql`.
+- `0005_commune_access` adds the Gold distance table, `0006_users` the sign-in table, `0007_road_calibration` the tortuosity table, `0008_roads`, `0009_pois` and `0010_companies` the three Đồng Nai market layers. Task 19: `0011_drop_housing` drops `commune_access`, `road_calibration`, `housing_projects`, `rental_prices` and `province_workers` (the downgrade recreates them empty), `0012_categories` adds the two category tables and the point of interest audit columns, `0013_company_fields` the company industry, location type, tax code and audit columns, `0014_road_classes` the road `ref`, the five road classes and the `etl_runs` import columns, `0015_wemap_pois` the `wemap_pois` comparison table. Task 20: `0016_housing_extension` recreates the five housing model tables (the data comes back from `python -m app.etl housing`).
 - `backend/sql/001_initial_schema.sql` is an offline SQL script of the initial schema.
 - `alembic check` reports no drift between the models and the migrations.
 - `alembic/env.py` ignores reflected tables that are not in the models (PostGIS and Tiger system tables). Without this filter, autogenerate tries to drop them.
@@ -201,25 +252,5 @@ data_sources 1 --- * industrial_parks        (source_id)
 
 - `GET /api/v1/geojson/provinces` builds the FeatureCollection inside PostGIS. Geometry is simplified with `ST_SimplifyPreserveTopology` (`tolerance`, degrees, default 0.002, about 200 m) and rounded to `precision` decimal digits (default 5, about 1 m).
 - Each feature carries the latest population row per province (`DISTINCT ON`, ordered by `statistical_year` and then `source_id`, both descending) and `label_point` from `ST_PointOnSurface`, which always lies inside the province.
-- Area is the statistical `area_km2`. `ST_Area` is used only for checks. For seven provinces the two differ by more than 2%, and for 25 units by less than 1%. Hưng Yên and Vĩnh Long are between 1% and 2%. All of them are coastal; the cause is how the polygons draw the sea, islands and reefs. See `docs/data_sources.md`, section 6.
-
-## Ranking and statistics queries
-
-- A year is always resolved to a concrete value before a query runs. Without a `year` parameter the latest imported year is used. An unknown year returns 404 `not_found`.
-- Each province contributes one row per year. If several sources exist for the same province and year, the row with the highest `source_id` is picked (`DISTINCT ON`).
-- `population_rank` and `density_rank` use `rank()` over all provinces in that year, before any search or filter. A province keeps the same rank whatever the list shows.
-- `national_density` is total population divided by total area. It is not the mean of province densities.
-- Median uses `percentile_cont(0.5)`. Min, max and mean use plain aggregates.
-- Null values sort last in every direction.
-
-## Decision support scoring
-
-Scoring is computed in Python (`backend/app/services/scoring.py`) from the same year-resolved rows as the rankings. No table stores scores.
-
-- Each indicator is min-max scaled to 0–100 across all provinces of the resolved year: `(value − min) / (max − min) × 100`. The national min and max are returned with the response so the calculation can be checked by hand.
-- If all values are equal, or only one value exists, every score is 0.
-- A null indicator value gives a null score and a null composite. The province ranks last.
-- `Score = Σ weight × IndicatorScore`. Weights are `population_weight` and `density_weight`, each in [0, 1], and must sum to 1 within 1e-6. Default is 0.5 and 0.5.
-- `compare` uses the national scale, not a rescale over the selected provinces, so a province has the same score and rank in both views.
-- Ranks use competition ranking: equal scores share a rank and the next rank is skipped.
-- Adding an indicator (industrial zones, worker demand, housing supply, accessibility) means adding one entry to `INDICATORS`, one weight field in `ScoreWeights`, and one column source in the population subquery or a new table keyed by `province_code`.
+- Area is the statistical `area_km2`. `ST_Area` is used only for checks. See `docs/data_sources.md`, section 6, for the area reconciliation of the national raw files.
+- `GET /api/v1/tiles/roads/{z}/{x}/{y}.pbf` builds Mapbox vector tiles in PostGIS with `ST_AsMVT`, `ST_AsMVTGeom` and `ST_TileEnvelope`. The road classes returned depend on the zoom level, and a tile with no road returns 204.

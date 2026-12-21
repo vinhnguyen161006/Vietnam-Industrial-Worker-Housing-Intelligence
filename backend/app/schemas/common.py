@@ -20,3 +20,8 @@ class ErrorBody(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorBody
+
+
+class LatLng(BaseModel):
+    lat: float
+    lng: float
