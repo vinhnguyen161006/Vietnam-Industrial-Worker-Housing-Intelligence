@@ -48,7 +48,7 @@ export default function PopulationPage() {
   const columns: Column<PopulationRow>[] = [
     { key: 'name', header: 'Xã, phường', value: (row) => row.commune_name },
     { key: 'type', header: 'Loại', value: (row) => UNIT_TYPE_LABELS[row.unit_type] ?? row.unit_type },
-    { key: 'population', header: 'Dân số (≈)', value: (row) => row.population, align: 'right', render: (row) => formatInteger(row.population) },
+    { key: 'population', header: 'Dân số', value: (row) => row.population, align: 'right', render: (row) => formatInteger(row.population) },
     { key: 'area', header: 'Diện tích (km²)', value: (row) => row.area_km2, align: 'right', render: (row) => formatDecimal(row.area_km2) },
     { key: 'density', header: 'Mật độ (≈ người/km²)', value: (row) => row.density, align: 'right', render: (row) => formatInteger(row.density) },
     { key: 'prank', header: 'Hạng dân số', value: (row) => row.population_rank, align: 'right' },
@@ -74,10 +74,10 @@ export default function PopulationPage() {
       <>
         {rows.length === 0 && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Không có xã, phường nào khớp bộ lọc. Hãy nới điều kiện lọc.</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          <KpiCard label="Tổng dân số" value={`≈${formatInteger(data.total_population)}`} detail={`Năm ${data.year ?? '—'}`} />
+          <KpiCard label="Tổng dân số" value={formatInteger(data.total_population)} detail={`Năm ${data.year ?? '—'}`} />
           <KpiCard label="Mật độ trung bình" value={data.average_density === null ? '—' : `≈${formatInteger(data.average_density)}`} detail="người/km²" />
           <KpiCard label="Số xã, phường" value={formatInteger(data.units)} />
-          <KpiCard label="Đông dân nhất" value={data.highest_population?.commune_name ?? '—'} detail={data.highest_population ? `≈${formatInteger(data.highest_population.value)} người` : undefined} />
+          <KpiCard label="Đông dân nhất" value={data.highest_population?.commune_name ?? '—'} detail={data.highest_population ? `${formatInteger(data.highest_population.value)} người` : undefined} />
           <KpiCard label="Mật độ cao nhất" value={data.highest_density?.commune_name ?? '—'} detail={data.highest_density ? `≈${formatInteger(data.highest_density.value)} người/km²` : undefined} />
         </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -100,7 +100,7 @@ export default function PopulationPage() {
             <CommuneValueMap values={values} legendTitle={mode === 'population' ? 'Dân số (người)' : 'Mật độ (người/km²)'} ramp="blue" selected={selected} onSelect={setSelected} compact height="h-96" />
             {card ? (
               <p className="rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-800" aria-live="polite">
-                <strong>{card.commune_name}</strong>: ≈{formatInteger(card.population)} người, mật độ ≈{formatInteger(card.density)} người/km², hạng dân số {card.population_rank ?? '—'}.{' '}
+                <strong>{card.commune_name}</strong>: {formatInteger(card.population)} người, mật độ ≈{formatInteger(card.density)} người/km², hạng dân số {card.population_rank ?? '—'}.{' '}
                 <button type="button" onClick={() => navigate(`/map?commune=${card.commune_code}`)} className="font-medium text-brand-600 hover:underline">
                   Xem trên bản đồ
                 </button>
@@ -125,7 +125,7 @@ export default function PopulationPage() {
         <section aria-label="Phương pháp" className="mt-4 rounded-xl border border-ink-100 bg-white p-4 text-sm text-ink-700 shadow-card">
           <h2 className="mb-1 text-base font-semibold text-ink-900">Phương pháp và giới hạn</h2>
           <p>
-            Dân số xã, phường là ước tính từ lưới dân số WorldPop (mức tin cậy {data.confidence_level ? CONFIDENCE_LABELS[data.confidence_level] : '—'}), cộng theo ranh giới hành chính 2025. Đây không phải số liệu thống kê chính thức nên mọi con số đều kèm dấu ≈. Hiện chỉ có dữ liệu một năm.
+            Dân số xã, phường là quy mô dân số (thường trú và tạm trú) chốt 31/12/2024 theo Công văn 2896/BNV-CQĐP của Bộ Nội vụ, qua bảng tổng hợp thứ cấp (mức tin cậy {data.confidence_level ? CONFIDENCE_LABELS[data.confidence_level] : '—'}). Số này khác dân số trung bình của Niên giám thống kê. Mật độ chia cho diện tích theo ranh giới bản đồ nên kèm dấu ≈. Hiện chỉ có dữ liệu một mốc.
           </p>
         </section>
       </>

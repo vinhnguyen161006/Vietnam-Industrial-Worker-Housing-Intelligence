@@ -13,6 +13,7 @@ export interface CommuneSummary {
   population_density: number | null
   confidence_level: 'A' | 'B' | 'C' | 'D' | null
   population_status: 'loaded' | 'no data'
+  population_worldpop: number | null
 }
 
 export interface CommuneFeatureProperties {

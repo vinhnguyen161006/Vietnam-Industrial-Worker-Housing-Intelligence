@@ -108,7 +108,7 @@ export const DATASET_NOTES: Record<DatasetId, string> = {
   boundaries: 'Ranh giới tỉnh và 95 xã, phường theo cấu trúc hành chính 2025.',
   roads: 'Mạng lưới đường từ OpenStreetMap, chia thành năm cấp theo loại đường và số hiệu.',
   pois: 'Điểm quan tâm từ OpenStreetMap, gom thành mười nhóm; khu công nghiệp lấy từ danh sách của Ban quản lý.',
-  population: 'Ước tính từ lưới dân số WorldPop cộng theo ranh giới xã, phường; không phải số liệu thống kê chính thức.',
+  population: 'Quy mô dân số 31/12/2024 theo Công văn 2896/BNV-CQĐP (bảng tổng hợp thứ cấp); lưới WorldPop giữ làm số ước tính tham chiếu.',
   companies: 'Dự án trong các khu công nghiệp theo danh sách chính thức, kèm doanh nghiệp gắn thẻ trên OpenStreetMap.',
 }
 

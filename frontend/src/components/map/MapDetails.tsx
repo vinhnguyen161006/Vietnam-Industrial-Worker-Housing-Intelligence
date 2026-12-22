@@ -115,7 +115,7 @@ function CommuneDetails({ code, picked, onPick }: { code: string; picked: string
       <div role="tabpanel">
         {tab === 'overview' && (
           <dl>
-            <Row label="Dân số">{item.population === null ? '—' : `≈${formatInteger(item.population)}`}</Row>
+            <Row label="Dân số">{item.population === null ? '—' : formatInteger(item.population)}</Row>
             <Row label="Diện tích">{formatArea(item.area_km2)}</Row>
             <Row label="Mật độ">{item.density === null ? '—' : `≈${formatInteger(item.density)} người/km²`}</Row>
             <Row label="Điểm quan tâm">{formatInteger(item.poi_total)}</Row>
@@ -126,10 +126,10 @@ function CommuneDetails({ code, picked, onPick }: { code: string; picked: string
         )}
         {tab === 'population' && (
           <dl>
-            <Row label="Dân số">{item.population === null ? '—' : `≈${formatInteger(item.population)}`}</Row>
+            <Row label="Dân số">{item.population === null ? '—' : formatInteger(item.population)}</Row>
             <Row label="Năm">{item.population_year ?? '—'}</Row>
             <Row label="Mật độ">{item.density === null ? '—' : `≈${formatInteger(item.density)} người/km²`}</Row>
-            <Row label="Nguồn">WorldPop, ước tính từ lưới dân số</Row>
+            <Row label="Nguồn">Bộ Nội vụ, Công văn 2896/BNV-CQĐP (quy mô dân số 31/12/2024)</Row>
           </dl>
         )}
         {tab === 'poi' && <CountList counts={item.poi_counts} labels={POI_GROUP_LABELS} />}

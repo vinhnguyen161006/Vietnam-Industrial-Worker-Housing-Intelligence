@@ -14,6 +14,8 @@ Task 19 (supersedes the tabs, the sign-in gate and the scoring described above; 
 
 Task 20 (branch `feature/housing-extension`, created from the uncommitted Task 19 state, uncommitted): the user asked to restore the worker housing model and the old analyses as an extension, and to enlarge the point markers on the map. Restored from checkpoint `049afa6`: migration `0016_housing_extension` (tables `housing_projects`, `rental_prices`, `province_workers`, `road_calibration`, `commune_access`), models, `demand_model`, `demand_service`, `commune_scoring`, `scoring_service`, `route_service`, the endpoints `/demand`, `/score`, `/sensitivity`, `/housing-projects`, `/rental-prices`, `/province-workers`, `/geojson/housing`, `/communes/{code}/breakdown` and `/communes/{code}/nearest-park`, the ETL steps `housing` (also run by `import`) and `roadcal`, and two pages in a sidebar group "Mở rộng": `/extension/housing` and `/extension/scoring`. The map has a housing project layer (`?ext=housing`) and a housing gap fill (`?mode=gap`). The model is a screening tool and every demand figure is an estimate. Point markers on the map are larger (zoom-scaled radius, wider white outline, clusters split from zoom 13).
 
+Task 21 (branch `feature/commune-population-cv2896`, uncommitted): commune population is now the 95 figures of the Ministry of Home Affairs letter 2896/BNV-CQĐP (level B, 31/12/2024, sum 4,491,408), file `data/raw/commune_population/commune_population_cv2896.csv`, merged over WorldPop by `merge_commune_population`. WorldPop stays in `communes.population_worldpop` (migration `0017`) as a level C reference; per unit it deviates 15.8% at the median. Commune population figures no longer carry "≈"; density and buffer population still do.
+
 Build the Basic MVP first and expand only after the foundation is stable. Work one phase at a time, keep the app runnable after every milestone, and do not claim a feature works without testing it.
 
 ## Repository rules
@@ -143,7 +145,7 @@ UI rules, agreed with the user and overriding older wording elsewhere in this fi
 
 Since Task 19 the product is a market research platform for Đồng Nai, not a worker housing screening tool. Task detail and open decisions are in `worklog.md`.
 
-- Coverage: Đồng Nai only: 95 communes and wards of the 2025 structure, commune population and density (WorldPop, level C), 33 parks, 4,040 points of interest, 2,459 companies, 164,287 road segments.
+- Coverage: Đồng Nai only: 95 communes and wards of the 2025 structure, commune population (letter 2896/BNV-CQĐP, level B) and density, 33 parks, 57,722 points of interest (4,040 OpenStreetMap and park points, 53,682 WeMap venues), 2,810 companies (2,459 from the official lists and OpenStreetMap, 351 from the directory), 163,865 road segments.
 - Analysis unit: the commune or ward.
 - Confidence levels: A official at the needed level (boundaries, codes). B published by an authority at an aggregate level (official project lists). C estimated or derived (WorldPop, OpenStreetMap, keyword industry classes). D user assumption or administrator upload.
 - Pipeline layers: Bronze is raw files under `data/raw` plus a `data_sources` row. Silver is cleaned tables (EPSG:4326, valid geometries, 2025 commune codes, confidence level). Statistics and analytics are computed per request. The steps are sub-steps of `python -m app.etl`.

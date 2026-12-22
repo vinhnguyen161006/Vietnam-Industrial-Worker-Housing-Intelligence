@@ -479,3 +479,42 @@ Open
 - [ ] `roadcal` needs `WEMAP_ACCESS_TOKEN` in `backend/.env`, which is empty here; the cached routes and `processed/road_calibration.csv` were reused.
 - [ ] The browser check of the map used a blank basemap, because the WeMap style could not be loaded in the headless test browser.
 
+
+
+## Task 21: commune population from letter 2896/BNV-CQĐP (2026-12-21)
+
+- [x] Checked WorldPop against the letter table: total -4.1%, median deviation 15.8% per unit, communes -13.1%, wards +4.4%.
+- [x] `commune_population_cv2896.csv` (95 rows, level B, 2024), `merge_commune_population`, migration `0017_population_worldpop`, `communes.population_worldpop`, API field `population_worldpop`.
+- [x] Loaded with a targeted script (communes and `data_quality` only; the full `import` was not run to keep the WeMap points of interest and directory companies). Reconciliation 0.05%, pass.
+- [x] UI texts, the map attribution and the "≈" on population figures updated. Docs: `docs/data_sources.md` section 5, `docs/database.md`, `CLAUDE.md`.
+- [x] Tests: backend 350 passed (before the last API test, 17 passed in `test_api_communes.py`); Playwright population, dashboard, compare, datasources, map 30 passed.
+
+Open
+- [ ] The signed PDF of letter 2896/BNV-CQĐP is not reachable; the figures rest on a secondary table. Nhơn Trạch (78,589 here, 156,839 in another column of the same article) needs a check against the original.
+- [ ] A full `python -m app.etl import` must be checked on the WeMap points of interest before it is run again.
+
+## WeMap venues classified by name (2026-12-21)
+
+- [x] First pass added every named venue except person names (57,085) with the search keyword as group when the name had no venue word; a sample showed most of those groups were wrong.
+- [x] `NAME_RULES` now classify by the first matching venue word in the name (ten groups, specific first, regex with word boundaries); venues without a venue word are not added. Result: 30,181 added, total points of interest 34,221. Central communes: Thanh Sơn 71, Phú Lý 60, Tân Lợi 105, Đak Lua 32, Trị An 412.
+- [x] The buffer response draws at most 1,000 points of each kind; the page says so and the spatial spec expects the cap.
+- [x] The map attribution was shortened to "Dân số: Bộ Nội vụ, WorldPop (CC BY 4.0)" because the longer text covered the zoom buttons of the dashboard map.
+- [x] Tests: backend 352 passed; Playwright map, poi, dashboard, compare, spatial, datasources, buttons 54 passed.
+
+Open
+- [ ] Around 27,000 named WeMap venues without a venue word are left out; the central communes stay thin (Đak Lua 32 points for 8,234 people). A source with real categories (school and health lists) would add them.
+
+## Cross-page consistency audit (2026-12-21)
+
+- [x] Compared the overview, population, POI, business, data source, map layer and list endpoints, the GeoJSON counts, per-commune statistics, and the extension demand totals. Population, communes, companies and the extension totals already agreed.
+- [x] Found 4 points of interest and 609 road segments (104 km) with no commune because they sit in slivers between the commune polygons and the province outline: the POI analytics said 34,217 against 34,221 elsewhere, and the overview road length was 104 km above the sum of the communes. `assign_nearest_commune` (100 m) now assigns them; 422 road segments (58 km) farther than 100 m from every commune are dropped (roads 163,865).
+- [x] Stale figures in `CLAUDE.md` and `docs/data_sources.md` section 9 corrected (34,221 points of interest, 2,810 companies, 163,865 roads).
+- [x] New `tests/test_api_consistency.py` (4 tests). Backend 356 passed; Playwright desktop 88 passed, 1 skipped.
+
+## WeMap sweep with 60 keywords loaded (2026-12-21)
+
+- [x] Sweep finished: 27,480 searches, 115,026 venues in `wemap_pois`, 53,682 added to `pois` (total 57,722, 0 without commune). Exact OSM id duplicates skipped; the 50 m rule removed.
+- [x] Backend 356 passed; Playwright map, poi, dashboard, spatial, population, business 37 passed, 1 skipped.
+- [ ] 31,466 circles still saturated at the deepest split (more than 40 results): coverage incomplete in dense areas. Needs deeper splits or smaller radii.
+- [ ] 1 WeMap name longer than 255 characters was cut.
+- [ ] Category of venues without a venue word is still left out; see section 14.

@@ -8,12 +8,13 @@ from app.core.config import get_settings
 from app.database.session import SessionLocal
 from app.etl import companies as company_etl, company_lists, download, geocode, housing, osm_layers, osm_parks, road_calibration, wemap_pois, worldpop
 from app.etl.boundaries import build_boundaries, gis_area_series, write_boundaries
-from app.etl.communes import build_communes, load_commune_population, write_communes
+from app.etl.communes import build_communes, load_commune_population, merge_commune_population, write_communes
 from app.etl.import_data import import_all, keep_province, log_etl_run, purge_unused_sources
 from app.etl.parks import load_parks
 from app.etl.paths import (
     BOUNDARY_OUTPUT_PATH,
     COMMUNE_OUTPUT_PATH,
+    COMMUNE_POPULATION_OFFICIAL_PATH,
     COMMUNE_POPULATION_PATH,
     PARKS_OSM_PATH,
     PARKS_PATH,
@@ -55,7 +56,10 @@ def load_processed() -> tuple[gpd.GeoDataFrame, pd.DataFrame, gpd.GeoDataFrame, 
     check_population(population)
     check_national_total(population)
     check_communes(communes)
-    commune_population = load_commune_population(COMMUNE_POPULATION_PATH, set(communes["commune_code"]))
+    known_codes = set(communes["commune_code"])
+    worldpop = load_commune_population(COMMUNE_POPULATION_PATH, known_codes)
+    official = load_commune_population(COMMUNE_POPULATION_OFFICIAL_PATH, known_codes)
+    commune_population = merge_commune_population(worldpop, official)
     return boundaries, population, communes, commune_population
 
 

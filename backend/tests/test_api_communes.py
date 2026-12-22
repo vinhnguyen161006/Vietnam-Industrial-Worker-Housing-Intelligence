@@ -124,7 +124,7 @@ def test_list_rejects_unknown_sort(client):
     assert response.status_code == 422
 
 
-def test_every_focus_commune_has_worldpop_population(client):
+def test_every_focus_commune_has_population(client):
     response = client.get("/api/v1/communes", params={"province": "75", "page_size": 500})
     items = response.json()["items"]
     assert len(items) > 0
@@ -137,3 +137,11 @@ def test_quality_status_filter(client):
     assert all(item["status"] == "warn" for item in warnings["items"])
     assert warnings["total"] <= everything["total"]
     assert client.get("/api/v1/quality", params={"status": "bogus"}).status_code == 422
+
+
+def test_commune_population_is_official_with_worldpop_kept_beside_it(client):
+    items = client.get("/api/v1/communes", params={"province": "75", "page_size": 500}).json()["items"]
+    assert {item["confidence_level"] for item in items} == {"B"}
+    assert {item["population_year"] for item in items} == {2024}
+    assert sum(item["population"] for item in items) == 4_491_408
+    assert all(item["population_worldpop"] > 0 for item in items)
