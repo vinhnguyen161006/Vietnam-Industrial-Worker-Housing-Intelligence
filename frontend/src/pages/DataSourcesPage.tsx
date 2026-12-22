@@ -11,7 +11,7 @@ import { formatDate, formatInteger, formatPercent } from '../utils/format'
 import { CONFIDENCE_LABELS, DATASET_LABELS, DATASET_NOTES, OPTIONAL_FIELD_LABELS, QUALITY_LABELS } from '../utils/labels'
 
 const LIMITATIONS = [
-  'Dân số xã, phường là ước tính từ lưới WorldPop, chỉ có một năm và không thay thế số liệu thống kê chính thức.',
+  'Dân số xã, phường lấy từ bảng tổng hợp thứ cấp của Công văn 2896/BNV-CQĐP (mốc 31/12/2024, gồm thường trú và tạm trú), chưa đối chiếu với bản gốc có chữ ký; ước tính WorldPop lệch trung vị khoảng 16% theo từng xã nên không dùng làm số chính.',
   'Danh sách doanh nghiệp chính thức không có địa chỉ và mã số thuế; phần lớn điểm đặt tại vị trí khu công nghiệp.',
   'Điểm quan tâm và đường lấy từ OpenStreetMap nên mức đầy đủ khác nhau giữa các khu vực.',
   'Phân loại ngành doanh nghiệp theo từ khóa trong mô tả dự án, có thể chưa chính xác (mức tin cậy C).',
@@ -20,7 +20,7 @@ const LIMITATIONS = [
 
 const METHODS = [
   'Ranh giới: bộ dữ liệu ranh giới hành chính giấy phép MIT, ghim theo một phiên bản cố định.',
-  'Dân số: cộng giá trị lưới WorldPop R2025A trong ranh giới từng xã, phường.',
+  'Dân số: nhập bảng 95 xã, phường của Công văn 2896/BNV-CQĐP; tổng 4.491.408 khớp Nghị quyết 202/2025/QH15. WorldPop R2025A được cộng theo ranh giới để đối chiếu.',
   'Điểm quan tâm, đường, doanh nghiệp gắn thẻ: trích từ tệp OpenStreetMap Việt Nam của Geofabrik, cắt theo ranh giới tỉnh.',
   'Khu công nghiệp và doanh nghiệp trong khu: danh sách của Ban quản lý các khu công nghiệp, nhập từ bảng chính thức.',
 ]

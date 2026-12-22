@@ -159,6 +159,7 @@ function BufferTool() {
             <div className="rounded-lg bg-ink-50 p-3 text-xs text-ink-600">
               <p className="font-medium text-ink-800">Phương pháp và giới hạn</p>
               <p>Tâm: {result.center.lat.toFixed(5)}, {result.center.lng.toFixed(5)}. Bán kính {result.radius_km} km, tính theo khoảng cách đường thẳng.</p>
+              <p>Bản đồ chỉ vẽ tối đa 1.000 điểm quan tâm và 1.000 doanh nghiệp gần tâm nhất; các số liệu và bảng vẫn tính đủ tất cả.</p>
               <p>Dân số phân bổ theo diện tích: giả định người dân phân bố đều trong từng xã, phường nên chỉ là ước tính (≈).</p>
             </div>
           </section>

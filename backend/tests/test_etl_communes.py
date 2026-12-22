@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
-from app.etl.communes import POPULATION_COLUMNS, load_commune_population, ward_records
+from app.etl.communes import POPULATION_COLUMNS, load_commune_population, merge_commune_population, ward_records
 from app.etl.quality import build_quality_checks
 from app.etl.validation import EXPECTED_COMMUNE_COUNTS, ValidationError, check_unique_codes
 
@@ -102,3 +102,19 @@ def test_population_file_with_invalid_confidence_is_rejected(tmp_path):
     path.write_text(",".join(POPULATION_COLUMNS) + "\n" + row + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="confidence_level"):
         load_commune_population(path, {"24000"})
+
+
+def test_merge_keeps_official_population_and_the_worldpop_estimate():
+    worldpop = pd.DataFrame({"commune_code": ["1", "2", "3"], "population": [100, 200, 300], "confidence_level": ["C"] * 3})
+    official = pd.DataFrame({"commune_code": ["1", "2"], "population": [150, 180], "confidence_level": ["B"] * 2})
+    merged = merge_commune_population(worldpop, official).set_index("commune_code")
+    assert merged.loc["1", ["population", "population_worldpop", "confidence_level"]].tolist() == [150, 100, "B"]
+    assert merged.loc["2", "population"] == 180
+    assert merged.loc["3", ["population", "population_worldpop", "confidence_level"]].tolist() == [300, 300, "C"]
+
+
+def test_merge_without_official_rows_keeps_worldpop_only():
+    worldpop = pd.DataFrame({"commune_code": ["1"], "population": [100]})
+    merged = merge_commune_population(worldpop, pd.DataFrame(columns=POPULATION_COLUMNS))
+    assert merged["population"].tolist() == [100]
+    assert merged["population_worldpop"].tolist() == [100]
