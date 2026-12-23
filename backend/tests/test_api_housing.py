@@ -10,8 +10,8 @@ def fixture_rows(database_engine):
         source_id = connection.execute(
             text(
                 "INSERT INTO data_sources (source_name, publisher, source_url, data_description, statistical_year, "
-                "administrative_version, collection_date, license, file_format, data_status, confidence_level) "
-                "VALUES (:name, 'test', 'https://example.test', 'fixture', 2025, '2025-07-01', CURRENT_DATE, NULL, 'CSV', 'derived', 'B') "
+                "administrative_version, collection_date, license, file_format, data_status) "
+                "VALUES (:name, 'test', 'https://example.test', 'fixture', 2025, '2025-07-01', CURRENT_DATE, NULL, 'CSV', 'derived') "
                 "RETURNING id"
             ),
             {"name": TEST_SOURCE},
@@ -19,22 +19,22 @@ def fixture_rows(database_engine):
         point = "(SELECT ST_PointOnSurface(geometry) FROM provinces WHERE province_code = '75')"
         connection.execute(
             text(
-                "INSERT INTO housing_projects (project_code, province_code, name, units, status, rent_vnd_month, location, source_id, confidence_level) "
-                f"VALUES ('TEST-H1', '75', 'Test Housing', 400, 'operating', 1500000, {point}, :source, 'B')"
+                "INSERT INTO housing_projects (project_code, province_code, name, units, status, rent_vnd_month, location, source_id) "
+                f"VALUES ('TEST-H1', '75', 'Test Housing', 400, 'operating', 1500000, {point}, :source)"
             ),
             {"source": source_id},
         )
         connection.execute(
             text(
-                "INSERT INTO rental_prices (province_code, unit_type, min_vnd, max_vnd, effective_date, source_id, confidence_level) "
-                "VALUES ('75', 'test_lodging', 1000000, 2000000, '2024-06-01', :source, 'B')"
+                "INSERT INTO rental_prices (province_code, unit_type, min_vnd, max_vnd, effective_date, source_id) "
+                "VALUES ('75', 'test_lodging', 1000000, 2000000, '2024-06-01', :source)"
             ),
             {"source": source_id},
         )
         connection.execute(
             text(
-                "INSERT INTO province_workers (province_code, year, workers, out_of_province_share, source_id, confidence_level) "
-                "VALUES ('75', 2024, 100000, 0.5, :source, 'B')"
+                "INSERT INTO province_workers (province_code, year, workers, out_of_province_share, source_id) "
+                "VALUES ('75', 2024, 100000, 0.5, :source)"
             ),
             {"source": source_id},
         )

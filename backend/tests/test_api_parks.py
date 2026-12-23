@@ -10,8 +10,8 @@ def fixture_rows(database_engine):
         source_id = connection.execute(
             text(
                 "INSERT INTO data_sources (source_name, publisher, source_url, data_description, statistical_year, "
-                "administrative_version, collection_date, license, file_format, data_status, confidence_level) "
-                "VALUES (:name, 'test', 'https://example.test', 'fixture', 2025, '2025-07-01', CURRENT_DATE, NULL, 'CSV', 'derived', 'B') "
+                "administrative_version, collection_date, license, file_format, data_status) "
+                "VALUES (:name, 'test', 'https://example.test', 'fixture', 2025, '2025-07-01', CURRENT_DATE, NULL, 'CSV', 'derived') "
                 "RETURNING id"
             ),
             {"name": TEST_SOURCE},
@@ -19,9 +19,9 @@ def fixture_rows(database_engine):
         point = "(SELECT ST_PointOnSurface(geometry) FROM provinces WHERE province_code = '75')"
         connection.execute(
             text(
-                "INSERT INTO industrial_parks (park_code, province_code, name, status, area_ha, occupancy, location, source_id, confidence_level) "
-                f"VALUES ('TEST-P1', '75', 'Test Park', 'operating', 250.5, 0.8, {point}, :source, 'B'), "
-                f"('TEST-P2', '75', 'Planned Test Park', 'planned', 100, NULL, {point}, :source, 'C')"
+                "INSERT INTO industrial_parks (park_code, province_code, name, status, area_ha, occupancy, location, source_id) "
+                f"VALUES ('TEST-P1', '75', 'Test Park', 'operating', 250.5, 0.8, {point}, :source), "
+                f"('TEST-P2', '75', 'Planned Test Park', 'planned', 100, NULL, {point}, :source)"
             ),
             {"source": source_id},
         )
@@ -31,12 +31,11 @@ def fixture_rows(database_engine):
         connection.execute(text("DELETE FROM data_sources WHERE id = :s"), {"s": source_id})
 
 
-def test_list_parks_by_province_carries_source_and_confidence(client):
+def test_list_parks_by_province_carries_source(client):
     body = client.get("/api/v1/parks", params={"province": "75"}).json()
     park = next(item for item in body["items"] if item["park_code"] == "TEST-P1")
     assert park["area_ha"] == 250.5
     assert park["occupancy"] == 0.8
-    assert park["confidence_level"] == "B"
     assert park["source"]["source_name"] == TEST_SOURCE
     assert -90 <= park["latitude"] <= 90 and -180 <= park["longitude"] <= 180
 
@@ -65,7 +64,6 @@ def test_park_geojson_features_are_points_with_properties(client):
     assert response.headers["cache-control"] == "public, max-age=3600"
     feature = next(f for f in response.json()["features"] if f["properties"]["park_code"] == "TEST-P1")
     assert feature["geometry"]["type"] == "Point"
-    assert feature["properties"]["confidence_level"] == "B"
 
 
 def test_geojson_requires_a_known_province(client):

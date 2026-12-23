@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { HeatMatrix, MultiRadar } from '../components/charts/AnalyticsCharts'
 import ChartFrame from '../components/charts/ChartFrame'
 import GroupedBars from '../components/charts/GroupedBars'
 import PageHeader from '../components/common/PageHeader'
@@ -37,6 +38,15 @@ const INDICATORS: Indicator[] = [
   { key: 'companies_1000', label: 'Doanh nghiệp/1.000 dân', read: (item) => item.companies_per_1000_people, show: (item) => formatDecimal(item.companies_per_1000_people) },
   { key: 'parks', label: 'Khu công nghiệp', read: (item) => item.parks, show: (item) => formatInteger(item.parks) },
   { key: 'road', label: 'Chiều dài đường (km)', read: (item) => item.road_km_total, show: (item) => formatDecimal(item.road_km_total) },
+]
+
+const RADAR_AXES: { label: string; read: (item: CommuneStats) => number | null }[] = [
+  { label: 'Dân số', read: (item) => item.population },
+  { label: 'Mật độ', read: (item) => item.density },
+  { label: 'Điểm quan tâm', read: (item) => item.poi_total },
+  { label: 'Doanh nghiệp', read: (item) => item.company_total },
+  { label: 'Đường (km)', read: (item) => item.road_km_total },
+  { label: 'Khu công nghiệp', read: (item) => item.parks },
 ]
 
 export default function ComparePage() {
@@ -77,6 +87,9 @@ export default function ComparePage() {
     ]
     const poiCodes = POI_GROUPS.filter((code) => items.some((item) => (item.poi_counts[code] ?? 0) > 0))
     const industryCodes = INDUSTRIES.filter((code) => items.some((item) => (item.company_counts[code] ?? 0) > 0))
+    const radarAxes = RADAR_AXES.filter((axis) => items.some((item) => (axis.read(item) ?? 0) > 0))
+    const radarMax = radarAxes.map((axis) => Math.max(...items.map((item) => axis.read(item) ?? 0)))
+    const radarValues = items.map((item) => radarAxes.map((axis, index) => (radarMax[index] > 0 ? ((axis.read(item) ?? 0) / radarMax[index]) * 100 : 0)))
     return (
       <>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -116,9 +129,17 @@ export default function ComparePage() {
             <CommuneValueMap colors={colors} highlighted={codes} compact height="h-72" showLegend={false} />
           </section>
         </div>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <ChartFrame title="Hồ sơ chỉ tiêu" subtitle="Mỗi chỉ tiêu tính theo % giá trị cao nhất trong các xã, phường đã chọn" columns={['Chỉ tiêu', ...categories]} rows={radarAxes.map((axis, index) => [axis.label, ...items.map((_, itemIndex) => `${formatInteger(radarValues[itemIndex][index])}%`)])}>
+            <MultiRadar ariaLabel="Radar so sánh đa chỉ số" indicators={radarAxes.map((axis) => axis.label)} series={items.map((item, index) => ({ name: item.commune_name, color: PALETTE[index], values: radarValues[index] }))} />
+          </ChartFrame>
+          <ChartFrame title="Heatmap chỉ tiêu theo xã, phường" subtitle="% so với giá trị cao nhất trong các xã, phường đã chọn" columns={['Xã, phường', ...radarAxes.map((axis) => axis.label)]} rows={items.map((item, index) => [item.commune_name, ...radarValues[index].map((value) => `${formatInteger(value)}%`)])}>
+            <HeatMatrix ariaLabel="Heatmap so sánh chỉ tiêu" rows={categories} columns={radarAxes.map((axis) => axis.label)} values={radarValues} formatValue={(value) => `${formatInteger(value)}%`} />
+          </ChartFrame>
+        </div>
         <section aria-label="Nhận xét" className="mt-4 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
           <h2 className="mb-2 text-base font-semibold text-ink-900">Nhận xét</h2>
-          {result.data.insights.length === 0 ? <p className="text-sm text-ink-500">Các xã, phường được chọn chưa có chỉ tiêu nào khác biệt rõ.</p> : (
+          {result.data.insights.length === 0 ? <p className="text-sm text-ink-500">Các xã, phường đã chọn không khác biệt rõ ở chỉ tiêu nào.</p> : (
             <ul className="flex flex-col gap-1.5 text-sm text-ink-800">
               {result.data.insights.map((insight) => (
                 <li key={insight.key}>{insightText(insight)}</li>
@@ -132,7 +153,7 @@ export default function ComparePage() {
 
   return (
     <div>
-      <PageHeader title="So sánh khu vực" subtitle="Đặt cạnh nhau từ 2 đến 4 xã, phường của Đồng Nai" />
+      <PageHeader title="So sánh khu vực" subtitle="So sánh 2 đến 4 xã, phường Đồng Nai" />
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-ink-100 bg-white p-3 shadow-card">
         <label className="flex min-w-48 flex-col gap-1 text-xs font-medium text-ink-600">
           Thêm xã, phường

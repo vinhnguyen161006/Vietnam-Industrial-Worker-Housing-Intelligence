@@ -14,7 +14,7 @@ export function insightText(insight: Insight): string {
     case 'top_industry':
       return `Ngành có nhiều doanh nghiệp nhất là ${(INDUSTRY_LABELS[insight.group ?? ''] ?? '').toLowerCase()}: ${formatInteger(insight.value)}`
     case 'highest_population':
-      return `${place} có dân số cao nhất: ≈${formatInteger(insight.value)} người`
+      return `${place} có dân số cao nhất: ${formatInteger(insight.value)} người`
     case 'most_pois':
       return `${place} có nhiều điểm quan tâm nhất: ${formatInteger(insight.value)}`
     case 'highest_companies_per_1000':

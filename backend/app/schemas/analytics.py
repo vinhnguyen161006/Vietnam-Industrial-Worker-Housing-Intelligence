@@ -98,7 +98,6 @@ class UnitTypeTotal(BaseModel):
 class PopulationAnalytics(BaseModel):
     year: int | None
     years: list[int]
-    confidence_level: str | None
     total_population: int
     average_density: float | None
     units: int
@@ -140,7 +139,7 @@ class BusinessAnalytics(BaseModel):
 
 
 class CompareRequest(BaseModel):
-    communes: list[str] = Field(min_length=2, max_length=4)
+    communes: list[str] = Field(min_length=2, max_length=5)
 
 
 class CompareResponse(BaseModel):

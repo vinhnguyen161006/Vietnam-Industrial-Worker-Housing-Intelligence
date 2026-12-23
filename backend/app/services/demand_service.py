@@ -71,17 +71,16 @@ def resolve_share(own: ProvinceWorker | None, override: float | None) -> tuple[f
 
 def assumptions_for(parameters: DemandParameters, share: float | None, share_origin: str | None) -> list[Assumption]:
     items = [
-        Assumption(name="rent_share", label="Share of out-of-province workers who rent (r)", value=parameters.rent_share, unit="share", level="D", origin="user assumption"),
-        Assumption(name="threshold_km", label="Distance threshold (T)", value=parameters.threshold_km, unit="km", level="D", origin="user assumption"),
+        Assumption(name="rent_share", label="Share of out-of-province workers who rent (r)", value=parameters.rent_share, unit="share", origin="user assumption"),
+        Assumption(name="threshold_km", label="Distance threshold (T)", value=parameters.threshold_km, unit="km", origin="user assumption"),
         Assumption(
             name="tortuosity",
             label="Road tortuosity factor (k)",
             value=float(parameters.tortuosity or DEFAULT_TORTUOSITY),
             unit="factor",
-            level="C" if parameters.tortuosity_origin == MEASURED_ORIGIN else "D",
             origin=parameters.tortuosity_origin or DEFAULT_ORIGIN,
         ),
-        Assumption(name="persons_per_unit", label="Persons per housing unit", value=parameters.persons_per_unit, unit="persons", level="D", origin="user assumption"),
+        Assumption(name="persons_per_unit", label="Persons per housing unit", value=parameters.persons_per_unit, unit="persons", origin="user assumption"),
     ]
     if share is not None:
         items.append(
@@ -90,7 +89,6 @@ def assumptions_for(parameters: DemandParameters, share: float | None, share_ori
                 label="Share of workers from outside the province (m)",
                 value=share,
                 unit="share",
-                level="B" if share_origin == "province source" else "D",
                 origin=share_origin or "",
             )
         )
@@ -104,7 +102,6 @@ def empty_response(province: str, message: str, parameters: DemandParameters) ->
         message=message,
         workers_total=None,
         workers_year=None,
-        workers_level=None,
         workers_source=None,
         share_origin=None,
         assumptions=assumptions_for(parameters, None, None),
@@ -122,7 +119,6 @@ def empty_response(province: str, message: str, parameters: DemandParameters) ->
 class ScenarioInputs:
     parks: list[IndustrialPark]
     workers_total: float
-    workers_level: str
     workers_year: int | None
     workers_source_id: int | None
     share: float
@@ -162,7 +158,6 @@ def load_scenario_inputs(db: Session, province: str, parameters: DemandParameter
     return ScenarioInputs(
         parks=list(parks),
         workers_total=workers_total,
-        workers_level=own.confidence_level if from_own else "D",
         workers_year=own.year if from_own else None,
         workers_source_id=own.source_id if from_own else None,
         share=share,
@@ -204,7 +199,6 @@ def compute_demand(db: Session, province: str, parameters: DemandParameters) -> 
         message=None,
         workers_total=workers_total,
         workers_year=loaded.workers_year,
-        workers_level=loaded.workers_level,
         workers_source=SourceRef.model_validate(source) if source else None,
         share_origin=share_origin,
         assumptions=assumptions_for(parameters, share, share_origin),
@@ -221,7 +215,6 @@ def compute_demand(db: Session, province: str, parameters: DemandParameters) -> 
                 gap=item.gap,
                 allocated=item.allocated,
                 unallocated=item.unallocated,
-                workers_level="C",
             )
             for item in result.parks
         ],

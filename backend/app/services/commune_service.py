@@ -26,7 +26,6 @@ def to_summary(commune: Commune) -> CommuneSummary:
         population=population,
         population_year=commune.population_year,
         population_density=population / area if population is not None else None,
-        confidence_level=commune.confidence_level,
         population_status="loaded" if population is not None else "no data",
         population_worldpop=commune.population_worldpop,
     )

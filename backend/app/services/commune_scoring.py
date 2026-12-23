@@ -1,18 +1,16 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 
-CRITERIA = ["allocated_gap", "access", "labour_pool", "rent", "competition", "confidence"]
+CRITERIA = ["allocated_gap", "access", "labour_pool", "rent", "competition"]
 LOWER_IS_BETTER = {"competition"}
 DEFAULT_WEIGHTS = {
-    "allocated_gap": 0.30,
-    "access": 0.15,
-    "labour_pool": 0.20,
-    "rent": 0.10,
-    "competition": 0.15,
-    "confidence": 0.10,
+    "allocated_gap": 0.33,
+    "access": 0.17,
+    "labour_pool": 0.22,
+    "rent": 0.11,
+    "competition": 0.17,
 }
-LEVEL_VALUE = {"A": 1.0, "B": 0.75, "C": 0.5, "D": 0.25}
 LOWER_PERCENTILE = 5
 UPPER_PERCENTILE = 95
 NEUTRAL_SCORE = 50.0
@@ -23,7 +21,6 @@ SENSITIVITY_STEP = 0.10
 class CommuneInput:
     commune_code: str
     raw: dict[str, float | None]
-    levels: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -41,7 +38,6 @@ class CriterionResult:
 class CommuneScore:
     commune_code: str
     score: float
-    confidence: float
     rank: int
     criteria: list[CriterionResult]
 
@@ -59,12 +55,6 @@ def normalise_weights(weights: dict[str, float]) -> dict[str, float]:
     return {name: value / total for name, value in merged.items()}
 
 
-def confidence_value(levels: list[str]) -> float:
-    if not levels:
-        return LEVEL_VALUE["D"]
-    return sum(LEVEL_VALUE[level] for level in levels) / len(levels)
-
-
 def scaling_bounds(values: list[float]) -> tuple[float, float]:
     low, high = np.percentile(values, [LOWER_PERCENTILE, UPPER_PERCENTILE])
     return float(low), float(high)
@@ -79,10 +69,7 @@ def scale(value: float, low: float, high: float, lower_is_better: bool) -> tuple
 
 def score_communes(inputs: list[CommuneInput], weights: dict[str, float]) -> list[CommuneScore]:
     normalised = normalise_weights(weights)
-    prepared = [
-        CommuneInput(item.commune_code, {**item.raw, "confidence": confidence_value(item.levels)}, item.levels)
-        for item in inputs
-    ]
+    prepared = inputs
     bounds = {}
     for criterion in CRITERIA:
         values = [item.raw[criterion] for item in prepared if item.raw.get(criterion) is not None]
@@ -104,7 +91,7 @@ def score_communes(inputs: list[CommuneInput], weights: dict[str, float]) -> lis
             contribution = weight * scaled
             total += contribution
             results.append(CriterionResult(criterion, raw, scaled, weight, contribution, no_spread, False))
-        scores.append(CommuneScore(item.commune_code, total if weight_total > 0 else 0.0, item.raw["confidence"], 0, results))
+        scores.append(CommuneScore(item.commune_code, total if weight_total > 0 else 0.0, 0, results))
     ordered = sorted(scores, key=lambda entry: (-entry.score, entry.commune_code))
     for position, entry in enumerate(ordered, 1):
         entry.rank = position

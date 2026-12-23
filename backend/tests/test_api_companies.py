@@ -12,8 +12,8 @@ def fixture_rows(database_engine):
         source_id = connection.execute(
             text(
                 "INSERT INTO data_sources (source_name, publisher, source_url, data_description, statistical_year, "
-                "administrative_version, collection_date, license, file_format, data_status, confidence_level) "
-                "VALUES (:name, 'test', 'https://example.test', 'fixture', 2025, '2025-07-01', CURRENT_DATE, NULL, 'CSV', 'derived', 'B') "
+                "administrative_version, collection_date, license, file_format, data_status) "
+                "VALUES (:name, 'test', 'https://example.test', 'fixture', 2025, '2025-07-01', CURRENT_DATE, NULL, 'CSV', 'derived') "
                 "RETURNING id"
             ),
             {"name": TEST_SOURCE},
@@ -21,8 +21,8 @@ def fixture_rows(database_engine):
         for name, park in (("Test Company One", "TEST-PARK"), ("Test Company Two", None)):
             connection.execute(
                 text(
-                    "INSERT INTO companies (name, industry, park_code, origin, location_precision, geometry, source_url, access_date, source_id, confidence_level) "
-                    f"VALUES (:name, 'Test', :park, 'manual', 'exact', {POINT}, 'https://example.test', CURRENT_DATE, :source, 'B')"
+                    "INSERT INTO companies (name, industry, park_code, origin, location_precision, geometry, source_url, access_date, source_id) "
+                    f"VALUES (:name, 'Test', :park, 'manual', 'exact', {POINT}, 'https://example.test', CURRENT_DATE, :source)"
                 ),
                 {"name": name, "park": park, "source": source_id},
             )

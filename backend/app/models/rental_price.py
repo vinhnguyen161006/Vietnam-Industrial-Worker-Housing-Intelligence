@@ -11,7 +11,6 @@ class RentalPrice(Base):
     __table_args__ = (
         UniqueConstraint("province_code", "unit_type", "effective_date", "source_id", name="uq_rental_prices_key"),
         CheckConstraint("min_vnd > 0 AND max_vnd >= min_vnd", name="ck_rental_prices_range"),
-        CheckConstraint("confidence_level IN ('A', 'B', 'C', 'D')", name="ck_rental_prices_confidence_level"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -21,4 +20,3 @@ class RentalPrice(Base):
     max_vnd: Mapped[int] = mapped_column(BigInteger)
     effective_date: Mapped[date] = mapped_column(Date)
     source_id: Mapped[int] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
-    confidence_level: Mapped[str] = mapped_column(String(1))

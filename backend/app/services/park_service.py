@@ -49,7 +49,6 @@ def park_item(park: IndustrialPark, lat: float, lng: float, sources: dict[int, S
         latitude=lat,
         longitude=lng,
         notes=park.notes,
-        confidence_level=park.confidence_level,
         source=sources[park.source_id],
     )
 

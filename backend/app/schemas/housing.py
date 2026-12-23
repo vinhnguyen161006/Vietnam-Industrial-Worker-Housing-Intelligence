@@ -16,7 +16,6 @@ class HousingProjectItem(BaseModel):
     latitude: float
     longitude: float
     notes: str | None
-    confidence_level: str
     source: SourceRef
 
 
@@ -26,7 +25,6 @@ class RentalPriceItem(BaseModel):
     min_vnd: int
     max_vnd: int
     effective_date: date
-    confidence_level: str
     source: SourceRef
 
 
@@ -35,5 +33,4 @@ class ProvinceWorkerItem(BaseModel):
     year: int
     workers: int
     out_of_province_share: float | None
-    confidence_level: str
     source: SourceRef

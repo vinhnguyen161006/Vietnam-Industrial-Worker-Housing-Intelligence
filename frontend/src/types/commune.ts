@@ -11,7 +11,6 @@ export interface CommuneSummary {
   population: number | null
   population_year: number | null
   population_density: number | null
-  confidence_level: 'A' | 'B' | 'C' | 'D' | null
   population_status: 'loaded' | 'no data'
   population_worldpop: number | null
 }

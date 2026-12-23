@@ -24,7 +24,6 @@ Every dataset row points to a source. Unique on `(source_name, statistical_year)
 | collection_date | date | Date the data was downloaded |
 | data_status | varchar(16) | CHECK in `official`, `derived`, `mock`. The `mock` value stays allowed by the constraint but no step writes it any more |
 | notes | text | Nullable |
-| confidence_level | varchar(1) | Nullable. CHECK in `A`, `B`, `C`, `D` (see Confidence levels) |
 
 ### provinces
 
@@ -73,12 +72,11 @@ One row per commune or ward of the 2025 structure. Only the 95 communes and ward
 | administrative_version | varchar(16) | `2025-07-01` |
 | geometry | geometry(MultiPolygon, 4326) | GiST index `idx_communes_geometry` |
 | gis_area_km2 | numeric(12,2) | Area of the boundary polygon, not a statistical area |
-| population | bigint | Nullable. Letter 2896/BNV-CQĐP population scale at 31/12/2024 (level B). CHECK > 0 when set |
+| population | bigint | Nullable. Letter 2896/BNV-CQĐP population scale at 31/12/2024. CHECK > 0 when set |
 | population_year | integer | Reference year of `population` (2024 for the letter 2896/BNV-CQĐP figures) |
-| population_worldpop | bigint | Nullable. WorldPop R2025A estimate kept beside `population` (level C) |
+| population_worldpop | bigint | Nullable. WorldPop R2025A estimate kept beside `population` |
 | population_source_id | integer FK | references `data_sources.id`, ON DELETE RESTRICT, nullable |
 | geometry_source_id | integer FK | references `data_sources.id`, ON DELETE RESTRICT |
-| confidence_level | varchar(1) | Level of `population`. CHECK in `A`, `B`, `C`, `D`. Nullable |
 | created_at, updated_at | timestamptz | |
 
 Population density for a commune is `population / gis_area_km2`, computed when read. Commune population is never summed into `population_statistics`.
@@ -111,12 +109,11 @@ Results of the import checks. One row per `(check_name, scope)`, overwritten on 
 | name | varchar | |
 | status | varchar | CHECK in `operating`, `planned` |
 | area_ha | numeric | CHECK above 0 |
-| occupancy | numeric | Nullable, CHECK 0 to 1. Missing means 1 in the model, labelled level D |
+| occupancy | numeric | Nullable, CHECK 0 to 1. Missing means 1 in the model, labelled |
 | location | geometry(Point, 4326) | NOT NULL, GiST index |
 | boundary | geometry(MultiPolygon, 4326) | Nullable, not filled yet |
 | notes | text | Per-row caveats |
 | source_id | integer FK | references `data_sources.id` |
-| confidence_level | varchar(1) | CHECK in `A` to `D` |
 
 ### etl_runs
 
@@ -124,7 +121,7 @@ One row per ETL step and run: `step` (`roads`, `pois`, `companies`, `upload` and
 
 ### roads (migration `0008_roads`)
 
-OpenStreetMap highways inside Đồng Nai, one LineString per row. `osm_id` (bigint), `name` (nullable), `highway`, `ref` (nullable), `road_class` CHECK in `national`, `provincial`, `inter_commune`, `local`, `alley` (rules in `docs/data_sources.md`), `commune_code` (nullable, commune that contains the line midpoint), `length_m`, `geometry` LineString 4326 (GiST), `source_id`, `confidence_level` (C). Served as vector tiles at `/tiles/roads/{z}/{x}/{y}.pbf`.
+OpenStreetMap highways inside Đồng Nai, one LineString per row. `osm_id` (bigint), `name` (nullable), `highway`, `ref` (nullable), `road_class` CHECK in `national`, `provincial`, `inter_commune`, `local`, `alley` (rules in `docs/data_sources.md`), `commune_code` (nullable, commune that contains the line midpoint), `length_m`, `geometry` LineString 4326 (GiST), `source_id` (C). Served as vector tiles at `/tiles/roads/{z}/{x}/{y}.pbf`.
 
 ### poi_categories and industry_categories (migration `0012_categories`)
 
@@ -132,11 +129,11 @@ Lookup tables filled by `import` from `backend/app/taxonomy.py`: `code` (primary
 
 ### pois (migrations `0009_pois`, `0012_categories`)
 
-Points of interest inside Đồng Nai. `osm_type` CHECK in `node`, `way`, `relation` and `osm_id` (nullable: an industrial park point has none), `name` (nullable), `category` (foreign key to `poi_categories`), `subtype`, `park_code` (nullable foreign key to `industrial_parks`, ON DELETE SET NULL), `commune_code` (nullable), `geometry` Point 4326 (GiST), `source_id`, `confidence_level` (C), and the audit columns `verified_at`, `verified_by`, `edited_at`. Unique on `(osm_type, osm_id)`. Industrial parks are also stored here as `industrial` points.
+Points of interest inside Đồng Nai. `osm_type` CHECK in `node`, `way`, `relation` and `osm_id` (nullable: an industrial park point has none), `name` (nullable), `category` (foreign key to `poi_categories`), `subtype`, `park_code` (nullable foreign key to `industrial_parks`, ON DELETE SET NULL), `commune_code` (nullable), `geometry` Point 4326 (GiST), `source_id` (C), and the audit columns `verified_at`, `verified_by`, `edited_at`. Unique on `(osm_type, osm_id)`. Industrial parks are also stored here as `industrial` points.
 
 ### companies (migration `0010_companies`)
 
-Companies with coordinates. `name`, `industry` (free text) and `address` (nullable), `industry_code` (foreign key to `industry_categories`, default `unknown`, keyword class), `location_type` CHECK in `headquarters`, `operating_site`, `unknown`, `tax_code` (nullable, empty for every current source), the audit columns `verified_at`, `verified_by`, `edited_at`, `park_code` (nullable), `commune_code` (nullable), `origin` CHECK in `manual`, `osm`, `admin`, `osm_type` and `osm_id` (nullable), `location_precision` CHECK in `exact`, `address`, `park`, `geometry` Point 4326 (GiST), `source_url`, `access_date`, `source_id`, `confidence_level`. A manual row wins over an OpenStreetMap row with the same folded name within 300 m. A later import replaces only rows with `origin` `manual` or `osm` and `edited_at` null, so administrator edits and uploads survive.
+Companies with coordinates. `name`, `industry` (free text) and `address` (nullable), `industry_code` (foreign key to `industry_categories`, default `unknown`, keyword class), `location_type` CHECK in `headquarters`, `operating_site`, `unknown`, `tax_code` (nullable, empty for every current source), the audit columns `verified_at`, `verified_by`, `edited_at`, `park_code` (nullable), `commune_code` (nullable), `origin` CHECK in `manual`, `osm`, `admin`, `osm_type` and `osm_id` (nullable), `location_precision` CHECK in `exact`, `address`, `park`, `geometry` Point 4326 (GiST), `source_url`, `access_date`, `source_id`. A manual row wins over an OpenStreetMap row with the same folded name within 300 m. A later import replaces only rows with `origin` `manual` or `osm` and `edited_at` null, so administrator edits and uploads survive.
 
 ### users (migration `0006_users`)
 
@@ -148,15 +145,15 @@ Migration `0011_drop_housing` removed these tables in Task 19; `0016` recreates 
 
 ### housing_projects
 
-`project_code` (UNIQUE), `province_code` FK, `commune_code` FK (nullable, ON DELETE SET NULL, assigned with `ST_Contains` at import), `name`, `units` (above 0), `status` CHECK in `planned`, `under_construction`, `operating`, `rent_vnd_month` (nullable, above 0), `location` Point 4326 (GiST), `notes`, `source_id`, `confidence_level`.
+`project_code` (UNIQUE), `province_code` FK, `commune_code` FK (nullable, ON DELETE SET NULL, assigned with `ST_Contains` at import), `name`, `units` (above 0), `status` CHECK in `planned`, `under_construction`, `operating`, `rent_vnd_month` (nullable, above 0), `location` Point 4326 (GiST), `notes`, `source_id`.
 
 ### rental_prices
 
-`province_code`, `unit_type`, `min_vnd` (above 0), `max_vnd` (at least `min_vnd`), `effective_date`, `source_id`, `confidence_level`. Unique on `(province_code, unit_type, effective_date, source_id)`.
+`province_code`, `unit_type`, `min_vnd` (above 0), `max_vnd` (at least `min_vnd`), `effective_date`, `source_id`. Unique on `(province_code, unit_type, effective_date, source_id)`.
 
 ### province_workers
 
-`province_code`, `year`, `workers` (above 0), `out_of_province_share` (nullable, 0 to 1), `source_id`, `confidence_level`. Unique on `(province_code, year, source_id)`. A province total without a verified source is never stored here. It is a scenario input in the UI.
+`province_code`, `year`, `workers` (above 0), `out_of_province_share` (nullable, 0 to 1), `source_id`. Unique on `(province_code, year, source_id)`. A province total without a verified source is never stored here. It is a scenario input in the UI.
 
 ### etl_runs
 
@@ -164,15 +161,15 @@ One row per ETL step and run: `step`, `started_at`, `finished_at`, `status` CHEC
 
 ### roads (migration `0008_roads`)
 
-OpenStreetMap highways inside Đồng Nai, one LineString per row. `osm_id` (bigint), `name` (nullable), `highway`, `road_class` CHECK in `major`, `secondary`, `street`, `alley`, `commune_code` (nullable, commune that contains the line midpoint), `length_m`, `geometry` LineString 4326 (GiST), `source_id`, `confidence_level` (C). Served as vector tiles at `/tiles/roads/{z}/{x}/{y}.pbf`.
+OpenStreetMap highways inside Đồng Nai, one LineString per row. `osm_id` (bigint), `name` (nullable), `highway`, `road_class` CHECK in `major`, `secondary`, `street`, `alley`, `commune_code` (nullable, commune that contains the line midpoint), `length_m`, `geometry` LineString 4326 (GiST), `source_id` (C). Served as vector tiles at `/tiles/roads/{z}/{x}/{y}.pbf`.
 
 ### pois (migration `0009_pois`)
 
-OpenStreetMap points of interest inside Đồng Nai. `osm_type` CHECK in `node`, `way`, `relation`, `osm_id`, `name` (nullable), `category` CHECK in `education`, `health`, `finance`, `food`, `shopping`, `accommodation`, `public`, `religion`, `transport`, `leisure`, `subtype`, `commune_code` (nullable), `geometry` Point 4326 (GiST), `source_id`, `confidence_level` (C). Unique on `(osm_type, osm_id)`.
+OpenStreetMap points of interest inside Đồng Nai. `osm_type` CHECK in `node`, `way`, `relation`, `osm_id`, `name` (nullable), `category` CHECK in `education`, `health`, `finance`, `food`, `shopping`, `accommodation`, `public`, `religion`, `transport`, `leisure`, `subtype`, `commune_code` (nullable), `geometry` Point 4326 (GiST), `source_id` (C). Unique on `(osm_type, osm_id)`.
 
 ### companies (migration `0010_companies`)
 
-Companies with coordinates. `name`, `industry` and `address` (nullable), `park_code` (nullable), `commune_code` (nullable), `origin` CHECK in `manual`, `osm`, `osm_type` and `osm_id` (nullable), `location_precision` CHECK in `exact`, `address`, `park`, `geometry` Point 4326 (GiST), `source_url`, `access_date`, `source_id`, `confidence_level`. A manual row wins over an OpenStreetMap row with the same folded name within 300 m.
+Companies with coordinates. `name`, `industry` and `address` (nullable), `park_code` (nullable), `commune_code` (nullable), `origin` CHECK in `manual`, `osm`, `osm_type` and `osm_id` (nullable), `location_precision` CHECK in `exact`, `address`, `park`, `geometry` Point 4326 (GiST), `source_url`, `access_date`, `source_id`. A manual row wins over an OpenStreetMap row with the same folded name within 300 m.
 
 ### users (migration `0006_users`)
 
@@ -180,7 +177,7 @@ Google sign-in accounts: `google_sub` (unique), `email`, `name`, `picture`, `cre
 
 ### road_calibration (migration `0007_road_calibration`)
 
-Median, quartiles and count of road to straight-line ratios per province, from WeMap routes (level C). Only the Đồng Nai row is loaded.
+Median, quartiles and count of road to straight-line ratios per province, from WeMap routes. Only the Đồng Nai row is loaded.
 
 ### Commune scoring and scenarios
 
@@ -210,14 +207,6 @@ Rebuilt by `import` (delete, then insert) for every commune and park of the same
 
 Population, point of interest, company and road statistics, buffers, density and the market gap score are computed from the tables above on every request. Nothing is stored for them. The quality figures of `/datasets/{id}/quality` are also computed live.
 
-### Confidence levels
-
-| Level | Meaning |
-|---|---|
-| A | Official at the level needed (boundaries, codes, province areas) |
-| B | Published by an authority at an aggregate level |
-| C | Estimated by allocation (for example WorldPop sums) |
-| D | User assumption |
 
 ## Relationships
 

@@ -70,7 +70,6 @@ export interface PopulationRow {
 export interface PopulationAnalytics {
   year: number | null
   years: number[]
-  confidence_level: string | null
   total_population: number
   average_density: number | null
   units: number
@@ -110,7 +109,7 @@ export interface CompareResponse {
   insights: Insight[]
 }
 
-export type DatasetId = 'boundaries' | 'roads' | 'pois' | 'population' | 'companies'
+export type DatasetId = 'boundaries' | 'roads' | 'pois' | 'population' | 'companies' | 'parks' | 'housing'
 
 export interface SearchItem {
   type: 'commune' | 'poi' | 'company' | 'road'
@@ -130,7 +129,6 @@ export interface LayerInfo {
 export interface DatasetItem extends LayerInfo {
   sources: string[]
   source_urls: string[]
-  confidence_level: string | null
   coverage: number
   status: 'ready' | 'empty'
 }

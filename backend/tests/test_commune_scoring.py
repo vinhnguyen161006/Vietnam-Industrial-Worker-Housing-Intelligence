@@ -4,7 +4,6 @@ from app.services.commune_scoring import (
     CRITERIA,
     DEFAULT_WEIGHTS,
     CommuneInput,
-    confidence_value,
     normalise_weights,
     scale,
     score_communes,
@@ -26,7 +25,6 @@ def make_inputs(count=20):
                     "rent": 1_000_000.0 + index * 10_000,
                     "competition": float(index * 50),
                 },
-                ["C", "B"],
             )
         )
     return inputs
@@ -34,13 +32,13 @@ def make_inputs(count=20):
 
 def test_default_weights_sum_to_one_and_match_the_plan():
     assert sum(DEFAULT_WEIGHTS.values()) == pytest.approx(1.0)
-    assert DEFAULT_WEIGHTS == {"allocated_gap": 0.30, "access": 0.15, "labour_pool": 0.20, "rent": 0.10, "competition": 0.15, "confidence": 0.10}
+    assert DEFAULT_WEIGHTS == {"allocated_gap": 0.33, "access": 0.17, "labour_pool": 0.22, "rent": 0.11, "competition": 0.17}
 
 
 def test_normalise_weights_rescales_to_one():
     result = normalise_weights({name: 10 for name in CRITERIA})
     assert sum(result.values()) == pytest.approx(1.0)
-    assert all(value == pytest.approx(1 / 6) for value in result.values())
+    assert all(value == pytest.approx(1 / 5) for value in result.values())
 
 
 @pytest.mark.parametrize("weights", [{"allocated_gap": -1}, {name: 0 for name in CRITERIA}, {"unknown": 1}])
@@ -62,11 +60,6 @@ def test_scale_inverts_lower_is_better():
 
 def test_no_spread_scores_neutral_and_is_marked():
     assert scale(7, 3, 3, False) == (50.0, True)
-
-
-def test_confidence_value_averages_level_weights():
-    assert confidence_value(["A", "D"]) == pytest.approx(0.625)
-    assert confidence_value([]) == 0.25
 
 
 def test_higher_inputs_rank_higher_and_competition_is_inverted():
@@ -101,9 +94,9 @@ def test_missing_criterion_renormalises_weights_over_available_ones():
 
 def test_shifted_weights_rescale_others_and_keep_sum():
     shifted = shifted_weights(DEFAULT_WEIGHTS, "allocated_gap", 0.10)
-    assert shifted["allocated_gap"] == pytest.approx(0.40)
+    assert shifted["allocated_gap"] == pytest.approx(0.43)
     assert sum(shifted.values()) == pytest.approx(1.0)
-    assert shifted["access"] == pytest.approx(0.15 * 0.60 / 0.70)
+    assert shifted["access"] == pytest.approx(0.17 * 0.57 / 0.67)
     lowered = shifted_weights(DEFAULT_WEIGHTS, "access", -0.20)
     assert lowered["access"] == 0.0
     assert sum(lowered.values()) == pytest.approx(1.0)

@@ -30,7 +30,6 @@ BOUNDARY_SOURCE = {
     "license": "MIT",
     "file_format": "GeoJSON",
     "data_status": "derived",
-    "confidence_level": "A",
     "notes": "Pinned to commit 8b78ba5118715e1fa81769286724db79346abf52. Repackaged from official sources; verify before publication.",
 }
 
@@ -44,7 +43,6 @@ WARD_SOURCE = {
     "license": "MIT",
     "file_format": "GeoJSON",
     "data_status": "derived",
-    "confidence_level": "A",
     "notes": "Pinned to commit 8b78ba5118715e1fa81769286724db79346abf52. Unit types follow the 2025 structure in the source file.",
 }
 
@@ -58,7 +56,6 @@ POPULATION_SOURCE = {
     "license": None,
     "file_format": "PDF (transcribed to CSV)",
     "data_status": "derived",
-    "confidence_level": "B",
     "notes": "NSO table uses the 63 former provinces; aggregated to 34 units per Resolution 202/2025/QH15. Area is derived from NSO density; area reference date 31/12/2023.",
 }
 
@@ -147,7 +144,6 @@ def commune_rows(communes: gpd.GeoDataFrame, commune_population: pd.DataFrame, w
                 "population_source_id": int(population["population_source_id"]) if has_population else None,
                 "population_worldpop": int(population["population_worldpop"]) if has_population and pd.notna(population["population_worldpop"]) else None,
                 "geometry_source_id": ward_source_id,
-                "confidence_level": population["confidence_level"] if has_population else None,
             }
         )
     return rows
@@ -172,7 +168,6 @@ def upsert_csv_sources(session: Session, table: pd.DataFrame, id_column: str = "
                 "license": first["license"] or None,
                 "file_format": first["file_format"],
                 "data_status": first["data_status"],
-                "confidence_level": first["confidence_level"],
                 "collection_date": date.fromisoformat(first["access_date"]),
                 "notes": first["notes"] or None,
             },
@@ -201,7 +196,6 @@ def upsert_communes(session: Session, communes: gpd.GeoDataFrame, commune_popula
             "population_source_id": statement.excluded.population_source_id,
             "population_worldpop": statement.excluded.population_worldpop,
             "geometry_source_id": statement.excluded.geometry_source_id,
-            "confidence_level": statement.excluded.confidence_level,
             "updated_at": func.now(),
         },
     )
@@ -257,7 +251,6 @@ def upsert_parks(session: Session, parks: pd.DataFrame) -> int:
             "location": point(row),
             "notes": row.row_notes or None,
             "source_id": int(row.source_id),
-            "confidence_level": row.confidence_level,
         }
         for row in frame.itertuples()
     ]
@@ -266,7 +259,7 @@ def upsert_parks(session: Session, parks: pd.DataFrame) -> int:
         IndustrialPark,
         rows,
         {"index_elements": [IndustrialPark.park_code]},
-        ["province_code", "name", "status", "area_ha", "occupancy", "location", "notes", "source_id", "confidence_level"],
+        ["province_code", "name", "status", "area_ha", "occupancy", "location", "notes", "source_id"],
     )
     return len(rows)
 

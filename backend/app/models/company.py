@@ -13,7 +13,6 @@ class Company(Base):
         CheckConstraint("origin IN ('manual', 'osm', 'admin')", name="ck_companies_origin"),
         CheckConstraint("location_type IN ('headquarters', 'operating_site', 'unknown')", name="ck_companies_location_type"),
         CheckConstraint("location_precision IN ('exact', 'address', 'park')", name="ck_companies_location_precision"),
-        CheckConstraint("confidence_level IN ('A', 'B', 'C', 'D')", name="ck_companies_confidence_level"),
         Index("ix_companies_park_code", "park_code"),
         Index("ix_companies_commune_code", "commune_code"),
     )
@@ -32,7 +31,6 @@ class Company(Base):
     source_url: Mapped[str] = mapped_column(Text)
     access_date: Mapped[date] = mapped_column(Date)
     source_id: Mapped[int] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
-    confidence_level: Mapped[str] = mapped_column(String(1))
     industry_code: Mapped[str] = mapped_column(String(32), ForeignKey("industry_categories.code", ondelete="RESTRICT"), server_default="unknown")
     location_type: Mapped[str] = mapped_column(String(16), server_default="unknown")
     tax_code: Mapped[str | None] = mapped_column(String(32))

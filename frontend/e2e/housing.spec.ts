@@ -25,18 +25,8 @@ async function score(request: APIRequestContext, body: object): Promise<Scored[]
 }
 
 const DEFAULT = { top_n: 20, scenario: { r: 0.6, T: 30, k: null, persons_per_unit: 2.5 } }
-const VISUALS = [
-  'Điểm nổi bật',
-  'Chỗ ở cho công nhân theo khu công nghiệp',
-  'Xã, phường thiếu chỗ ở nhiều nhất',
-  'Vì sao các xã dẫn đầu có điểm cao',
-  'Xã, phường điểm cao nhất',
-  'Phân bố điểm',
-  'Dự án nhà ở xã hội',
-  'Giá thuê tham chiếu',
-  'Giả định của mô hình',
-]
-const KPIS = ['Lao động KCN', 'Cần chỗ thuê', 'Đã có chỗ ở', 'Còn thiếu', 'Dự án nhà ở xã hội', 'Điểm xã trung bình']
+const VISUALS = ['Tỷ lệ đáp ứng', 'Điểm nổi bật', 'Dự án nhà ở xã hội', 'Giá thuê tham chiếu', 'Giả định của mô hình']
+const KPIS = ['Lao động khu công nghiệp', 'Cần chỗ thuê', 'Đã có chỗ ở', 'Còn thiếu', 'Dự án nhà ở xã hội']
 
 test('the housing page shows every card and chart with API figures', async ({ page, request, watch }) => {
   const demand = await getJson<Demand>(request, '/demand?r=0.6&T=30&persons_per_unit=2.5')
@@ -46,12 +36,24 @@ test('the housing page shows every card and chart with API figures', async ({ pa
   for (const title of VISUALS) await expect(page.getByRole('region', { name: title, exact: true }).first()).toBeVisible()
   await expect(page.getByRole('region', { name: 'Cần chỗ thuê', exact: true })).toContainText(formatInteger(Math.round(demand.total_demand)))
   await expect(page.getByRole('region', { name: 'Còn thiếu', exact: true })).toContainText(formatInteger(Math.round(demand.total_gap)))
+  await page.getByRole('tab', { name: 'Thiếu hụt' }).click()
+  await expect(page.getByRole('region', { name: 'Xã, phường thiếu chỗ ở nhiều nhất' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Bản đồ thiếu chỗ ở' })).toBeVisible()
+})
+
+test('the scenario view recomputes demand with other assumptions', async ({ page, watch }) => {
+  await page.goto('/extension/housing?view=scenario')
+  await expect(page.getByRole('region', { name: 'Mặc định và kịch bản' }).getByRole('img')).toBeVisible()
+  const recomputed = page.waitForRequest((req) => req.url().includes('/demand') && req.url().includes('r=0.3'))
+  await page.getByLabel(/Tỷ lệ công nhân cần thuê nhà/).fill('0.3')
+  await recomputed
+  await expect(page.getByRole('region', { name: 'Thiếu hụt theo khu công nghiệp' })).toBeVisible()
 })
 
 test('the park chart table lists the parks with the largest demand first', async ({ page, request, watch }) => {
   const demand = await getJson<Demand>(request, '/demand?r=0.6&T=30&persons_per_unit=2.5')
   const ranked = [...demand.parks].sort((a, b) => b.demand - a.demand)
-  await page.goto('/extension/housing')
+  await page.goto('/extension/housing?view=parks')
   const chart = page.getByRole('region', { name: 'Chỗ ở cho công nhân theo khu công nghiệp' })
   await chart.getByRole('button', { name: 'Xem bảng' }).click()
   const rows = chart.locator('tbody tr')
@@ -75,15 +77,18 @@ test('the top three cards match the API ranking', async ({ page, request, watch 
     await expect(cards.nth(index)).toContainText(items[index].commune_name)
     await expect(cards.nth(index)).toContainText(String(Math.round(items[index].score)))
   }
+  await page.getByRole('tab', { name: 'Kịch bản' }).click()
   await expect(page.getByTestId('weight-total')).toHaveText('100%')
 })
 
 test('a preset reorders the ranking like the API', async ({ page, request, watch }) => {
-  const weights = { allocated_gap: 20, access: 15, labour_pool: 10, rent: 35, competition: 10, confidence: 10 }
+  const weights = { allocated_gap: 25, access: 15, labour_pool: 10, rent: 35, competition: 15 }
   const expected = await score(request, { ...DEFAULT, weights })
-  await page.goto('/extension/scoring')
+  await page.goto('/extension/scoring?view=scenario')
   await page.getByRole('button', { name: 'Ưu tiên giá thuê' }).click()
   await expect(page.getByRole('button', { name: 'Ưu tiên giá thuê' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: 'So sánh hạng' }).locator('li').first()).toContainText(expected[0].commune_name)
+  await page.getByRole('tab', { name: 'Xếp hạng tổng hợp' }).click()
   const list = page.getByRole('region', { name: 'Xếp hạng' }).locator('li')
   await expect(list.first()).toContainText(expected[0].commune_name)
 })
@@ -102,7 +107,7 @@ test('opening a commune explains its score and links to the map', async ({ page,
 })
 
 test('the road factor is measured by default and a manual value overrides it', async ({ page, watch }) => {
-  await page.goto('/extension/scoring')
+  await page.goto('/extension/scoring?view=scenario')
   await page.getByText('Giả định').click()
   const auto = page.getByLabel(/Tự động: đo độ quanh co/)
   await expect(auto).toBeChecked()
@@ -115,7 +120,7 @@ test('the road factor is measured by default and a manual value overrides it', a
 })
 
 test('changing an assumption recomputes the scores and reset restores them', async ({ page, watch }) => {
-  await page.goto('/extension/scoring')
+  await page.goto('/extension/scoring?view=scenario')
   await page.getByText('Giả định').click()
   const slider = page.getByLabel(/Tỷ lệ công nhân cần thuê nhà/)
   const recomputed = page.waitForRequest((req) => req.url().endsWith('/score') && req.postDataJSON()?.scenario?.r !== 0.6)
@@ -123,6 +128,13 @@ test('changing an assumption recomputes the scores and reset restores them', asy
   await recomputed
   await page.getByRole('button', { name: 'Đặt lại' }).click()
   await expect(slider).toHaveValue('0.6')
+})
+
+test('the breakdown view explains the leading scores', async ({ page, watch }) => {
+  await page.goto('/extension/scoring?view=breakdown')
+  await expect(page.getByRole('region', { name: 'Thành phần điểm của 10 xã, phường dẫn đầu' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Đóng góp trung bình của từng tiêu chí' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Xã, phường điểm cao nhất' })).toBeVisible()
 })
 
 test('every ranked commune belongs to Đồng Nai', async ({ page, request, watch }) => {

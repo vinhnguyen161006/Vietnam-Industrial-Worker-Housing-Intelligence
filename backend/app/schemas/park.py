@@ -13,5 +13,4 @@ class ParkItem(BaseModel):
     latitude: float
     longitude: float
     notes: str | None
-    confidence_level: str
     source: SourceRef

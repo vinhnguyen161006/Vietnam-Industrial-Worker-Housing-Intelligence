@@ -61,7 +61,6 @@ WEMAP_SOURCE = {
     "license": "Unverified WeMap terms; underlying records ODbL (OSM)",
     "file_format": "JSON, CSV",
     "data_status": "derived",
-    "confidence_level": "C",
     "notes": "Search returns at most 40 results per request; saturated circles are split into quarters up to two levels. Category comes from the keyword that found the venue",
 }
 
@@ -94,7 +93,6 @@ WEMAP_POI_SOURCE = {
     "license": "Unverified WeMap terms; underlying records ODbL (OSM)",
     "file_format": "JSON, CSV",
     "data_status": "derived",
-    "confidence_level": "C",
     "notes": "OpenStreetMap ids are not stored; match to wemap_pois by location. Category and subtype come from the first matching venue word in the name (rules in NAME_RULES, specific groups first), so a misleading name gives a wrong group. The person-name filter is a heuristic and some wrong names remain",
 }
 WEMAP_POI_SOURCE_LIKE = "WeMap venues added%"
@@ -116,8 +114,8 @@ def classify_sql(rules: tuple[tuple[str, tuple[str, ...]], ...] = NAME_RULES) ->
         "classified AS (SELECT wemap_id, name, geometry, n, "
         f"CASE {' '.join(category_cases)} END AS category, "
         f"CASE {' '.join(keyword_cases)} END AS keyword FROM named) "
-        "INSERT INTO pois (name, category, subtype, geometry, source_id, confidence_level) "
-        "SELECT c.name, c.category, c.keyword, c.geometry, :source_id, 'C' FROM classified c "
+        "INSERT INTO pois (name, category, subtype, geometry, source_id) "
+        "SELECT c.name, c.category, c.keyword, c.geometry, :source_id FROM classified c "
         "WHERE c.category IS NOT NULL AND c.n !~ :person "
         "AND NOT EXISTS (SELECT 1 FROM pois p WHERE p.osm_type = split_part(split_part(c.wemap_id, ':', 3), '/', 1) "
         "AND p.osm_id = NULLIF(split_part(split_part(c.wemap_id, ':', 3), '/', 2), '')::bigint)"
@@ -331,7 +329,6 @@ def load_wemap_pois(session: Session, frame: pd.DataFrame) -> int:
             "keyword": row.keyword,
             "geometry": from_shape(Point(row.lon, row.lat), srid=4326),
             "source_id": source_id,
-            "confidence_level": "C",
         }
         for row in frame.itertuples()
     ]

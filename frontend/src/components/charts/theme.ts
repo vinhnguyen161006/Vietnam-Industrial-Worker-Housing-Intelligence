@@ -20,5 +20,4 @@ export const CRITERION_COLORS: Record<string, string> = {
   labour_pool: '#00b894',
   rent: '#f2a600',
   competition: '#ee7fac',
-  confidence: '#6a4ce2',
 }

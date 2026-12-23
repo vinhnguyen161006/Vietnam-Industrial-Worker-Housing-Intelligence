@@ -28,7 +28,6 @@ ROADS_SOURCE = {
     "license": "ODbL 1.0",
     "file_format": "OSM PBF (filtered to GeoPackage)",
     "data_status": "derived",
-    "confidence_level": "C",
     "notes": "Community-mapped; coverage of alleys varies by commune. Lengths are geodesic metres of the clipped geometry",
 }
 POI_CATEGORIES = POI_GROUP_CODES
@@ -268,7 +267,6 @@ POIS_SOURCE = {
     "license": "ODbL 1.0",
     "file_format": "OSM PBF (filtered to GeoPackage)",
     "data_status": "derived",
-    "confidence_level": "C",
     "notes": "Community-mapped; coverage and completeness vary by commune. Polygons are reduced to a representative point",
 }
 
@@ -306,7 +304,6 @@ def load_roads(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
             "ref": row.ref if isinstance(row.ref, str) else None,
             "geometry": from_shape(row.geometry, srid=4326),
             "source_id": source_id,
-            "confidence_level": "C",
         }
         for row in roads.itertuples()
     ]
@@ -326,8 +323,8 @@ def load_roads(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
 
 
 PARK_POI_SOURCE_SQL = text(
-    "INSERT INTO pois (park_code, name, category, subtype, geometry, source_id, confidence_level) "
-    "SELECT p.park_code, p.name, 'industrial', 'industrial_park', p.location, p.source_id, p.confidence_level "
+    "INSERT INTO pois (park_code, name, category, subtype, geometry, source_id) "
+    "SELECT p.park_code, p.name, 'industrial', 'industrial_park', p.location, p.source_id "
     "FROM industrial_parks p WHERE p.province_code = :province "
     "AND NOT EXISTS (SELECT 1 FROM pois x WHERE x.park_code = p.park_code)"
 )
@@ -353,7 +350,6 @@ def load_pois(session: Session, path: Path = OSM_LAYERS_PATH) -> int:
             "subtype": row.subtype,
             "geometry": from_shape(row.geometry, srid=4326),
             "source_id": source_id,
-            "confidence_level": "C",
         }
         for row in pois.itertuples()
         if (row.osm_type, int(row.osm_id)) not in kept
