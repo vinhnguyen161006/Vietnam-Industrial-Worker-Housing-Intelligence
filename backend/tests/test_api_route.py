@@ -38,16 +38,13 @@ def test_demand_without_k_uses_measured_factor(client, database_engine) -> None:
     assert response.status_code == 200
     tortuosity = next(item for item in response.json()["assumptions"] if item["name"] == "tortuosity")
     if measured is None:
-        assert tortuosity["level"] == "D"
         assert tortuosity["value"] == pytest.approx(1.3)
     else:
-        assert tortuosity["level"] == "C"
         assert tortuosity["value"] == pytest.approx(float(measured))
 
 
 def test_demand_with_explicit_k_is_a_user_assumption(client) -> None:
     response = client.get(f"{PREFIX}/demand", params={"k": 1.0})
     tortuosity = next(item for item in response.json()["assumptions"] if item["name"] == "tortuosity")
-    assert tortuosity["level"] == "D"
     assert tortuosity["value"] == pytest.approx(1.0)
     assert tortuosity["origin"] == "user input"

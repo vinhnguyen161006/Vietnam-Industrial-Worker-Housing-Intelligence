@@ -33,7 +33,6 @@ class PoiItem(BaseModel):
     source_date: date
     verified_at: datetime | None = None
     edited_at: datetime | None = None
-    confidence_level: str
 
 
 class PoiUpdate(BaseModel):

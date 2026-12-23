@@ -6,10 +6,6 @@ interface Dataset {
   sources: string[]
 }
 
-interface Quality {
-  metrics: { key: string; value: number | null }[]
-}
-
 test('the catalog matches the API', async ({ page, request, watch }) => {
   const datasets = await getJson<Dataset[]>(request, '/datasets')
   await page.goto('/data-sources')
@@ -18,18 +14,16 @@ test('the catalog matches the API', async ({ page, request, watch }) => {
   for (const dataset of datasets) await expect(catalog).toContainText(formatInteger(dataset.records))
 })
 
-test('selecting a dataset shows its quality indicators and formulas', async ({ page, request, watch }) => {
-  const quality = await getJson<Quality>(request, '/datasets/companies/quality')
+test('selecting a dataset shows its sources', async ({ page, request, watch }) => {
+  const datasets = await getJson<Dataset[]>(request, '/datasets')
+  const companies = datasets.find((dataset) => dataset.id === 'companies')
   await page.goto('/data-sources')
   await page.getByRole('region', { name: 'Danh mục dữ liệu' }).getByRole('row', { name: /Doanh nghiệp/ }).click()
   const detail = page.getByRole('region', { name: 'Chi tiết Doanh nghiệp' })
-  await expect(detail).toContainText('Số bản ghi trùng tên và cách nhau dưới 50 m')
-  const completeness = quality.metrics.find((metric) => metric.key === 'completeness')
-  await expect(detail).toContainText(`${((completeness?.value ?? 0) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`)
+  for (const source of companies?.sources ?? []) await expect(detail).toContainText(source)
 })
 
-test('methodology and limits are listed', async ({ page, watch }) => {
+test('the selected dataset lists its sources', async ({ page, watch }) => {
   await page.goto('/data-sources')
-  await expect(page.getByRole('region', { name: 'Phương pháp' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Giới hạn' })).toContainText('WorldPop')
+  await expect(page.getByRole('region', { name: 'Chi tiết Điểm quan tâm' })).toContainText('OpenStreetMap')
 })

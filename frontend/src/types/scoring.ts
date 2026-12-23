@@ -1,6 +1,6 @@
 import type { Assumption } from './park'
 
-export type CriterionKey = 'allocated_gap' | 'access' | 'labour_pool' | 'rent' | 'competition' | 'confidence'
+export type CriterionKey = 'allocated_gap' | 'access' | 'labour_pool' | 'rent' | 'competition'
 
 export interface ScoreScenario {
   r: number
@@ -35,7 +35,6 @@ export interface ScoredCommune {
   commune_name: string
   province_code: string
   score: number
-  confidence: number
   missing: string[]
   criteria: CriterionResult[]
 }

@@ -102,7 +102,7 @@ export default function GlobalSearch() {
       {showList && (
         <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full z-[1300] mt-1 max-h-96 overflow-y-auto rounded-xl border border-ink-100 bg-white py-1 shadow-lg">
           {state === 'loading' && <li className="px-3 py-2 text-sm text-ink-500">Đang tìm...</li>}
-          {state === 'error' && <li className="px-3 py-2 text-sm text-red-600">Không tìm được, thử lại sau</li>}
+          {state === 'error' && <li className="px-3 py-2 text-sm text-red-600">Không tìm được. Thử lại sau</li>}
           {state === 'idle' && items.length === 0 && <li className="px-3 py-2 text-sm text-ink-500">Không có kết quả</li>}
           {state === 'idle' &&
             items.map((item, index) => {

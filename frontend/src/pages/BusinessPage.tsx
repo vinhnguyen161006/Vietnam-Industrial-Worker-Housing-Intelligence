@@ -7,6 +7,7 @@ import FilterBar, { FilterSelect } from '../components/common/FilterBar'
 import PageHeader from '../components/common/PageHeader'
 import StatusPanel from '../components/common/StatusPanel'
 import KpiCard from '../components/dashboard/KpiCard'
+import BusinessDeepDive from '../components/dashboard/BusinessDeepDive'
 import ClusterLayer from '../components/map/ClusterLayer'
 import CommuneValueMap from '../components/map/CommuneValueMap'
 import HeatLayer from '../components/map/HeatLayer'
@@ -83,13 +84,12 @@ export default function BusinessPage() {
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <KpiCard label="Tổng doanh nghiệp" value={formatInteger(data.total)} />
-            <KpiCard label="Xã, phường có doanh nghiệp" value={formatInteger(data.communes_covered)} detail="trên 95 xã, phường" />
+            <KpiCard label="Xã, phường có doanh nghiệp" value={formatInteger(data.communes_covered)} detail="trên tổng số 95 xã, phường" />
             <KpiCard label="Ngành nhiều nhất" value={data.industries[0] ? INDUSTRY_LABELS[data.industries[0].code] : '—'} detail={data.industries[0] ? `${formatInteger(data.industries[0].count)} doanh nghiệp` : undefined} />
-            <KpiCard label="Mật độ cao nhất" value={data.top_by_density[0]?.commune_name ?? '—'} detail={data.top_by_density[0] ? `${formatDecimal(data.top_by_density[0].value)} doanh nghiệp/km²` : undefined} />
           </div>
           {data.total === 0 && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Không có doanh nghiệp nào khớp bộ lọc.</p>}
           <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-xs text-ink-600">
-            Danh sách chính thức không có địa chỉ và mã số thuế; phần lớn doanh nghiệp được đặt tại vị trí khu công nghiệp nên bản đồ chỉ cho biết khu vực, không phải vị trí nhà máy.
+            Danh sách chính thức không có địa chỉ và mã số thuế. Phần lớn doanh nghiệp đặt tại khu công nghiệp, nên bản đồ chỉ thể hiện khu vực, không phải vị trí nhà máy.
           </p>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <ChartFrame title="Doanh nghiệp theo ngành" subtitle="Bấm một ngành để lọc" columns={['Ngành', 'Số doanh nghiệp']} rows={industryData.map((item) => [item.label, formatInteger(item.value)])}>
@@ -126,6 +126,7 @@ export default function BusinessPage() {
           <div className="mt-4">
             <MatrixTable title="Doanh nghiệp theo xã, phường" rows={data.matrix} codes={data.industries.map((item) => item.code)} labels={INDUSTRY_LABELS} totalHeader="Tổng" fileName="doanh-nghiep-theo-xa.csv" />
           </div>
+          <BusinessDeepDive data={data} onSelectIndustry={(code) => filters.set('industry', code)} onSelectCommune={(code) => filters.set('commune', code)} />
           <div className="mt-4">
             {directory.loading && !directory.data ? (
               <StatusPanel compact>Đang tải danh sách...</StatusPanel>

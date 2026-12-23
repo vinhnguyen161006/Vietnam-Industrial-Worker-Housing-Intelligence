@@ -44,11 +44,10 @@ CRITERION_LABELS = {
     "labour_pool": ("Labour pool (commune population)", "persons"),
     "rent": ("Reference rent", "VND/month"),
     "competition": ("Competing housing supply", "persons"),
-    "confidence": ("Data confidence", "0 to 1"),
 }
 DISCLAIMER = (
     "Preliminary screening score, not an investment feasibility assessment. Weights are the team's starting choice, "
-    "not sourced. Scenario parameters are level D assumptions."
+    "not sourced. Scenario parameters are assumptions."
 )
 COMMUNE_PROJECT_DISTANCE_SQL = text(
     "SELECT c.commune_code, h.project_code AS park_code, "
@@ -78,13 +77,13 @@ def parameters_for(db: Session, scenario: ScenarioParams, province: str) -> Dema
     )
 
 
-def reference_rent_band(db: Session, province: str) -> tuple[float, str] | None:
+def reference_rent_band(db: Session, province: str) -> float | None:
     row = db.scalars(
         select(RentalPrice).where(RentalPrice.province_code == province).order_by(RentalPrice.effective_date.desc()).limit(1)
     ).first()
     if row is None:
         return None
-    return (row.min_vnd + row.max_vnd) / 2, row.confidence_level
+    return (row.min_vnd + row.max_vnd) / 2
 
 
 Gathered = tuple[list[CommuneInput], dict[str, CommuneMeta], list[str]]
@@ -100,12 +99,12 @@ def gather(db: Session, scenario: ScenarioParams) -> Gathered:
     meta: dict[str, CommuneMeta] = {}
     groups: dict[str, list[str]] = {
         "no industrial parks loaded, so allocated gap and access are 0": [],
-        "out-of-province share is a default assumption (level D)": [],
-        "worker total is a user input (level D)": [],
+        "out-of-province share is a default assumption": [],
+        "worker total is a user input": [],
     }
     notes: list[str] = []
     all_communes = db.execute(
-        select(Commune.commune_code, Commune.commune_name, Commune.province_code, Commune.population, Commune.confidence_level).order_by(
+        select(Commune.commune_code, Commune.commune_name, Commune.province_code, Commune.population).order_by(
             Commune.commune_code
         )
     ).all()
@@ -120,9 +119,8 @@ def gather(db: Session, scenario: ScenarioParams) -> Gathered:
         loaded = load_scenario_inputs(db, province, parameters)
         threshold_m = parameters.threshold_km * 1000
         commune_gap: dict[str, float] = {}
-        park_levels: dict[str, str] = {}
         commune_park: dict[str, dict[str, float]] = {}
-        project_info: dict[str, tuple[int, float | None, str]] = {}
+        project_info: dict[str, tuple[int, float | None]] = {}
         commune_project: dict[str, dict[str, float]] = {}
         no_parks = loaded == NO_PARKS
         if no_parks:
@@ -139,51 +137,43 @@ def gather(db: Session, scenario: ScenarioParams) -> Gathered:
                 loaded.scenario,
             )
             commune_gap = result.commune_gap
-            park_levels = {park.park_code: park.confidence_level for park in loaded.parks}
             commune_park = loaded.commune_distances
             if loaded.share_origin == DEFAULT_SHARE_ORIGIN:
-                groups["out-of-province share is a default assumption (level D)"].append(province)
+                groups["out-of-province share is a default assumption"].append(province)
             if parameters.workers is not None:
-                groups["worker total is a user input (level D)"].append(province)
+                groups["worker total is a user input"].append(province)
         rows = db.execute(
-            text("SELECT project_code, units, rent_vnd_month, confidence_level FROM housing_projects WHERE province_code = :p"),
+            text("SELECT project_code, units, rent_vnd_month FROM housing_projects WHERE province_code = :p"),
             {"p": province},
         ).all()
-        project_info = {row.project_code: (row.units, row.rent_vnd_month, row.confidence_level) for row in rows}
+        project_info = {row.project_code: (row.units, row.rent_vnd_month) for row in rows}
         commune_project = nested(db.execute(COMMUNE_PROJECT_DISTANCE_SQL, {"province": province}), "commune_code")
         band = reference_rent_band(db, province)
         for commune in communes:
             code = commune.commune_code
             meta[code] = CommuneMeta(commune.commune_name, province)
-            levels: list[str] = []
             raw: dict[str, float | None] = {"allocated_gap": None, "access": None, "labour_pool": None, "rent": None, "competition": None}
             if commune.population is not None:
                 raw["labour_pool"] = float(commune.population)
-                levels.append(commune.confidence_level or "D")
             if no_parks:
                 raw["allocated_gap"] = 0.0
                 raw["access"] = 0.0
             elif not isinstance(loaded, str):
                 raw["allocated_gap"] = commune_gap.get(code, 0.0)
-                levels.append(loaded.workers_level)
                 distances = commune_park.get(code, {})
                 raw["access"] = sum(distance_weight(value, parameters.tortuosity, threshold_m) for value in distances.values())
-                levels.extend(park_levels[park] for park, value in distances.items() if value * parameters.tortuosity <= threshold_m)
             near = {
                 project: project_info[project]
                 for project, value in commune_project.get(code, {}).items()
                 if value * parameters.tortuosity <= threshold_m
             }
-            raw["competition"] = float(sum(units for units, _, _ in near.values()) * parameters.persons_per_unit)
-            levels.extend(level for _, _, level in near.values())
-            rents = [rent for _, rent, _ in near.values() if rent is not None]
+            raw["competition"] = float(sum(units for units, _ in near.values()) * parameters.persons_per_unit)
+            rents = [rent for _, rent in near.values() if rent is not None]
             if rents:
                 raw["rent"] = float(sum(rents) / len(rents))
-                levels.extend(level for _, rent, level in near.values() if rent is not None)
             elif band is not None:
-                raw["rent"] = band[0]
-                levels.append(band[1])
-            inputs.append(CommuneInput(code, raw, levels))
+                raw["rent"] = band
+            inputs.append(CommuneInput(code, raw))
     return inputs, meta, notes + grouped_notes(groups)
 
 
@@ -206,7 +196,6 @@ def to_scored(entry: CommuneScore, meta: dict[str, CommuneMeta]) -> ScoredCommun
         commune_name=meta[entry.commune_code].name,
         province_code=meta[entry.commune_code].province_code,
         score=entry.score,
-        confidence=entry.confidence,
         missing=[item.criterion for item in entry.criteria if item.missing],
         criteria=[
             CriterionOut(

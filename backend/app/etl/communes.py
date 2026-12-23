@@ -23,7 +23,6 @@ POPULATION_COLUMNS = [
     "source_url",
     "access_date",
     "license",
-    "confidence_level",
     "data_status",
     "data_description",
     "file_format",
@@ -98,7 +97,5 @@ def load_commune_population(path: Path, known_codes: set[str]) -> pd.DataFrame:
         raise ValueError(f"{path.name} has unknown commune codes: {sorted(unknown)[:5]}")
     if (frame["population"].astype(int) <= 0).any():
         raise ValueError(f"{path.name} has non-positive population")
-    if not frame["confidence_level"].isin(["A", "B", "C", "D"]).all():
-        raise ValueError(f"{path.name} confidence_level must be A, B, C or D")
     frame["population"] = frame["population"].astype(int)
     return frame

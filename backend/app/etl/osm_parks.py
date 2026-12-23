@@ -28,11 +28,10 @@ SOURCE = {
     "publisher": "OpenStreetMap contributors via Geofabrik",
     "source_url": GEOFABRIK_URL,
     "license": "ODbL 1.0",
-    "confidence_level": "C",
     "data_status": "derived",
     "data_description": "Polygons tagged landuse=industrial whose name starts with Khu công nghiệp or KCN; point on surface and polygon area",
     "file_format": "OSM PBF (filtered to CSV)",
-    "notes": "Area from the OpenStreetMap polygon (EPSG:3405). Occupancy is not published; the model uses 1 as a level D default. Parks of the hand-entered table are excluded",
+    "notes": "Area from the OpenStreetMap polygon (EPSG:3405). Occupancy is not published; the model uses 1 as a default. Parks of the hand-entered table are excluded",
 }
 
 

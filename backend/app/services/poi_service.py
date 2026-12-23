@@ -46,7 +46,6 @@ def to_item(row) -> PoiItem:
         source_date=row.source_date,
         verified_at=poi.verified_at,
         edited_at=poi.edited_at,
-        confidence_level=poi.confidence_level,
     )
 
 

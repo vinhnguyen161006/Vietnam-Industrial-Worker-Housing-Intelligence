@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom'
 
 import BarList from '../components/charts/BarList'
 import ChartFrame from '../components/charts/ChartFrame'
-import Donut from '../components/charts/Donut'
 import FilterBar, { FilterNumber, FilterSelect } from '../components/common/FilterBar'
 import PageHeader from '../components/common/PageHeader'
 import StatusPanel from '../components/common/StatusPanel'
 import KpiCard from '../components/dashboard/KpiCard'
+import PopulationDeepDive from '../components/dashboard/PopulationDeepDive'
 import CommuneValueMap from '../components/map/CommuneValueMap'
 import DataTable, { type Column } from '../components/tables/DataTable'
 import { useAsync } from '../hooks/useAsync'
@@ -15,10 +15,9 @@ import { useUrlFilters } from '../hooks/useUrlFilters'
 import { fetchPopulation } from '../services/platformService'
 import type { PopulationRow } from '../types/platform'
 import { formatDecimal, formatInteger } from '../utils/format'
-import { CONFIDENCE_LABELS, UNIT_TYPE_LABELS } from '../utils/labels'
+import { UNIT_TYPE_LABELS } from '../utils/labels'
 
 const KEYS = ['year', 'unit_type', 'min_density', 'max_density', 'min_population', 'max_population'] as const
-const UNIT_COLORS: Record<string, string> = { ward: '#2563eb', commune: '#0d9488', special_zone: '#a16207' }
 
 function numberOrUndefined(value: string): number | undefined {
   if (value === '') return undefined
@@ -67,18 +66,14 @@ export default function PopulationPage() {
     const data = result.data
     const rows = data.rows
     const topPopulation = [...rows].filter((row) => row.population !== null).sort((a, b) => (b.population ?? 0) - (a.population ?? 0)).slice(0, 10)
-    const topDensity = [...rows].filter((row) => row.density !== null).sort((a, b) => (b.density ?? 0) - (a.density ?? 0)).slice(0, 10)
-    const unitData = data.by_unit_type.map((item) => ({ id: item.unit_type, label: UNIT_TYPE_LABELS[item.unit_type] ?? item.unit_type, value: item.population, color: UNIT_COLORS[item.unit_type] }))
     const card = rows.find((row) => row.commune_code === selected)
     return (
       <>
-        {rows.length === 0 && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Không có xã, phường nào khớp bộ lọc. Hãy nới điều kiện lọc.</p>}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        {rows.length === 0 && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Không có xã, phường khớp bộ lọc. Nới điều kiện để xem kết quả.</p>}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-3">
           <KpiCard label="Tổng dân số" value={formatInteger(data.total_population)} detail={`Năm ${data.year ?? '—'}`} />
           <KpiCard label="Mật độ trung bình" value={data.average_density === null ? '—' : `≈${formatInteger(data.average_density)}`} detail="người/km²" />
           <KpiCard label="Số xã, phường" value={formatInteger(data.units)} />
-          <KpiCard label="Đông dân nhất" value={data.highest_population?.commune_name ?? '—'} detail={data.highest_population ? `${formatInteger(data.highest_population.value)} người` : undefined} />
-          <KpiCard label="Mật độ cao nhất" value={data.highest_density?.commune_name ?? '—'} detail={data.highest_density ? `≈${formatInteger(data.highest_density.value)} người/km²` : undefined} />
         </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <section aria-label="Bản đồ dân số" className="flex flex-col gap-2 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
@@ -106,35 +101,30 @@ export default function PopulationPage() {
                 </button>
               </p>
             ) : (
-              <p className="text-xs text-ink-500">Chọn một xã, phường trên bản đồ để xem thẻ thông tin.</p>
+              <p className="text-xs text-ink-500">Chọn xã, phường trên bản đồ để xem chi tiết.</p>
             )}
           </section>
-          <ChartFrame title="Cơ cấu dân số theo loại đơn vị" columns={['Loại', 'Số đơn vị', 'Dân số']} rows={data.by_unit_type.map((item) => [UNIT_TYPE_LABELS[item.unit_type] ?? item.unit_type, formatInteger(item.units), formatInteger(item.population)])}>
-            <Donut ariaLabel="Dân số theo loại đơn vị" data={unitData} />
-          </ChartFrame>
           <ChartFrame title="Mười xã, phường đông dân nhất" columns={['Xã, phường', 'Dân số']} rows={topPopulation.map((row) => [row.commune_name, formatInteger(row.population)])}>
             <BarList ariaLabel="Mười xã, phường đông dân nhất" data={topPopulation.map((row) => ({ id: row.commune_code, label: row.commune_name, value: row.population ?? 0 }))} unit="người" onSelect={(datum) => setSelected(datum.id ?? null)} />
           </ChartFrame>
-          <ChartFrame title="Mười xã, phường mật độ cao nhất" columns={['Xã, phường', 'Mật độ']} rows={topDensity.map((row) => [row.commune_name, formatInteger(row.density)])}>
-            <BarList ariaLabel="Mười xã, phường mật độ cao nhất" color="#0d9488" data={topDensity.map((row) => ({ id: row.commune_code, label: row.commune_name, value: row.density ?? 0 }))} unit="người/km²" onSelect={(datum) => setSelected(datum.id ?? null)} />
-          </ChartFrame>
         </div>
         <div className="mt-4">
-          <DataTable title="Bảng dữ liệu dân số" columns={columns} rows={rows} rowKey={(row) => row.commune_code} fileName="dan-so-xa-phuong.csv" onRowClick={(row) => setSelected(row.commune_code)} />
+          <DataTable title="Dân số theo xã, phường" columns={columns} rows={rows} rowKey={(row) => row.commune_code} fileName="dan-so-xa-phuong.csv" onRowClick={(row) => setSelected(row.commune_code)} />
         </div>
-        <section aria-label="Phương pháp" className="mt-4 rounded-xl border border-ink-100 bg-white p-4 text-sm text-ink-700 shadow-card">
-          <h2 className="mb-1 text-base font-semibold text-ink-900">Phương pháp và giới hạn</h2>
-          <p>
-            Dân số xã, phường là quy mô dân số (thường trú và tạm trú) chốt 31/12/2024 theo Công văn 2896/BNV-CQĐP của Bộ Nội vụ, qua bảng tổng hợp thứ cấp (mức tin cậy {data.confidence_level ? CONFIDENCE_LABELS[data.confidence_level] : '—'}). Số này khác dân số trung bình của Niên giám thống kê. Mật độ chia cho diện tích theo ranh giới bản đồ nên kèm dấu ≈. Hiện chỉ có dữ liệu một mốc.
+        <PopulationDeepDive rows={rows} onSelect={setSelected} />
+        <details aria-label="Phương pháp" className="mt-4 rounded-xl border border-ink-100 bg-white p-4 text-sm text-ink-700 shadow-card">
+          <summary className="cursor-pointer text-base font-semibold text-ink-900">Phương pháp và giới hạn</summary>
+          <p className="mt-2">
+            Nguồn: Công văn 2896/BNV-CQĐP của Bộ Nội vụ, bảng tổng hợp thứ cấp. Dân số là quy mô thường trú và tạm trú tại 31/12/2024, khác dân số trung bình trong Niên giám thống kê. Mật độ là dân số chia diện tích theo ranh giới bản đồ, có dấu ≈. Chỉ có một mốc dữ liệu.
           </p>
-        </section>
+        </details>
       </>
     )
   }
 
   return (
     <div>
-      <PageHeader title="Phân tích dân số" subtitle="Dân số và mật độ 95 xã, phường của Đồng Nai" />
+      <PageHeader title="Dân số" subtitle="Dân số và mật độ của 95 xã, phường Đồng Nai" />
       <FilterBar onReset={filters.reset}>
         <FilterSelect label="Năm" value={filters.get('year')} options={(result.data?.years ?? []).map((year) => ({ value: String(year), label: String(year) }))} onChange={(value) => filters.set('year', value)} allLabel="Mới nhất" />
         <FilterSelect label="Loại đơn vị" value={filters.get('unit_type')} options={['ward', 'commune'].map((value) => ({ value, label: UNIT_TYPE_LABELS[value] }))} onChange={(value) => filters.set('unit_type', value)} />

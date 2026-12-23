@@ -51,7 +51,7 @@ export default function GoogleSignIn() {
         })
         google.accounts.id.renderButton(buttonRef.current, { theme: 'outline', size: 'medium', text: 'signin_with', locale: 'vi' })
       })
-      .catch(() => active && setError('Không tải được Google'))
+      .catch(() => active && setError('Không tải được đăng nhập Google'))
     return () => {
       active = false
     }

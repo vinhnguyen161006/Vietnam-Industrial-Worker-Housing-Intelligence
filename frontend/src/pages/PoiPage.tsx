@@ -8,6 +8,7 @@ import FilterBar, { FilterSelect } from '../components/common/FilterBar'
 import PageHeader from '../components/common/PageHeader'
 import StatusPanel from '../components/common/StatusPanel'
 import KpiCard from '../components/dashboard/KpiCard'
+import PoiDeepDive from '../components/dashboard/PoiDeepDive'
 import ClusterLayer from '../components/map/ClusterLayer'
 import CommuneValueMap from '../components/map/CommuneValueMap'
 import DataTable, { type Column } from '../components/tables/DataTable'
@@ -63,7 +64,7 @@ export default function PoiPage() {
 
   return (
     <div>
-      <PageHeader title="Điểm quan tâm" subtitle="Dịch vụ, tiện ích và hạ tầng quanh các xã, phường Đồng Nai" />
+      <PageHeader title="Điểm quan tâm" subtitle="Dịch vụ và tiện ích theo xã, phường Đồng Nai" />
       <FilterBar onReset={filters.reset}>
         <FilterSelect label="Nhóm" value={filters.get('group')} options={POI_GROUPS.map((value) => ({ value, label: POI_GROUP_LABELS[value] }))} onChange={(value) => filters.set('group', value)} />
         <FilterSelect label="Xã, phường" value={filters.get('commune')} options={communes.options} onChange={(value) => filters.set('commune', value)} />
@@ -81,16 +82,14 @@ export default function PoiPage() {
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <KpiCard label="Tổng điểm quan tâm" value={formatInteger(data.total)} />
-            <KpiCard label="Số nhóm có dữ liệu" value={formatInteger(data.groups.length)} detail={`trên ${POI_GROUPS.length} nhóm`} />
-            <KpiCard label="Dày đặc nhất" value={densest?.commune_name ?? '—'} detail={densest ? `${formatDecimal(densest.per_km2)} điểm/km²` : undefined} />
-            <KpiCard label="Nguồn dữ liệu" value={formatInteger(data.sources.length)} />
+            <KpiCard label="Mật độ cao nhất" value={densest?.commune_name ?? '—'} detail={densest ? `${formatDecimal(densest.per_km2)} điểm/km²` : undefined} />
           </div>
           {data.total === 0 && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Không có điểm quan tâm nào khớp bộ lọc.</p>}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <ChartFrame title="Cơ cấu theo nhóm" subtitle="Bấm một nhóm để lọc" columns={['Nhóm', 'Số điểm']} rows={groupData.map((item) => [item.label, formatInteger(item.value)])}>
               <Donut ariaLabel="Cơ cấu điểm quan tâm theo nhóm" data={groupData} onSelect={(datum) => filters.set('group', datum.id ?? '')} />
             </ChartFrame>
-            <ChartFrame title="Mười xã, phường nhiều điểm nhất" columns={['Xã, phường', 'Số điểm']} rows={data.matrix.slice(0, 10).map((row) => [row.commune_name, formatInteger(row.total)])}>
+            <ChartFrame title="Số điểm quan tâm cao nhất" subtitle="10 xã, phường" columns={['Xã, phường', 'Số điểm']} rows={data.matrix.slice(0, 10).map((row) => [row.commune_name, formatInteger(row.total)])}>
               <BarList ariaLabel="Mười xã, phường nhiều điểm quan tâm nhất" data={data.matrix.slice(0, 10).map((row) => ({ id: row.commune_code, label: row.commune_name, value: row.total }))} onSelect={(datum) => filters.set('commune', datum.id ?? '')} />
             </ChartFrame>
           </div>
@@ -103,6 +102,7 @@ export default function PoiPage() {
           <div className="mt-4">
             <MatrixTable title="Điểm quan tâm theo xã, phường" rows={data.matrix} codes={data.groups.map((item) => item.code)} labels={POI_GROUP_LABELS} totalHeader="Tổng" fileName="diem-quan-tam-theo-xa.csv" />
           </div>
+          <PoiDeepDive data={data} onSelectGroup={(code) => filters.set('group', code)} onSelectCommune={(code) => filters.set('commune', code)} />
           <div className="mt-4">
             {directory.loading && !directory.data ? (
               <StatusPanel compact>Đang tải danh sách...</StatusPanel>
@@ -113,7 +113,7 @@ export default function PoiPage() {
             ) : (
               <>
                 <DataTable title="Danh sách điểm quan tâm" columns={columns} rows={directory.data.items} rowKey={(row) => String(row.id)} fileName="diem-quan-tam.csv" searchable={false} />
-                {directory.data.total > DIRECTORY_LIMIT && <p className="mt-1 text-xs text-ink-500">Hiển thị {DIRECTORY_LIMIT} trong {formatInteger(directory.data.total)} điểm. Thu hẹp bộ lọc để xem đủ.</p>}
+                {directory.data.total > DIRECTORY_LIMIT && <p className="mt-1 text-xs text-ink-500">Hiển thị {DIRECTORY_LIMIT} / {formatInteger(directory.data.total)} điểm. Thu hẹp bộ lọc để xem đủ.</p>}
               </>
             )}
           </div>

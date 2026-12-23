@@ -132,12 +132,12 @@ STATUS_SQL = "(SELECT s.data_status FROM data_sources s WHERE s.id = t.source_id
 PARK_PROPERTIES = (
     "json_build_object('park_code', t.park_code, 'name', t.name, 'province_code', t.province_code, "
     "'status', t.status, 'area_ha', t.area_ha::float8, 'occupancy', t.occupancy::float8, "
-    "'notes', t.notes, 'confidence_level', t.confidence_level, 'data_status', {status})"
+    "'notes', t.notes, 'data_status', {status})"
 )
 HOUSING_PROPERTIES = (
     "json_build_object('project_code', t.project_code, 'name', t.name, 'province_code', t.province_code, "
     "'commune_code', t.commune_code, 'units', t.units, 'status', t.status, "
-    "'rent_vnd_month', t.rent_vnd_month, 'confidence_level', t.confidence_level, 'data_status', {status})"
+    "'rent_vnd_month', t.rent_vnd_month, 'data_status', {status})"
 )
 
 

@@ -12,7 +12,7 @@ import { DEFAULT_DEMAND_PARAMS, fetchDemand, fetchHousingProjects, fetchRentalPr
 import { fetchScores } from '../services/scoringService'
 import { FOCUS_NAME, FOCUS_PROVINCE } from '../utils/focus'
 import { formatDate, formatDecimal, formatInteger } from '../utils/format'
-import { CRITERION_ORDER, CRITERION_SHORT, HOUSING_STATUS_LABELS } from '../utils/labels'
+import { CRITERION_ORDER, CRITERION_SHORT, HOUSING_STATUS_LABELS, DEMAND_ASSUMPTION_LABELS } from '../utils/labels'
 
 const TOP_COMMUNES = 10
 const TABLE_ROWS = 15
@@ -84,7 +84,7 @@ export default function HousingPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={`Nhà ở công nhân · ${FOCUS_NAME}`}
-        subtitle="Phần mở rộng: nhu cầu chỗ thuê của công nhân khu công nghiệp. Số có dấu ≈ là ước tính, dựa trên các giả định mức D."
+        subtitle="Phần mở rộng. Nhu cầu chỗ thuê của công nhân khu công nghiệp; số có dấu ≈ là ước tính theo giả định."
         actions={
           <Link to="/extension/scoring" className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-500">
             Chấm điểm vị trí
@@ -93,7 +93,7 @@ export default function HousingPage() {
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <KpiCard label="Lao động KCN" value={demandData?.workers_total ? approx(demandData.workers_total) : '—'} detail={demandData?.workers_level ? `Mức ${demandData.workers_level}, cận dưới` : undefined} />
+        <KpiCard label="Lao động khu công nghiệp" value={demandData?.workers_total ? approx(demandData.workers_total) : '—'} detail="Đoàn viên công đoàn tại 32 khu công nghiệp, cận dưới" />
         <KpiCard label="Cần chỗ thuê" value={demandData ? approx(demandData.total_demand) : '—'} detail="người" />
         <KpiCard label="Đã có chỗ ở" value={demandData ? approx(demandData.total_supply) : '—'} detail={demandData ? `Đáp ứng ${percent(demandData.total_supply, demandData.total_demand)}` : undefined} />
         <KpiCard label="Còn thiếu" value={demandData ? approx(demandData.total_gap) : '—'} detail="người cần thuê chưa có chỗ" />
@@ -119,7 +119,7 @@ export default function HousingPage() {
         <ChartFrame
           className="lg:col-span-8"
           title="Chỗ ở cho công nhân theo khu công nghiệp"
-          subtitle="12 khu công nghiệp có nhu cầu lớn nhất. Số ước tính."
+          subtitle="12 khu công nghiệp có nhu cầu lớn nhất. Số ước tính"
           columns={['Khu công nghiệp', 'Đã có chỗ ở', 'Còn thiếu']}
           rows={parkBars.map((item) => [item.name, approx(item.met), approx(item.gap)])}
         >
@@ -130,15 +130,15 @@ export default function HousingPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartFrame
           title="Xã, phường thiếu chỗ ở nhiều nhất"
-          subtitle="Người cần thuê nhà, phân bổ theo khoảng cách tới khu công nghiệp. Số ước tính."
+          subtitle="Nhu cầu thuê nhà phân bổ theo khoảng cách tới khu công nghiệp. Số ước tính."
           columns={['Xã, phường', 'Thiếu (người)']}
           rows={topGap.map((item) => [item.name, approx(item.value)])}
         >
           {topGap.length > 0 ? <GapLollipop items={topGap} /> : <p className="text-sm text-ink-600">Không có xã nào thiếu chỗ ở.</p>}
         </ChartFrame>
         <ChartFrame
-          title="Vì sao các xã dẫn đầu có điểm cao"
-          subtitle="10 xã, phường điểm cao nhất; mỗi đoạn là phần điểm của một tiêu chí."
+          title="Thành phần điểm của 10 xã, phường dẫn đầu"
+          subtitle="Mỗi đoạn là điểm của một tiêu chí"
           columns={['Xã, phường', 'Hạng', 'Điểm', ...CRITERION_ORDER.map((key) => CRITERION_SHORT[key])]}
           rows={topScored.map((item) => [
             item.commune_name,
@@ -203,7 +203,7 @@ export default function HousingPage() {
                           <a href={item.source.source_url} target="_blank" rel="noreferrer" className="text-brand-700 underline">
                             {item.source.publisher}
                           </a>
-                          <span className="block text-ink-500">Mức {item.confidence_level}, vị trí gần đúng</span>
+                          <span className="block text-ink-500">Vị trí gần đúng</span>
                         </td>
                       </tr>
                     ))}
@@ -225,7 +225,7 @@ export default function HousingPage() {
                     <li key={`${item.unit_type}-${item.effective_date}`} className="border-l-2 border-brand-500 pl-3">
                       Nhà ở xã hội 30 m²: {item.min_vnd === item.max_vnd ? money(item.min_vnd) : `${money(item.min_vnd)} đến ${money(item.max_vnd)}`} mỗi tháng
                       <span className="block text-xs text-ink-500">
-                        Hiệu lực {formatDate(item.effective_date)} · mức {item.confidence_level} ·{' '}
+                        Hiệu lực {formatDate(item.effective_date)} ·{' '}
                         <a href={item.source.source_url} target="_blank" rel="noreferrer" className="text-brand-700 underline">
                           {item.source.publisher}
                         </a>
@@ -241,14 +241,14 @@ export default function HousingPage() {
             <ul className="flex flex-col gap-1.5 text-sm text-ink-700">
               {(demandData?.assumptions ?? []).map((item) => (
                 <li key={item.name} className="flex justify-between gap-3">
-                  <span>{item.label}</span>
+                  <span>{DEMAND_ASSUMPTION_LABELS[item.name] ?? item.label}</span>
                   <span className="shrink-0 tabular-nums text-ink-900">
-                    {formatDecimal(item.value)} <span className="text-xs text-ink-500">· mức {item.level}</span>
+                    {formatDecimal(item.value)}
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-ink-500">Đổi các giả định tại trang Chấm điểm vị trí. Đây là kết quả sàng lọc sơ bộ, không phải thẩm định đầu tư.</p>
+            <p className="text-xs text-ink-500">Đổi giả định tại trang Chấm điểm vị trí. Kết quả là sàng lọc sơ bộ, không phải thẩm định đầu tư.</p>
           </section>
         </div>
       </div>

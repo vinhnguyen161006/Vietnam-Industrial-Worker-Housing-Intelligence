@@ -14,7 +14,6 @@ class WemapPoi(Base):
             "category IN (" + ", ".join(f"'{code}'" for code in POI_GROUP_CODES) + ")",
             name="ck_wemap_pois_category",
         ),
-        CheckConstraint("confidence_level IN ('A', 'B', 'C', 'D')", name="ck_wemap_pois_confidence_level"),
         Index("ix_wemap_pois_category", "category"),
     )
 
@@ -26,4 +25,3 @@ class WemapPoi(Base):
     keyword: Mapped[str] = mapped_column(String(64))
     geometry: Mapped[str] = mapped_column(Geometry(geometry_type="POINT", srid=4326, spatial_index=True))
     source_id: Mapped[int] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
-    confidence_level: Mapped[str] = mapped_column(String(1))

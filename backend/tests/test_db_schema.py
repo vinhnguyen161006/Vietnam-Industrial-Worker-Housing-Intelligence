@@ -137,13 +137,6 @@ def test_duplicate_commune_code_is_rejected(session):
     session.rollback()
 
 
-def test_unknown_commune_confidence_is_rejected(session):
-    with pytest.raises(IntegrityError):
-        session.execute(text("UPDATE communes SET confidence_level = 'Z' WHERE commune_code = '25210'"))
-        session.commit()
-    session.rollback()
-
-
 def test_non_positive_commune_population_is_rejected(session):
     with pytest.raises(IntegrityError):
         session.execute(text("UPDATE communes SET population = 0 WHERE commune_code = '25210'"))
@@ -209,13 +202,12 @@ def park_insert(**overrides):
         "status": "'operating'",
         "area_ha": "100",
         "occupancy": "0.5",
-        "confidence_level": "'B'",
         **overrides,
     }
     return (
-        "INSERT INTO industrial_parks (park_code, province_code, name, status, area_ha, occupancy, location, source_id, confidence_level) "
+        "INSERT INTO industrial_parks (park_code, province_code, name, status, area_ha, occupancy, location, source_id) "
         f"VALUES ({values['park_code']}, {values['province_code']}, 'x', {values['status']}, {values['area_ha']}, "
-        f"{values['occupancy']}, {POINT_SQL}, {SOURCE_SQL}, {values['confidence_level']})"
+        f"{values['occupancy']}, {POINT_SQL}, {SOURCE_SQL})"
     )
 
 
@@ -225,7 +217,6 @@ def park_insert(**overrides):
         {"status": "'closed'"},
         {"area_ha": "0"},
         {"occupancy": "1.5"},
-        {"confidence_level": "'Z'"},
         {"province_code": "'99'"},
     ],
 )
@@ -248,8 +239,8 @@ def test_park_without_location_is_rejected(session):
     with pytest.raises(IntegrityError):
         session.execute(
             text(
-                "INSERT INTO industrial_parks (park_code, province_code, name, status, area_ha, source_id, confidence_level) "
-                f"VALUES ('TEST-C2', '75', 'x', 'operating', 10, {SOURCE_SQL}, 'B')"
+                "INSERT INTO industrial_parks (park_code, province_code, name, status, area_ha, source_id) "
+                f"VALUES ('TEST-C2', '75', 'x', 'operating', 10, {SOURCE_SQL})"
             )
         )
         session.commit()

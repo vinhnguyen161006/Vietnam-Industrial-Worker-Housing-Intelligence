@@ -11,7 +11,6 @@ SOURCE_COLUMNS = [
     "source_url",
     "access_date",
     "license",
-    "confidence_level",
     "data_status",
     "data_description",
     "file_format",
@@ -19,7 +18,6 @@ SOURCE_COLUMNS = [
 ]
 PARK_COLUMNS = ["park_code", "province_code", "name", "status", "area_ha", "occupancy", "latitude", "longitude", "row_notes", *SOURCE_COLUMNS]
 PARK_STATUSES = {"operating", "planned"}
-LEVELS = {"A", "B", "C", "D"}
 VIETNAM_LATITUDE = (8.0, 24.0)
 VIETNAM_LONGITUDE = (102.0, 110.0)
 
@@ -41,7 +39,6 @@ def require(condition: bool, path: Path, message: str) -> None:
 def check_common(frame: pd.DataFrame, path: Path, key: list[str], known_provinces: set[str]) -> None:
     require(not frame.duplicated(key).any(), path, f"duplicate rows for key {key}")
     require(set(frame["province_code"]) <= known_provinces, path, "unknown province_code")
-    require(frame["confidence_level"].isin(LEVELS).all(), path, "confidence_level must be A, B, C or D")
     require((frame["source_name"] != "").all() and (frame["source_url"] != "").all(), path, "source_name and source_url are required")
     require((frame["access_date"] != "").all(), path, "access_date is required")
     require(frame["reference_year"].str.fullmatch(r"\d{4}").all(), path, "reference_year must be a year")

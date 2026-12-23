@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.schemas.platform import DatasetItem, DatasetQuality, HistoryItem, LayerInfo, QualityMetric
 
-DATASET_IDS = ("boundaries", "roads", "pois", "population", "companies")
+DATASET_IDS = ("boundaries", "roads", "pois", "population", "companies", "parks", "housing")
 
 DATASETS = {
     "boundaries": {
@@ -58,9 +58,29 @@ DATASETS = {
         "duplicates": True,
         "verified": True,
     },
+    "parks": {
+        "table": "industrial_parks",
+        "source_column": "source_id",
+        "count": "SELECT count(*) FROM industrial_parks WHERE province_code = :province",
+        "required": "park_code IS NOT NULL AND name IS NOT NULL AND location IS NOT NULL",
+        "valid": "ST_IsValid(location) AND ST_X(location) BETWEEN 100 AND 112 AND ST_Y(location) BETWEEN 8 AND 24",
+        "covered": "ST_Within(location, (SELECT geometry FROM provinces WHERE province_code = :province))",
+        "optional": {"area_ha": "area_ha IS NOT NULL", "occupancy": "occupancy IS NOT NULL"},
+    },
+    "housing": {
+        "table": "housing_projects",
+        "source_column": "source_id",
+        "extra_sources": ("rental_prices", "province_workers"),
+        "count": "SELECT count(*) FROM housing_projects WHERE province_code = :province",
+        "required": "project_code IS NOT NULL AND name IS NOT NULL AND units > 0 AND location IS NOT NULL",
+        "valid": "ST_IsValid(location) AND ST_X(location) BETWEEN 100 AND 112 AND ST_Y(location) BETWEEN 8 AND 24",
+        "covered": "commune_code IS NOT NULL",
+        "optional": {"rent_vnd_month": "rent_vnd_month IS NOT NULL"},
+    },
 }
 
-HISTORY_STEPS = {"population": "boundaries"}
+HISTORY_STEPS = {"population": "boundaries", "housing": "housing_projects"}
+PROVINCE_TABLES = {"communes", "industrial_parks", "housing_projects", "rental_prices", "province_workers"}
 
 
 def params() -> dict[str, str]:
@@ -75,7 +95,7 @@ def metric(db: Session, key: str, table: str, numerator_sql: str, where: str) ->
 
 
 def scope_where(dataset_id: str) -> str:
-    return "province_code = :province" if DATASETS[dataset_id]["table"] == "communes" else "TRUE"
+    return "province_code = :province" if DATASETS[dataset_id]["table"] in PROVINCE_TABLES else "TRUE"
 
 
 def record_count(db: Session, dataset_id: str) -> int:
@@ -84,10 +104,12 @@ def record_count(db: Session, dataset_id: str) -> int:
 
 def source_rows(db: Session, dataset_id: str):
     spec = DATASETS[dataset_id]
+    selects = [f"SELECT {spec['source_column']} FROM {spec['table']} WHERE {scope_where(dataset_id)}"]
+    selects += [f"SELECT source_id FROM {table} WHERE province_code = :province" for table in spec.get("extra_sources", ())]
     return db.execute(
         text(
-            f"SELECT DISTINCT s.id, s.source_name, s.source_url, s.statistical_year, s.collection_date, s.confidence_level FROM data_sources s "
-            f"WHERE s.id IN (SELECT {spec['source_column']} FROM {spec['table']} WHERE {scope_where(dataset_id)}) ORDER BY s.id"
+            f"SELECT DISTINCT s.id, s.source_name, s.source_url, s.statistical_year, s.collection_date FROM data_sources s "
+            f"WHERE s.id IN ({' UNION '.join(selects)}) ORDER BY s.id"
         ),
         params(),
     ).all()
@@ -108,7 +130,6 @@ def dataset_item(db: Session, dataset_id: str) -> DatasetItem:
     sources = source_rows(db, dataset_id)
     total = db.execute(text(f"SELECT count(*) FROM {spec['table']} WHERE {scope_where(dataset_id)}"), params()).scalar_one()
     covered = db.execute(text(f"SELECT count(*) FROM {spec['table']} WHERE {scope_where(dataset_id)} AND {spec['covered']}"), params()).scalar_one()
-    levels = sorted({row.confidence_level for row in sources if row.confidence_level})
     return DatasetItem(
         id=dataset_id,
         records=records,
@@ -116,7 +137,6 @@ def dataset_item(db: Session, dataset_id: str) -> DatasetItem:
         source_urls=[row.source_url for row in sources],
         year=max((row.statistical_year for row in sources), default=None),
         updated=last_updated(db, dataset_id, sources),
-        confidence_level=levels[-1] if levels else None,
         coverage=round(covered / total, 4) if total else 0.0,
         status="ready" if records else "empty",
     )
