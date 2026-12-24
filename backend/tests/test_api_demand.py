@@ -22,22 +22,6 @@ def test_changing_r_changes_demand_as_formula_says(client):
     assert high["total_demand"] == pytest.approx(2 * low["total_demand"])
 
 
-def test_worker_override_is_a_level_d_input(client):
-    body = client.get(URL, params={**SCENARIO, "workers": 100000}).json()
-    assert body["workers_total"] == 100000
-    assert body["workers_level"] == "D"
-
-
-def test_assumptions_are_labelled_by_level(client):
-    body = client.get(URL, params={"r": 0.6, "T": 30, "persons_per_unit": 2.0}).json()
-    levels = {item["name"]: item["level"] for item in body["assumptions"]}
-    assert levels["rent_share"] == "D"
-    assert levels["threshold_km"] == "D"
-    assert levels["persons_per_unit"] == "D"
-    assert levels["out_of_province_share"] == "D"
-    assert "default assumption" in body["share_origin"]
-
-
 def test_explicit_share_is_a_user_input(client):
     body = client.get(URL, params=SCENARIO).json()
     assert body["share_origin"] == "user input"

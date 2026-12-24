@@ -13,10 +13,6 @@ class Commune(Base):
         UniqueConstraint("commune_code", name="uq_communes_commune_code"),
         CheckConstraint("unit_type IN ('commune', 'ward', 'special_zone')", name="ck_communes_unit_type"),
         CheckConstraint(
-            "confidence_level IS NULL OR confidence_level IN ('A', 'B', 'C', 'D')",
-            name="ck_communes_confidence_level",
-        ),
-        CheckConstraint(
             "population IS NULL OR population > 0",
             name="ck_communes_population_positive",
         ),
@@ -36,7 +32,6 @@ class Commune(Base):
     population_worldpop: Mapped[int | None] = mapped_column(BigInteger)
     population_source_id: Mapped[int | None] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
     geometry_source_id: Mapped[int] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
-    confidence_level: Mapped[str | None] = mapped_column(String(1))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

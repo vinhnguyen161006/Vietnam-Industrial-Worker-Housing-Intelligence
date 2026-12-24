@@ -30,7 +30,7 @@ export default function BarList({ data, color = '#2563eb', unit = '', height, on
       axisPointer: { type: 'shadow' },
       valueFormatter: (value: number) => `${formatDecimal(value)}${unit ? ` ${unit}` : ''}`,
     },
-    xAxis: { type: 'value', axisLabel: { color: CHART_TEXT.secondary }, splitLine: { lineStyle: { color: CHART_GRID } } },
+    xAxis: { type: 'value', axisLabel: { color: CHART_TEXT.secondary, hideOverlap: true, formatter: (value: number) => formatDecimal(value) }, splitLine: { lineStyle: { color: CHART_GRID } } },
     yAxis: { type: 'category', data: reversed.map((item) => item.label), axisLabel: { color: CHART_TEXT.primary, width: 120, overflow: 'truncate' }, axisTick: { show: false } },
     series: [
       {

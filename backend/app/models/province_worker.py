@@ -13,7 +13,6 @@ class ProvinceWorker(Base):
             "out_of_province_share IS NULL OR (out_of_province_share >= 0 AND out_of_province_share <= 1)",
             name="ck_province_workers_share",
         ),
-        CheckConstraint("confidence_level IN ('A', 'B', 'C', 'D')", name="ck_province_workers_confidence_level"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -22,4 +21,3 @@ class ProvinceWorker(Base):
     workers: Mapped[int] = mapped_column(BigInteger)
     out_of_province_share: Mapped[float | None] = mapped_column(Numeric(5, 4))
     source_id: Mapped[int] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
-    confidence_level: Mapped[str] = mapped_column(String(1))

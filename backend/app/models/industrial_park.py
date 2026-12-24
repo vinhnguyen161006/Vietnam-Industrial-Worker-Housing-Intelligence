@@ -14,7 +14,6 @@ class IndustrialPark(Base):
         CheckConstraint("status IN ('operating', 'planned')", name="ck_industrial_parks_status"),
         CheckConstraint("area_ha > 0", name="ck_industrial_parks_area_positive"),
         CheckConstraint("occupancy IS NULL OR (occupancy >= 0 AND occupancy <= 1)", name="ck_industrial_parks_occupancy"),
-        CheckConstraint("confidence_level IN ('A', 'B', 'C', 'D')", name="ck_industrial_parks_confidence_level"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -28,7 +27,6 @@ class IndustrialPark(Base):
     boundary: Mapped[str | None] = mapped_column(Geometry(geometry_type="MULTIPOLYGON", srid=4326, spatial_index=False))
     notes: Mapped[str | None] = mapped_column(Text)
     source_id: Mapped[int] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
-    confidence_level: Mapped[str] = mapped_column(String(1))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

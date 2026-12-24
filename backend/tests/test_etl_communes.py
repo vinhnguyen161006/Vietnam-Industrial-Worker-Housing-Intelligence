@@ -90,27 +90,19 @@ def test_missing_population_file_yields_empty_frame(tmp_path):
 
 def test_population_file_with_unknown_commune_is_rejected(tmp_path):
     path = tmp_path / "commune_population.csv"
-    row = "99999,1000,2025,Test source,Publisher,https://example.org,2026-12-13,CC BY 4.0,B,official,Test,CSV,"
+    row = "99999,1000,2025,Test source,Publisher,https://example.org,2026-12-13,CC BY 4.0,official,Test,CSV,"
     path.write_text(",".join(POPULATION_COLUMNS) + "\n" + row + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="unknown commune codes"):
         load_commune_population(path, {"24000"})
 
 
-def test_population_file_with_invalid_confidence_is_rejected(tmp_path):
-    path = tmp_path / "commune_population.csv"
-    row = "24000,1000,2025,Test source,Publisher,https://example.org,2026-12-13,CC BY 4.0,Z,official,Test,CSV,"
-    path.write_text(",".join(POPULATION_COLUMNS) + "\n" + row + "\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="confidence_level"):
-        load_commune_population(path, {"24000"})
-
-
 def test_merge_keeps_official_population_and_the_worldpop_estimate():
-    worldpop = pd.DataFrame({"commune_code": ["1", "2", "3"], "population": [100, 200, 300], "confidence_level": ["C"] * 3})
-    official = pd.DataFrame({"commune_code": ["1", "2"], "population": [150, 180], "confidence_level": ["B"] * 2})
+    worldpop = pd.DataFrame({"commune_code": ["1", "2", "3"], "population": [100, 200, 300]})
+    official = pd.DataFrame({"commune_code": ["1", "2"], "population": [150, 180]})
     merged = merge_commune_population(worldpop, official).set_index("commune_code")
-    assert merged.loc["1", ["population", "population_worldpop", "confidence_level"]].tolist() == [150, 100, "B"]
+    assert merged.loc["1", ["population", "population_worldpop"]].tolist() == [150, 100]
     assert merged.loc["2", "population"] == 180
-    assert merged.loc["3", ["population", "population_worldpop", "confidence_level"]].tolist() == [300, 300, "C"]
+    assert merged.loc["3", ["population", "population_worldpop"]].tolist() == [300, 300]
 
 
 def test_merge_without_official_rows_keeps_worldpop_only():

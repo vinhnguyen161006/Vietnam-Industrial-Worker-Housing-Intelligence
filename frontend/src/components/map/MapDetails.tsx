@@ -6,7 +6,6 @@ import { fetchCompany, fetchPoi, fetchRoad } from '../../services/marketService'
 import { fetchCommuneStats } from '../../services/platformService'
 import { formatArea, formatDate, formatDecimal, formatInteger } from '../../utils/format'
 import {
-  CONFIDENCE_LABELS,
   INDUSTRY_LABELS,
   LOCATION_TYPE_LABELS,
   ORIGIN_LABELS,
@@ -37,7 +36,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function SourceRows({ name, url, date, level, verified }: { name: string; url: string; date: string; level: string; verified: string | null }) {
+function SourceRows({ name, url, date }: { name: string; url: string; date: string }) {
   return (
     <>
       <Row label="Nguồn">
@@ -50,8 +49,6 @@ function SourceRows({ name, url, date, level, verified }: { name: string; url: s
         )}
       </Row>
       <Row label="Ngày cập nhật">{formatDate(date)}</Row>
-      <Row label="Mức tin cậy">{CONFIDENCE_LABELS[level] ?? level}</Row>
-      <Row label="Kiểm chứng">{verified ? formatDate(verified) : 'Chưa kiểm chứng'}</Row>
     </>
   )
 }
@@ -129,7 +126,7 @@ function CommuneDetails({ code, picked, onPick }: { code: string; picked: string
             <Row label="Dân số">{item.population === null ? '—' : formatInteger(item.population)}</Row>
             <Row label="Năm">{item.population_year ?? '—'}</Row>
             <Row label="Mật độ">{item.density === null ? '—' : `≈${formatInteger(item.density)} người/km²`}</Row>
-            <Row label="Nguồn">Bộ Nội vụ, Công văn 2896/BNV-CQĐP (quy mô dân số 31/12/2024)</Row>
+            <Row label="Nguồn">Bộ Nội vụ, Công văn 2896/BNV-CQĐP</Row>
           </dl>
         )}
         {tab === 'poi' && <CountList counts={item.poi_counts} labels={POI_GROUP_LABELS} />}
@@ -180,7 +177,7 @@ function PoiDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps['onP
         <Row label="Tọa độ">
           {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
         </Row>
-        <SourceRows name={item.source_name} url={item.source_url} date={item.source_date} level={item.confidence_level} verified={item.verified_at} />
+        <SourceRows name={item.source_name} url={item.source_url} date={item.source_date} />
       </dl>
     </div>
   )
@@ -212,9 +209,8 @@ function CompanyDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps[
         <Row label="Xã, phường">{item.commune_name ?? '—'}</Row>
         <Row label="Khu công nghiệp">{item.park_code ?? '—'}</Row>
         <Row label="Nhập bởi">{ORIGIN_LABELS[item.origin]}</Row>
-        <SourceRows name={item.source_name} url={item.source_url} date={item.source_date} level={item.confidence_level} verified={item.verified_at} />
+        <SourceRows name={item.source_name} url={item.source_url} date={item.source_date} />
       </dl>
-      {item.location_precision === 'park' && <p className="text-xs text-ink-500">Điểm trên bản đồ là vị trí khu công nghiệp, không phải địa chỉ nhà máy.</p>}
     </div>
   )
 }
@@ -240,7 +236,7 @@ function RoadDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps['on
         <Row label="Số hiệu">{item.ref ?? '—'}</Row>
         <Row label="Chiều dài đoạn">{item.length_m === null ? '—' : `${formatInteger(item.length_m)} m`}</Row>
         <Row label="Đi qua">{item.communes.length === 0 ? '—' : item.communes.join(', ')}</Row>
-        <SourceRows name={item.source_name} url={item.source_url} date={item.source_date} level="C" verified={null} />
+        <SourceRows name={item.source_name} url={item.source_url} date={item.source_date} />
       </dl>
     </div>
   )

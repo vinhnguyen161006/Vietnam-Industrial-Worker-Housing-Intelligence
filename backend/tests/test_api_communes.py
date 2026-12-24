@@ -141,7 +141,6 @@ def test_quality_status_filter(client):
 
 def test_commune_population_is_official_with_worldpop_kept_beside_it(client):
     items = client.get("/api/v1/communes", params={"province": "75", "page_size": 500}).json()["items"]
-    assert {item["confidence_level"] for item in items} == {"B"}
     assert {item["population_year"] for item in items} == {2024}
     assert sum(item["population"] for item in items) == 4_491_408
     assert all(item["population_worldpop"] > 0 for item in items)

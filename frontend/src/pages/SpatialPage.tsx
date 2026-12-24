@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { ColumnChart, ScatterPlot, StackedBars } from '../components/charts/AnalyticsCharts'
+import { Gauge } from '../components/charts/MoreCharts'
+import BarList from '../components/charts/BarList'
+import ChartFrame from '../components/charts/ChartFrame'
+
 import PageHeader from '../components/common/PageHeader'
 import StatusPanel from '../components/common/StatusPanel'
+import ViewSwitcher, { useView } from '../components/common/ViewSwitcher'
 import BufferLayer from '../components/map/BufferLayer'
 import CommuneValueMap from '../components/map/CommuneValueMap'
 import MapClickPicker from '../components/map/MapClickPicker'
@@ -14,14 +20,15 @@ import type { BufferCenter, BufferResponse, DensityResponse, MarketGapResponse, 
 import { INDUSTRIES, POI_GROUPS } from '../types/market'
 import { FOCUS_PROVINCE } from '../utils/focus'
 import { formatDecimal, formatInteger } from '../utils/format'
-import { INDUSTRY_LABELS, POI_GROUP_LABELS } from '../utils/labels'
+import { equalBins } from '../utils/stats'
+import { INDUSTRY_COLORS, INDUSTRY_LABELS, POI_GROUP_COLORS, POI_GROUP_LABELS } from '../utils/labels'
 
 type Tool = 'buffer' | 'density' | 'gap'
-const TOOLS: { key: Tool; label: string }[] = [
+const TOOLS = [
   { key: 'buffer', label: 'Vùng đệm' },
   { key: 'density', label: 'Mật độ' },
   { key: 'gap', label: 'Khoảng trống thị trường' },
-]
+] as const satisfies readonly { key: Tool; label: string }[]
 const RADII = [1, 3, 5, 10] as const
 
 function Button({ active, onClick, children }: { active?: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -148,25 +155,47 @@ function BufferTool() {
             <div className="grid gap-3 text-sm md:grid-cols-2">
               <div>
                 <h3 className="mb-1 font-medium text-ink-900">Theo nhóm điểm quan tâm</h3>
-                <ul>{Object.entries(result.poi_groups).sort((a, b) => b[1] - a[1]).map(([code, count]) => <li key={code} className="flex justify-between border-b border-ink-100 py-1"><span>{POI_GROUP_LABELS[code]}</span><span className="tabular-nums">{formatInteger(count)}</span></li>)}</ul>
+                <BarList ariaLabel="Điểm quan tâm trong vùng đệm theo nhóm" data={Object.entries(result.poi_groups).sort((a, b) => b[1] - a[1]).map(([code, count]) => ({ label: POI_GROUP_LABELS[code] ?? code, value: count, color: POI_GROUP_COLORS[code] }))} />
               </div>
               <div>
                 <h3 className="mb-1 font-medium text-ink-900">Theo ngành doanh nghiệp</h3>
-                <ul>{Object.entries(result.company_industries).sort((a, b) => b[1] - a[1]).map(([code, count]) => <li key={code} className="flex justify-between border-b border-ink-100 py-1"><span>{INDUSTRY_LABELS[code]}</span><span className="tabular-nums">{formatInteger(count)}</span></li>)}</ul>
+                {Object.keys(result.company_industries).length === 0 ? <p className="text-ink-500">Không có doanh nghiệp trong vùng.</p> : <BarList ariaLabel="Doanh nghiệp trong vùng đệm theo ngành" data={Object.entries(result.company_industries).sort((a, b) => b[1] - a[1]).map(([code, count]) => ({ label: INDUSTRY_LABELS[code] ?? code, value: count, color: INDUSTRY_COLORS[code] }))} />}
               </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <ChartFrame title="Điểm quan tâm và doanh nghiệp theo khoảng cách" subtitle="Số lượng trong từng khoảng cách tới tâm (km)" columns={['Khoảng (km)', 'Điểm quan tâm', 'Doanh nghiệp']} rows={distanceBins(result).map((bin) => [bin.label, bin.pois, bin.companies])}>
+                <ColumnChart ariaLabel="Số điểm theo khoảng cách tới tâm vùng đệm" labels={distanceBins(result).map((bin) => bin.label)} values={distanceBins(result).map((bin) => bin.pois + bin.companies)} color="#2563eb" yName="Số điểm" xName="Khoảng cách (km)" />
+              </ChartFrame>
+              <ChartFrame title="Phủ lên xã, phường" subtitle="Tỷ lệ diện tích từng xã, phường nằm trong vùng đệm" columns={['Xã, phường', 'Tỷ lệ (%)']} rows={result.communes.map((row) => [row.commune_name, formatDecimal(row.area_share * 100)])}>
+                {(() => {
+                  const top = [...result.communes].sort((a, b) => b.area_share - a.area_share)[0]
+                  return top ? <Gauge ariaLabel={`Vùng đệm phủ ${formatDecimal(top.area_share * 100)}% diện tích ${top.commune_name}`} value={top.area_share * 100} label={`Phủ nhiều nhất: ${top.commune_name}`} /> : <p className="text-sm text-ink-500">Không có xã, phường nào.</p>
+                })()}
+              </ChartFrame>
             </div>
             <DataTable title="Xã, phường trong vùng đệm" columns={communeColumns} rows={result.communes} rowKey={(row) => row.commune_code} fileName="vung-dem-xa-phuong.csv" searchable={false} />
             <div className="rounded-lg bg-ink-50 p-3 text-xs text-ink-600">
               <p className="font-medium text-ink-800">Phương pháp và giới hạn</p>
               <p>Tâm: {result.center.lat.toFixed(5)}, {result.center.lng.toFixed(5)}. Bán kính {result.radius_km} km, tính theo khoảng cách đường thẳng.</p>
-              <p>Bản đồ chỉ vẽ tối đa 1.000 điểm quan tâm và 1.000 doanh nghiệp gần tâm nhất; các số liệu và bảng vẫn tính đủ tất cả.</p>
-              <p>Dân số phân bổ theo diện tích: giả định người dân phân bố đều trong từng xã, phường nên chỉ là ước tính (≈).</p>
+              <p>Bản đồ chỉ vẽ 1.000 điểm quan tâm và 1.000 doanh nghiệp gần tâm nhất. Số liệu và bảng tính trên toàn bộ.</p>
+              <p>Dân số phân bổ theo diện tích, giả định dân cư đều trong mỗi xã, phường. Đây là ước tính (≈).</p>
             </div>
           </section>
         )}
       </div>
     </div>
   )
+}
+
+function distanceBins(result: BufferResponse) {
+  const step = result.radius_km <= 1 ? 0.25 : result.radius_km <= 5 ? 1 : 2
+  const count = Math.ceil(result.radius_km / step)
+  return Array.from({ length: count }, (_, index) => {
+    const from = index * step
+    const to = from + step
+    const inBin = (point: { distance_m: number }) => point.distance_m / 1000 >= from && (point.distance_m / 1000 < to || (index === count - 1 && point.distance_m / 1000 <= to))
+    return { label: `${formatDecimal(from)}–${formatDecimal(to)}`, pois: result.pois.filter(inBin).length, companies: result.companies.filter(inBin).length }
+  })
 }
 
 function DensityTool() {
@@ -231,8 +260,18 @@ function DensityTool() {
         </StatusPanel>
       ) : (
         <>
-          <CommuneValueMap values={values} legendTitle={`Mật độ (${unitLabel[result.data.unit]})`} ramp="orange" compact height="h-[26rem]" formatValue={(value) => formatDecimal(value)} />
-          <p className="text-xs text-ink-500">Giá trị chia theo diện tích từng xã, phường. Dân số là ước tính nên mọi con số đều là ≈.</p>
+          <div className="grid gap-4 lg:grid-cols-5">
+            <div className="flex flex-col gap-2 lg:col-span-3">
+              <CommuneValueMap values={values} legendTitle={`Mật độ (${unitLabel[result.data.unit]})`} ramp="orange" compact height="h-[28rem]" formatValue={(value) => formatDecimal(value)} />
+              <p className="text-xs text-ink-500">Giá trị chia theo diện tích từng xã, phường. Mật độ dân số là ước tính (≈).</p>
+            </div>
+            <ChartFrame className="lg:col-span-2" title="Mật độ cao nhất" subtitle={unitLabel[result.data.unit]} columns={['Xã, phường', 'Mật độ']} rows={[...result.data.rows].sort((a, b) => b.value - a.value).slice(0, 12).map((row) => [row.commune_name, formatDecimal(row.value)])}>
+              <BarList ariaLabel="Mười hai xã, phường mật độ cao nhất" color="#c2410c" unit={unitLabel[result.data.unit]} data={[...result.data.rows].sort((a, b) => b.value - a.value).slice(0, 12).map((row) => ({ label: row.commune_name, value: Math.round(row.value * 100) / 100 }))} />
+            </ChartFrame>
+          </div>
+          <ChartFrame title="Phân phối mật độ"subtitle={`Số xã, phường theo khoảng mật độ (${unitLabel[result.data.unit]})`} columns={['Khoảng', 'Số xã, phường']} rows={equalBins(result.data.rows.map((row) => row.value)).map((bin) => [`${formatDecimal(bin.from)}–${formatDecimal(bin.to)}`, bin.count])}>
+            <ColumnChart ariaLabel="Phân phối mật độ theo xã, phường" color="#c2410c" labels={equalBins(result.data.rows.map((row) => row.value)).map((bin) => `${formatDecimal(bin.from)}–${formatDecimal(bin.to)}`)} values={equalBins(result.data.rows.map((row) => row.value)).map((bin) => bin.count)} />
+          </ChartFrame>
           <DataTable title="Mật độ theo xã, phường" columns={columns} rows={result.data.rows} rowKey={(row) => row.commune_code} fileName="mat-do-xa-phuong.csv" />
         </>
       )}
@@ -318,7 +357,42 @@ function GapTool() {
       <div className="flex flex-col gap-4">
         {result ? (
           <>
-            <CommuneValueMap values={values} legendTitle="Điểm khoảng trống" ramp="teal" compact height="h-[26rem]" formatValue={(value) => formatDecimal(value)} />
+            <div className="grid gap-4 xl:grid-cols-2">
+              <CommuneValueMap values={values} legendTitle="Điểm khoảng trống" ramp="teal" compact height="h-[26rem]" formatValue={(value) => formatDecimal(value)} />
+              <ChartFrame
+                title="Thành phần điểm của 10 xã, phường dẫn đầu"
+                subtitle="Mỗi đoạn là điểm của một tiêu chí"
+                columns={['Xã, phường', 'Dân số', 'Tiếp cận', 'Cạnh tranh thấp']}
+                rows={result.rows.slice(0, 10).map((row) => [row.commune_name, formatDecimal(row.population_score * result.weights.population), formatDecimal(row.accessibility_score * result.weights.accessibility), formatDecimal(row.competition_score * result.weights.competition)])}
+              >
+                <StackedBars
+                  ariaLabel="Thành phần điểm khoảng trống của 10 xã, phường dẫn đầu"
+                  categories={result.rows.slice(0, 10).map((row) => row.commune_name)}
+                  series={[
+                    { name: 'Dân số', color: '#1d3a63', values: result.rows.slice(0, 10).map((row) => Math.round(row.population_score * result.weights.population * 10) / 10) },
+                    { name: 'Tiếp cận', color: '#0d9488', values: result.rows.slice(0, 10).map((row) => Math.round(row.accessibility_score * result.weights.accessibility * 10) / 10) },
+                    { name: 'Cạnh tranh thấp', color: '#f59e0b', values: result.rows.slice(0, 10).map((row) => Math.round(row.competition_score * result.weights.competition * 10) / 10) },
+                  ]}
+                />
+              </ChartFrame>
+            </div>
+            <ChartFrame
+              title="Mật độ dân số và mức phục vụ hiện có"
+              subtitle="Góc dưới phải: đông dân, ít điểm cùng loại. Cam: 10 xã, phường điểm cao nhất"
+              columns={['Xã, phường', 'Mật độ (≈)', 'Hiện có/10.000 dân']}
+              rows={result.rows.filter((row) => row.population_density !== null && row.existing_per_10k !== null).map((row) => [row.commune_name, formatInteger(row.population_density), formatDecimal(row.existing_per_10k)])}
+            >
+              <ScatterPlot
+                ariaLabel="Biểu đồ phân tán mật độ dân số và số điểm hiện có trên 10.000 dân"
+                points={result.rows.filter((row) => row.population_density !== null && row.existing_per_10k !== null).map((row) => ({ id: row.commune_code, label: row.commune_name, x: row.population_density ?? 0, y: row.existing_per_10k ?? 0, group: row.rank <= 10 ? 'top' : 'rest' }))}
+                groups={[{ key: 'top', label: '10 xã, phường dẫn đầu', color: '#ea580c' }, { key: 'rest', label: 'Còn lại', color: '#94a3b8' }]}
+                xName="Mật độ (≈ người/km²)"
+                yName="Hiện có/10.000 dân"
+                logX
+                formatX={formatInteger}
+                formatY={formatDecimal}
+              />
+            </ChartFrame>
             <DataTable title="Xếp hạng xã, phường" columns={columns} rows={result.rows} rowKey={(row) => row.commune_code} fileName="khoang-trong-thi-truong.csv" />
             <div className="rounded-lg bg-ink-50 p-3 text-xs text-ink-600">
               <p className="font-medium text-ink-800">Cách tính</p>
@@ -335,24 +409,11 @@ function GapTool() {
 }
 
 export default function SpatialPage() {
-  const [tool, setTool] = useState<Tool>('buffer')
+  const [tool, setTool] = useView(TOOLS)
   return (
     <div>
       <PageHeader title="Phân tích không gian" subtitle="Vùng đệm, mật độ và khoảng trống thị trường trên bản đồ Đồng Nai" />
-      <div role="tablist" aria-label="Công cụ" className="mb-4 flex flex-wrap gap-2">
-        {TOOLS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={tool === item.key}
-            onClick={() => setTool(item.key)}
-            className={`rounded-lg px-4 py-2 text-sm font-medium ${tool === item.key ? 'bg-brand-600 text-white' : 'border border-ink-200 bg-white text-ink-700 hover:bg-ink-50'}`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <ViewSwitcher views={TOOLS} value={tool} onChange={setTool} label="Công cụ" />
       <div role="tabpanel">
         {tool === 'buffer' && <BufferTool />}
         {tool === 'density' && <DensityTool />}

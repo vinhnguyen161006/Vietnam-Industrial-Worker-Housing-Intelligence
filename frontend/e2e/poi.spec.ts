@@ -10,6 +10,7 @@ test('the KPIs match the API and the table lists every commune', async ({ page, 
   const data = await getJson<Poi>(request, '/analytics/poi')
   await page.goto('/analytics/poi')
   await expect(page.getByRole('region', { name: 'Tổng điểm quan tâm' })).toContainText(formatInteger(data.total))
+  await page.getByRole('tab', { name: 'Danh sách' }).click()
   await expect(page.getByRole('region', { name: 'Điểm quan tâm theo xã, phường' })).toContainText(`1–10 / ${data.matrix.length}`)
 })
 
@@ -19,6 +20,7 @@ test('the group filter narrows every figure', async ({ page, request, watch }) =
   await page.getByRole('combobox', { name: /^Nhóm/ }).selectOption('education')
   await expect(page).toHaveURL(/group=education/)
   await expect(page.getByRole('region', { name: 'Tổng điểm quan tâm' })).toContainText(formatInteger(data.total))
+  await page.getByRole('tab', { name: 'Bản đồ' }).click()
   await expect(page.getByTestId('map')).toHaveAttribute('data-pois-features', String(data.total))
 })
 
@@ -31,7 +33,7 @@ test('the group in the URL is applied on load and reset clears it', async ({ pag
 })
 
 test('the directory searches by name and links to the map', async ({ page, watch }) => {
-  await page.goto('/analytics/poi')
+  await page.goto('/analytics/poi?view=list')
   await page.getByLabel('Tìm theo tên').fill('trường')
   await expect(page).toHaveURL(/q=/)
   const directory = page.getByRole('region', { name: 'Danh sách điểm quan tâm' })
@@ -41,6 +43,14 @@ test('the directory searches by name and links to the map', async ({ page, watch
 })
 
 test('a name with no match shows an empty list', async ({ page, watch }) => {
-  await page.goto('/analytics/poi?q=zzzzqqqq')
+  await page.goto('/analytics/poi?view=list&q=zzzzqqqq')
   await expect(page.getByRole('region', { name: 'Danh sách điểm quan tâm' }).getByText('Không có bản ghi nào')).toBeVisible()
+})
+
+test('the structure and coverage views answer their questions', async ({ page, watch }) => {
+  await page.goto('/analytics/poi?view=structure')
+  await expect(page.getByRole('region', { name: 'Cơ cấu theo nhóm' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Độ phủ' }).click()
+  await expect(page.getByRole('region', { name: 'Ít tiện ích nhất' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Mức phục vụ theo nhóm' })).toBeVisible()
 })

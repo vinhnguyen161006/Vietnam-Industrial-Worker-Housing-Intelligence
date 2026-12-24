@@ -7,7 +7,7 @@ from app.schemas.common import LatLng
 from app.schemas.poi import PoiCategory
 
 SearchType = Literal["commune", "poi", "company", "road"]
-DatasetId = Literal["boundaries", "roads", "pois", "population", "companies"]
+DatasetId = Literal["boundaries", "roads", "pois", "population", "companies", "parks", "housing"]
 RadiusKm = Literal[1, 3, 5, 10]
 
 
@@ -52,7 +52,6 @@ class DatasetItem(BaseModel):
     source_urls: list[str]
     year: int | None
     updated: date | None
-    confidence_level: str | None
     coverage: float
     status: Literal["ready", "empty"]
 

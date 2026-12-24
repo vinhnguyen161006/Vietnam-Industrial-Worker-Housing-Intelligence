@@ -135,7 +135,6 @@ def test_selected_park_has_area_point_and_source():
     assert row["status"] == "operating"
     assert 400 < float(row["area_ha"]) < 500
     assert shape.contains(Point(float(row["longitude"]), float(row["latitude"])))
-    assert row["confidence_level"] == "C"
     assert row["data_status"] == "derived"
     assert row["occupancy"] == ""
     assert "https://www.openstreetmap.org/relation/9001" in row["row_notes"]

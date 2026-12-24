@@ -12,7 +12,6 @@ class Poi(Base):
     __table_args__ = (
         UniqueConstraint("osm_type", "osm_id", name="uq_pois_osm"),
         CheckConstraint("osm_type IN ('node', 'way', 'relation')", name="ck_pois_osm_type"),
-        CheckConstraint("confidence_level IN ('A', 'B', 'C', 'D')", name="ck_pois_confidence_level"),
         Index("ix_pois_category", "category"),
         Index("ix_pois_commune_code", "commune_code"),
     )
@@ -27,7 +26,6 @@ class Poi(Base):
     commune_code: Mapped[str | None] = mapped_column(String(5))
     geometry: Mapped[str] = mapped_column(Geometry(geometry_type="POINT", srid=4326, spatial_index=True))
     source_id: Mapped[int] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
-    confidence_level: Mapped[str] = mapped_column(String(1))
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     verified_by: Mapped[str | None] = mapped_column(String(255))
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

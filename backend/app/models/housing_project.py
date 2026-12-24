@@ -14,7 +14,6 @@ class HousingProject(Base):
         CheckConstraint("status IN ('planned', 'under_construction', 'operating')", name="ck_housing_projects_status"),
         CheckConstraint("units > 0", name="ck_housing_projects_units_positive"),
         CheckConstraint("rent_vnd_month IS NULL OR rent_vnd_month > 0", name="ck_housing_projects_rent_positive"),
-        CheckConstraint("confidence_level IN ('A', 'B', 'C', 'D')", name="ck_housing_projects_confidence_level"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -28,7 +27,6 @@ class HousingProject(Base):
     location: Mapped[str] = mapped_column(Geometry(geometry_type="POINT", srid=4326, spatial_index=True))
     notes: Mapped[str | None] = mapped_column(Text)
     source_id: Mapped[int] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
-    confidence_level: Mapped[str] = mapped_column(String(1))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

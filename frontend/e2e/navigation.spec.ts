@@ -1,9 +1,9 @@
 import { expect, expectHeading, signInToken, test } from './helpers'
 
 const PAGES = [
-  { link: 'Tổng quan', path: /\/dashboard$/, heading: 'Tổng quan thị trường Đồng Nai' },
+  { link: 'Tổng quan', path: /\/dashboard$/, heading: 'Tổng quan Đồng Nai' },
   { link: 'Bản đồ', path: /\/map$/, heading: 'Bản đồ' },
-  { link: 'Dân số', path: /\/analytics\/population$/, heading: 'Phân tích dân số' },
+  { link: 'Dân số', path: /\/analytics\/population$/, heading: 'Dân số' },
   { link: 'Điểm quan tâm', path: /\/analytics\/poi$/, heading: 'Điểm quan tâm' },
   { link: 'Doanh nghiệp', path: /\/analytics\/business$/, heading: 'Doanh nghiệp' },
   { link: 'So sánh khu vực', path: /\/compare$/, heading: 'So sánh khu vực' },

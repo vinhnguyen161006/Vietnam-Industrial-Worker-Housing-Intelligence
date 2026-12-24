@@ -62,11 +62,10 @@ def build_commune_population(raster_path: Path, retrieved: date) -> pd.DataFrame
             "source_url": WORLDPOP_URL,
             "access_date": retrieved.isoformat(),
             "license": "CC BY 4.0",
-            "confidence_level": "C",
             "data_status": "derived",
             "data_description": "Estimated residential population per 100 m cell, constrained to settlement areas, summed over each commune polygon (cells whose centre lies inside the polygon)",
             "file_format": "GeoTIFF (zonal sum to CSV)",
-            "notes": "Level C estimate, not an official commune population. Province sums differ from NSO 2025 because of method and reference date",
+            "notes": "Estimate, not an official commune population. Province sums differ from NSO 2025 because of method and reference date",
         }
         for code, total in totals.items()
     ]

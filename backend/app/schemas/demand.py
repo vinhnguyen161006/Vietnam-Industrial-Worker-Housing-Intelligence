@@ -8,7 +8,6 @@ class Assumption(BaseModel):
     label: str
     value: float
     unit: str
-    level: str
     origin: str
 
 
@@ -24,7 +23,6 @@ class ParkDemand(BaseModel):
     gap: float
     allocated: float
     unallocated: bool
-    workers_level: str
 
 
 class CommuneDemand(BaseModel):
@@ -39,7 +37,6 @@ class DemandResponse(BaseModel):
     message: str | None
     workers_total: float | None
     workers_year: int | None
-    workers_level: str | None
     workers_source: SourceRef | None
     share_origin: str | None
     assumptions: list[Assumption]
