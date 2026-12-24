@@ -121,7 +121,6 @@ MANUAL_SOURCE = {
     "license": None,
     "file_format": "HTML pages (transcribed to CSV)",
     "data_status": "official",
-    "confidence_level": "B",
     "notes": "Coordinates come from the typed values, from Nominatim (ODbL) for the address, or from the park point; location_precision says which",
 }
 OSM_SOURCE = {
@@ -134,7 +133,6 @@ OSM_SOURCE = {
     "license": "ODbL 1.0",
     "file_format": "OSM PBF (filtered to GeoPackage)",
     "data_status": "derived",
-    "confidence_level": "C",
     "notes": "Community-mapped; not a complete company register. Polygons are reduced to a representative point",
 }
 
@@ -149,7 +147,6 @@ DIRECTORY_SOURCE = {
     "license": None,
     "file_format": "JSON (hand-added coords)",
     "data_status": "derived",
-    "confidence_level": "D",
     "notes": "Industry is the group of the listing, matched to the platform industry list. Coordinates were typed by the team and are not verified; the licence of the directory has not been checked. A company listed under two groups appears twice",
 }
 
@@ -294,7 +291,6 @@ def load_companies(session: Session, manual_path: Path = COMPANIES_PATH, layers_
                 "source_url": row.source_url if is_manual else OSM_SOURCE["source_url"],
                 "access_date": row.access_date if is_manual and not pd.isna(row.access_date) else collected,
                 "source_id": manual_source if is_manual else osm_source,
-                "confidence_level": "B" if is_manual else "C",
             }
         )
     for start in range(0, len(rows), 2000):
@@ -307,7 +303,7 @@ def load_companies(session: Session, manual_path: Path = COMPANIES_PATH, layers_
         session.execute(
             insert(Company),
             [
-                {**row, "location_type": "unknown", "origin": "manual", "location_precision": "exact", "source_id": directory_source, "confidence_level": "D"}
+                {**row, "location_type": "unknown", "origin": "manual", "location_precision": "exact", "source_id": directory_source}
                 for row in directory
             ],
         )

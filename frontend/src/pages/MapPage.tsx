@@ -18,7 +18,7 @@ import type { PathStyle } from '../components/map/mapStyle'
 import { useAsync } from '../hooks/useAsync'
 import { useCommuneGeoJson } from '../hooks/useCommuneGeoJson'
 import { fetchCompanyGeoJson, fetchPoiGeoJson } from '../services/marketService'
-import { DEFAULT_DEMAND_PARAMS, fetchDemand, fetchHousingGeoJson } from '../services/parkService'
+import { DEFAULT_DEMAND_PARAMS, fetchDemand, fetchHousingGeoJson, fetchParkGeoJson } from '../services/parkService'
 import { fetchOverview } from '../services/platformService'
 import type { CommuneFeatureProperties } from '../types/commune'
 import { INDUSTRIES, POI_GROUPS, ROAD_CLASSES, type CompanyProperties, type IndustryCode, type PoiGroup, type PoiProperties, type RoadClass } from '../types/market'
@@ -45,6 +45,7 @@ const MODES: { key: ColorMode; label: string; legend: string }[] = [
   { key: 'gap', label: 'Thiếu chỗ ở công nhân (mở rộng)', legend: 'Thiếu chỗ ở (người, ước tính)' },
 ]
 const HOUSING_COLOR = '#db2777'
+const PARK_COLOR = '#c2410c'
 
 const POI_COLOR_EXPRESSION: unknown[] = ['match', ['get', 'category'], ...POI_GROUPS.flatMap((group) => [group, POI_GROUP_COLORS[group]]), '#64748b']
 const COMPANY_COLOR_EXPRESSION: unknown[] = ['match', ['get', 'industry_code'], ...INDUSTRIES.flatMap((code) => [code, INDUSTRY_COLORS[code]]), '#94a3b8']
@@ -83,6 +84,7 @@ export default function MapPage() {
   const modeParam = searchParams.get('mode')
   const mode: ColorMode = modeParam === 'population' || modeParam === 'gap' ? modeParam : 'density'
   const housingOn = searchParams.get('ext') === 'housing'
+  const parksOn = searchParams.get('parks') === '1'
   const modeInfo = MODES.find((item) => item.key === mode) ?? MODES[0]
   const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
   const [place, setPlace] = useState<PlacePoint | null>(null)
@@ -94,6 +96,7 @@ export default function MapPage() {
   const pois = useAsync(fetchPoiGeoJson, [])
   const companies = useAsync(fetchCompanyGeoJson, [])
   const overview = useAsync(fetchOverview, [])
+  const parks = useAsync(() => (parksOn ? fetchParkGeoJson(FOCUS_PROVINCE) : Promise.resolve(null)), [parksOn])
   const housing = useAsync(() => (housingOn ? fetchHousingGeoJson(FOCUS_PROVINCE) : Promise.resolve(null)), [housingOn])
   const demand = useAsync(() => (mode === 'gap' ? fetchDemand(DEFAULT_DEMAND_PARAMS) : Promise.resolve(null)), [mode === 'gap'])
   const gapByCommune = useMemo(() => new Map((demand.data?.communes ?? []).map((item) => [item.commune_code, item.allocated_gap])), [demand.data])
@@ -150,7 +153,7 @@ export default function MapPage() {
   const resetFilters = useCallback(
     () =>
       update((next) => {
-        ;['layers', 'groups', 'industries', 'classes', 'mode', 'ext'].forEach((name) => next.delete(name))
+        ;['layers', 'groups', 'industries', 'classes', 'mode', 'ext', 'parks'].forEach((name) => next.delete(name))
       }),
     [update],
   )
@@ -224,7 +227,7 @@ export default function MapPage() {
     )
   }
 
-  const layerError = pois.error ?? companies.error ?? housing.error ?? demand.error
+  const layerError = pois.error ?? companies.error ?? parks.error ?? housing.error ?? demand.error
   const counts = {
     groups: Object.fromEntries((overview.data?.poi_groups ?? []).map((item) => [item.code, item.count])),
     industries: Object.fromEntries((overview.data?.industries ?? []).map((item) => [item.code, item.count])),
@@ -255,6 +258,20 @@ export default function MapPage() {
         {on('companies') && visibleCompanies && (
           <ClusterLayer<CompanyProperties> layerId="companies" data={visibleCompanies} colorBy={COMPANY_COLOR_EXPRESSION} clusterColor="#0f766e" individual onSelect={(item) => select('company', item.id)} />
         )}
+        {parksOn && parks.data && (
+          <PointLayer
+            layerId="parks"
+            data={parks.data}
+            color={PARK_COLOR}
+            radius={11}
+            renderPopup={(item) => (
+              <div className="flex max-w-60 flex-col gap-1 text-sm">
+                <strong className="text-ink-900">{item.name}</strong>
+                <span>{HOUSING_STATUS_LABELS[String(item.status)] ?? item.status}{item.area_ha ? ` · ${formatInteger(Number(item.area_ha))} ha` : ''}</span>
+              </div>
+            )}
+          />
+        )}
         {housingOn && housing.data && (
           <PointLayer
             layerId="housing"
@@ -265,7 +282,7 @@ export default function MapPage() {
               <div className="flex max-w-60 flex-col gap-1 text-sm">
                 <strong className="text-ink-900">{item.name}</strong>
                 <span>{formatInteger(Number(item.units))} căn · {HOUSING_STATUS_LABELS[String(item.status)] ?? item.status}</span>
-                <span className="text-xs text-ink-500">Mức {item.confidence_level}, vị trí gần đúng</span>
+                <span className="text-xs text-ink-500">Vị trí gần đúng</span>
               </div>
             )}
           />
@@ -292,7 +309,7 @@ export default function MapPage() {
             {layerError && <p className="text-xs text-red-600">Không tải được một số lớp: {layerError}</p>}
             <p className="rounded-lg bg-ink-50 px-3 py-2 text-xs text-ink-700">
               {shownPoints === 0
-                ? 'Chọn nhóm điểm quan tâm hoặc ngành doanh nghiệp bên dưới để hiện điểm trên bản đồ.'
+                ? 'Chọn nhóm điểm quan tâm hoặc ngành doanh nghiệp để hiện điểm trên bản đồ.'
                 : `Đang hiện ${formatInteger(shownPoints)} điểm, mỗi điểm một chấm.`}
             </p>
             {on('pois') && (
@@ -327,7 +344,7 @@ export default function MapPage() {
                     <span className="text-xs text-ink-500">{formatInteger(counts.industries[item] ?? 0)}</span>
                   </label>
                 ))}
-                <p className="mt-1 text-xs text-ink-500">Doanh nghiệp cùng khu công nghiệp được rải quanh khu để nhìn rõ từng điểm; chưa có địa chỉ riêng.</p>
+                <p className="mt-1 text-xs text-ink-500">Doanh nghiệp cùng một khu công nghiệp được rải quanh khu để dễ nhìn. Chưa có địa chỉ riêng.</p>
               </fieldset>
             )}
             <div className="flex flex-col gap-1.5">
@@ -337,6 +354,10 @@ export default function MapPage() {
                   {item.label}
                 </label>
               ))}
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={parksOn} onChange={() => update((next) => (parksOn ? next.delete('parks') : next.set('parks', '1')))} className="accent-brand-600" />
+                Khu công nghiệp
+              </label>
             </div>
             {filled && (
               <div role="radiogroup" aria-label="Tô màu xã, phường" className="flex flex-col gap-1">

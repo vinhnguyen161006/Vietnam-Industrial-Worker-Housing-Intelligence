@@ -23,9 +23,6 @@ from app.services.stats_service import commune_stats, density
 POPULATION_YEARS_SQL = text(
     "SELECT DISTINCT population_year FROM communes WHERE province_code = :province AND population_year IS NOT NULL ORDER BY population_year"
 )
-POPULATION_LEVEL_SQL = text(
-    "SELECT max(confidence_level) FROM communes WHERE province_code = :province AND population IS NOT NULL"
-)
 POI_SOURCES_SQL = text(
     "SELECT s.id AS source_id, s.source_name, count(*) AS total FROM pois p JOIN data_sources s ON s.id = p.source_id GROUP BY s.id, s.source_name ORDER BY total DESC"
 )
@@ -141,7 +138,6 @@ def population_analytics(
     return PopulationAnalytics(
         year=year or (years[-1] if years else None),
         years=years,
-        confidence_level=db.execute(POPULATION_LEVEL_SQL, {"province": province}).scalar_one(),
         total_population=total_population,
         average_density=density(total_population, total_area),
         units=len(selected),

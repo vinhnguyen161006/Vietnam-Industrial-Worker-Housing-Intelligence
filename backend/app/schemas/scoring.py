@@ -51,7 +51,6 @@ class ScoredCommune(BaseModel):
     commune_name: str
     province_code: str
     score: float
-    confidence: float
     missing: list[str]
     criteria: list[CriterionOut]
 

@@ -47,7 +47,6 @@ def to_item(row) -> CompanyItem:
         source_date=company.access_date,
         verified_at=company.verified_at,
         edited_at=company.edited_at,
-        confidence_level=company.confidence_level,
     )
 
 

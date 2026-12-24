@@ -7,7 +7,7 @@ test('the dashboard shows an error state and recovers on retry', async ({ page, 
   await expect(page.getByText(/Không tải được tổng quan/)).toBeVisible()
   await page.unroute('**/analytics/overview')
   await page.getByRole('button', { name: 'Thử lại' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan thị trường Đồng Nai')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan Đồng Nai')
 })
 
 test('the data sources page shows an error state when the catalog fails', async ({ page, watch }) => {
@@ -32,5 +32,5 @@ test('the loading state appears while the overview is slow', async ({ page, watc
   })
   await page.goto('/dashboard')
   await expect(page.getByText('Đang tải tổng quan...')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan thị trường Đồng Nai')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan Đồng Nai')
 })

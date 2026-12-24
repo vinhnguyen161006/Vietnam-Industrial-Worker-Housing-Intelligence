@@ -73,7 +73,6 @@ export interface PoiItem {
   source_date: string
   verified_at: string | null
   edited_at: string | null
-  confidence_level: string
 }
 
 export interface CompanyItem {
@@ -97,7 +96,6 @@ export interface CompanyItem {
   source_date: string
   verified_at: string | null
   edited_at: string | null
-  confidence_level: string
 }
 
 export interface RoadDetail {

@@ -17,7 +17,6 @@ class CommuneSummary(BaseModel):
     population: int | None
     population_year: int | None
     population_density: float | None
-    confidence_level: str | None
     population_status: str
     population_worldpop: int | None
 

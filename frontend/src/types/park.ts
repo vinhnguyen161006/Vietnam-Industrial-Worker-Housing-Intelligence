@@ -19,7 +19,6 @@ export interface ParkItem {
   latitude: number
   longitude: number
   notes: string | null
-  confidence_level: string
   source: SourceRef
 }
 
@@ -37,7 +36,6 @@ export interface Assumption {
   label: string
   value: number
   unit: string
-  level: string
   origin: string
 }
 
@@ -53,7 +51,6 @@ export interface ParkDemand {
   gap: number
   allocated: number
   unallocated: boolean
-  workers_level: string
 }
 
 export interface CommuneDemand {
@@ -68,7 +65,6 @@ export interface DemandResponse {
   message: string | null
   workers_total: number | null
   workers_year: number | null
-  workers_level: string | null
   workers_source: SourceRef | null
   share_origin: string | null
   assumptions: Assumption[]
@@ -101,7 +97,6 @@ export interface HousingProjectItem {
   latitude: number
   longitude: number
   notes: string | null
-  confidence_level: string
   source: SourceRef
 }
 
@@ -111,6 +106,5 @@ export interface RentalPriceItem {
   min_vnd: number
   max_vnd: number
   effective_date: string
-  confidence_level: string
   source: SourceRef
 }

@@ -31,7 +31,6 @@ def list_housing(db: Session, province: str | None, page: int, page_size: int) -
             latitude=row.lat,
             longitude=row.lng,
             notes=row.HousingProject.notes,
-            confidence_level=row.HousingProject.confidence_level,
             source=sources[row.HousingProject.source_id],
         )
         for row in rows
@@ -53,7 +52,6 @@ def list_rental_prices(db: Session, province: str | None, page: int, page_size: 
             min_vnd=row.RentalPrice.min_vnd,
             max_vnd=row.RentalPrice.max_vnd,
             effective_date=row.RentalPrice.effective_date,
-            confidence_level=row.RentalPrice.confidence_level,
             source=sources[row.RentalPrice.source_id],
         )
         for row in rows
@@ -74,7 +72,6 @@ def list_province_workers(db: Session, province: str | None) -> Page[ProvinceWor
             year=row.year,
             workers=row.workers,
             out_of_province_share=float(row.out_of_province_share) if row.out_of_province_share is not None else None,
-            confidence_level=row.confidence_level,
             source=sources[row.source_id],
         )
         for row in rows

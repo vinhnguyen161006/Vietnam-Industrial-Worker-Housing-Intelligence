@@ -102,14 +102,8 @@ export const DATASET_LABELS: Record<DatasetId, string> = {
   pois: 'Điểm quan tâm',
   population: 'Dân số xã, phường',
   companies: 'Doanh nghiệp',
-}
-
-export const DATASET_NOTES: Record<DatasetId, string> = {
-  boundaries: 'Ranh giới tỉnh và 95 xã, phường theo cấu trúc hành chính 2025.',
-  roads: 'Mạng lưới đường từ OpenStreetMap, chia thành năm cấp theo loại đường và số hiệu.',
-  pois: 'Điểm quan tâm từ OpenStreetMap, gom thành mười nhóm; khu công nghiệp lấy từ danh sách của Ban quản lý.',
-  population: 'Quy mô dân số 31/12/2024 theo Công văn 2896/BNV-CQĐP (bảng tổng hợp thứ cấp); lưới WorldPop giữ làm số ước tính tham chiếu.',
-  companies: 'Dự án trong các khu công nghiệp theo danh sách chính thức, kèm doanh nghiệp gắn thẻ trên OpenStreetMap.',
+  parks: 'Khu công nghiệp',
+  housing: 'Nhà ở công nhân',
 }
 
 export const QUALITY_LABELS: Record<string, { label: string; formula: string }> = {
@@ -129,20 +123,12 @@ export const OPTIONAL_FIELD_LABELS: Record<string, string> = {
   industry: 'Mô tả ngành',
 }
 
-export const CONFIDENCE_LABELS: Record<string, string> = {
-  A: 'A · Chính thức',
-  B: 'B · Cơ quan công bố, tổng hợp',
-  C: 'C · Ước tính',
-  D: 'D · Giả định',
-}
-
 export const CRITERION_LABELS: Record<CriterionKey, string> = {
   allocated_gap: 'Thiếu hụt nhà ở',
   access: 'Gần khu công nghiệp',
   labour_pool: 'Nguồn lao động',
   rent: 'Giá thuê',
   competition: 'Ít cạnh tranh',
-  confidence: 'Độ đầy đủ dữ liệu',
 }
 
 export const CRITERION_SHORT: Record<CriterionKey, string> = {
@@ -151,7 +137,6 @@ export const CRITERION_SHORT: Record<CriterionKey, string> = {
   labour_pool: 'Lao động',
   rent: 'Giá thuê',
   competition: 'Ít cạnh tranh',
-  confidence: 'Dữ liệu',
 }
 
 export const CRITERION_STRENGTHS: Record<CriterionKey, string> = {
@@ -160,16 +145,23 @@ export const CRITERION_STRENGTHS: Record<CriterionKey, string> = {
   labour_pool: 'dân số đông',
   rent: 'giá thuê tham chiếu cao',
   competition: 'ít dự án cạnh tranh',
-  confidence: 'dữ liệu đầy đủ',
 }
 
-export const CRITERION_ORDER: CriterionKey[] = ['allocated_gap', 'access', 'labour_pool', 'rent', 'competition', 'confidence']
+export const CRITERION_ORDER: CriterionKey[] = ['allocated_gap', 'access', 'labour_pool', 'rent', 'competition']
 
 export const ASSUMPTION_LABELS: Record<string, { label: string; unit: string }> = {
   r: { label: 'Tỷ lệ công nhân cần thuê nhà', unit: '' },
   T: { label: 'Khoảng cách đi làm tối đa', unit: 'km' },
   k: { label: 'Hệ số đường vòng', unit: '×' },
   persons_per_unit: { label: 'Số người mỗi căn', unit: 'người' },
+}
+
+export const DEMAND_ASSUMPTION_LABELS: Record<string, string> = {
+  rent_share: 'Tỷ lệ công nhân ngoại tỉnh cần thuê nhà (r)',
+  threshold_km: 'Khoảng cách đi làm tối đa, km (T)',
+  tortuosity: 'Hệ số đường vòng (k)',
+  persons_per_unit: 'Số người mỗi căn',
+  out_of_province_share: 'Tỷ lệ công nhân ngoại tỉnh (m)',
 }
 
 export const HOUSING_STATUS_LABELS: Record<string, string> = {

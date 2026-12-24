@@ -105,9 +105,9 @@ def test_business_rejects_unknown_industry(client):
     assert client.get(f"{PREFIX}/analytics/business", params={"industry": "mining"}).status_code == 422
 
 
-def test_compare_two_to_four(client, imported):
-    codes = [row["commune_code"] for row in client.get(f"{PREFIX}/analytics/population").json()["rows"]][:4]
-    for size in (2, 3, 4):
+def test_compare_two_to_five(client, imported):
+    codes = [row["commune_code"] for row in client.get(f"{PREFIX}/analytics/population").json()["rows"]][:5]
+    for size in (2, 3, 4, 5):
         body = client.post(f"{PREFIX}/analytics/compare", json={"communes": codes[:size]}).json()
         assert [item["commune_code"] for item in body["communes"]] == codes[:size]
     assert client.post(f"{PREFIX}/analytics/compare", json={"communes": codes[:1]}).status_code == 422

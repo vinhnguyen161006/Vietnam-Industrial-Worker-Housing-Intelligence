@@ -41,7 +41,7 @@ def test_search_wildcards_are_literal(client, imported):
 
 def test_map_layers_counts_match_tables(client, imported):
     layers = {item["id"]: item for item in client.get(f"{PREFIX}/map/layers").json()}
-    assert set(layers) == {"boundaries", "roads", "pois", "population", "companies"}
+    assert set(layers) == {"boundaries", "roads", "pois", "population", "companies", "parks", "housing"}
     with imported.connect() as connection:
         assert layers["pois"]["records"] == connection.exec_driver_sql("SELECT count(*) FROM pois").scalar_one()
         assert layers["roads"]["records"] == connection.exec_driver_sql("SELECT count(*) FROM roads").scalar_one()

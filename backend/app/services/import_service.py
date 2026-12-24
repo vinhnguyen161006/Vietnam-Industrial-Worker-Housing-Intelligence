@@ -51,8 +51,8 @@ DUPLICATE_SQL = {
 COMMUNE_CODES_SQL = text("SELECT commune_code FROM communes WHERE province_code = :province")
 SOURCE_SQL = text(
     "INSERT INTO data_sources (source_name, publisher, source_url, data_description, statistical_year, administrative_version, file_format, "
-    "collection_date, data_status, confidence_level, notes) VALUES (:name, 'Administrator upload', :url, :description, :year, '2025-07-01', 'upload', "
-    ":today, 'derived', 'D', 'Rows entered through the data management page; not independently verified.') "
+    "collection_date, data_status, notes) VALUES (:name, 'Administrator upload', :url, :description, :year, '2025-07-01', 'upload', "
+    ":today, 'derived', 'Rows entered through the data management page; not independently verified.') "
     "ON CONFLICT ON CONSTRAINT uq_data_sources_name_year DO UPDATE SET collection_date = EXCLUDED.collection_date, source_url = EXCLUDED.source_url "
     "RETURNING id"
 )
@@ -224,7 +224,7 @@ def write_records(db: Session, dataset: str, records: list[dict], file_name: str
     if dataset == "population":
         db.execute(
             text(
-                "UPDATE communes SET population = :population, population_year = :year, population_source_id = :source, confidence_level = 'D', updated_at = now() "
+                "UPDATE communes SET population = :population, population_year = :year, population_source_id = :source, updated_at = now() "
                 "WHERE commune_code = :commune_code"
             ),
             [{**record, "source": source_id} for record in records],
@@ -233,14 +233,14 @@ def write_records(db: Session, dataset: str, records: list[dict], file_name: str
     point = "ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)"
     if dataset == "pois":
         statement = text(
-            f"INSERT INTO pois (name, category, subtype, commune_code, park_code, geometry, source_id, confidence_level, edited_at) "
-            f"VALUES (:name, :category, :subtype, :commune_code, :park_code, {point}, :source, 'D', :now)"
+            f"INSERT INTO pois (name, category, subtype, commune_code, park_code, geometry, source_id, edited_at) "
+            f"VALUES (:name, :category, :subtype, :commune_code, :park_code, {point}, :source, :now)"
         )
     else:
         statement = text(
             f"INSERT INTO companies (name, industry, industry_code, address, tax_code, location_type, commune_code, origin, location_precision, geometry, "
-            f"source_url, access_date, source_id, confidence_level, edited_at) VALUES (:name, :industry, :industry_code, :address, :tax_code, :location_type, "
-            f":commune_code, 'admin', 'exact', {point}, :url, :today, :source, 'D', :now)"
+            f"source_url, access_date, source_id, edited_at) VALUES (:name, :industry, :industry_code, :address, :tax_code, :location_type, "
+            f":commune_code, 'admin', 'exact', {point}, :url, :today, :source, :now)"
         )
     db.execute(statement, [{**record, "source": source_id, "now": now, "today": today, "url": f"upload://{file_name}"} for record in records])
 

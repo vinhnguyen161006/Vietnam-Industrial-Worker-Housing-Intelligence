@@ -1,7 +1,7 @@
 import pytest
 
 PREFIX = "/api/v1"
-IDS = ("boundaries", "roads", "pois", "population", "companies")
+IDS = ("boundaries", "roads", "pois", "population", "companies", "parks", "housing")
 
 
 @pytest.fixture
@@ -46,4 +46,4 @@ def test_quality_pois_matches_sql(client, imported):
 
 def test_history_and_unknown_dataset(client, imported):
     assert isinstance(client.get(f"{PREFIX}/datasets/roads/history").json(), list)
-    assert client.get(f"{PREFIX}/datasets/parks/quality").status_code == 422
+    assert client.get(f"{PREFIX}/datasets/schools/quality").status_code == 422

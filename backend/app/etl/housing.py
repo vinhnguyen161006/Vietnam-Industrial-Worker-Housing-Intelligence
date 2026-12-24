@@ -39,7 +39,6 @@ ROAD_SOURCE = {
     "license": "WeMap API terms of use; OpenStreetMap data under ODbL",
     "file_format": "JSON API, CSV",
     "data_status": "derived",
-    "confidence_level": "C",
     "notes": "Measured by VIWHI from road routes. Ratios outside 1 to 3 are excluded. Feeds the tortuosity factor k only; the k slider overrides it.",
 }
 
@@ -123,7 +122,6 @@ def upsert_housing(session: Session, housing: pd.DataFrame) -> int:
             "location": point(row),
             "notes": row.row_notes or None,
             "source_id": int(row.source_id),
-            "confidence_level": row.confidence_level,
         }
         for row in located(housing).itertuples()
     ]
@@ -132,7 +130,7 @@ def upsert_housing(session: Session, housing: pd.DataFrame) -> int:
         HousingProject,
         rows,
         {"index_elements": [HousingProject.project_code]},
-        ["province_code", "name", "units", "status", "rent_vnd_month", "location", "notes", "source_id", "confidence_level"],
+        ["province_code", "name", "units", "status", "rent_vnd_month", "location", "notes", "source_id"],
     )
     session.execute(
         text(
@@ -152,11 +150,10 @@ def upsert_rental_prices(session: Session, rent: pd.DataFrame) -> int:
             "max_vnd": int(row.max_vnd),
             "effective_date": date.fromisoformat(row.effective_date),
             "source_id": int(row.source_id),
-            "confidence_level": row.confidence_level,
         }
         for row in rent.itertuples()
     ]
-    upsert_rows(session, RentalPrice, rows, {"constraint": "uq_rental_prices_key"}, ["min_vnd", "max_vnd", "confidence_level"])
+    upsert_rows(session, RentalPrice, rows, {"constraint": "uq_rental_prices_key"}, ["min_vnd", "max_vnd"])
     return len(rows)
 
 
@@ -168,11 +165,10 @@ def upsert_worker_totals(session: Session, workers: pd.DataFrame) -> int:
             "workers": int(row.workers),
             "out_of_province_share": None if pd.isna(row.out_of_province_share) else float(row.out_of_province_share),
             "source_id": int(row.source_id),
-            "confidence_level": row.confidence_level,
         }
         for row in workers.itertuples()
     ]
-    upsert_rows(session, ProvinceWorker, rows, {"constraint": "uq_province_workers_key"}, ["workers", "out_of_province_share", "confidence_level"])
+    upsert_rows(session, ProvinceWorker, rows, {"constraint": "uq_province_workers_key"}, ["workers", "out_of_province_share"])
     return len(rows)
 
 
@@ -185,7 +181,6 @@ def upsert_road_calibration(session: Session, calibration: pd.DataFrame, source_
             "k_p75": float(row.k_p75),
             "sample_size": int(row.sample_size),
             "source_id": source_id,
-            "confidence_level": "C",
         }
         for row in calibration.itertuples()
     ]
@@ -194,7 +189,7 @@ def upsert_road_calibration(session: Session, calibration: pd.DataFrame, source_
         RoadCalibration,
         rows,
         {"constraint": "pk_road_calibration"},
-        ["k_median", "k_p25", "k_p75", "sample_size", "source_id", "confidence_level"],
+        ["k_median", "k_p25", "k_p75", "sample_size", "source_id"],
     )
     return len(rows)
 

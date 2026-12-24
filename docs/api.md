@@ -44,7 +44,7 @@ The system covers one province, Đồng Nai (`province_code` 75, 95 communes and
 | GET | `/parks`, `/parks/{park_code}`, `/geojson/parks` | Industrial parks |
 | GET | `/analytics/overview` | Dashboard figures |
 | GET | `/analytics/population`, `/analytics/poi`, `/analytics/business` | Analysis pages |
-| POST | `/analytics/compare` | Compare 2 to 4 communes |
+| POST | `/analytics/compare` | Compare 2 to 5 communes |
 | POST | `/spatial/buffer`, `/spatial/density`, `/spatial/market-gap` | Spatial analysis |
 | GET | `/datasets`, `/datasets/{id}/quality`, `/datasets/{id}/history` | Catalog, quality, import history |
 | POST | `/datasets/import` | Administrator: validate or load a file |
@@ -75,11 +75,11 @@ curl -s "http://localhost:8010/api/v1/search?q=bien%20hoa&types=commune"
 
 ## GET /map/layers
 
-One item per dataset (`boundaries`, `roads`, `pois`, `population`, `companies`) with `records`, `year` and `updated`.
+One item per dataset (`boundaries`, `roads`, `pois`, `population`, `companies`, `parks`, `housing`) with `records`, `year` and `updated`.
 
 ## Communes
 
-`GET /communes` lists the 95 communes and wards (`q`, `sort` = `code`, `name`, `density`, `page`, `page_size` up to 500). `GET /communes/{commune_code}` returns one with its sources. Population is a WorldPop estimate (level C).
+`GET /communes` lists the 95 communes and wards (`q`, `sort` = `code`, `name`, `density`, `page`, `page_size` up to 500). `GET /communes/{commune_code}` returns one with its sources. Population is a WorldPop estimate.
 
 `GET /communes/{commune_code}/statistics` returns the figures the map panel and the comparison use: `population`, `population_year`, `area_km2`, `density`, `poi_counts` (by group), `poi_total`, `company_counts` (by industry), `company_total`, `companies_per_km2`, `companies_per_1000_people` (null without population), `road_km` (by class), `road_km_total` and `parks`. An unknown commune returns 404.
 
@@ -91,7 +91,7 @@ curl -s http://localhost:8010/api/v1/communes/26020/statistics
 
 ### GET /pois and GET /pois/{id}
 
-Parameters: `category` (`commercial`, `healthcare`, `education`, `transportation`, `financial`, `food`, `accommodation`, `public_services`, `religion`, `industrial`), `commune`, `q`, `bbox` (`minLng,minLat,maxLng,maxLat`), `source` (data source id), `park`, `page`, `page_size` (at most 500). An item carries `commune_name`, `source_name`, `source_url`, `source_date`, `verified_at`, `edited_at` and `confidence_level`. A malformed or unordered `bbox` returns 422.
+Parameters: `category` (`commercial`, `healthcare`, `education`, `transportation`, `financial`, `food`, `accommodation`, `public_services`, `religion`, `industrial`), `commune`, `q`, `bbox` (`minLng,minLat,maxLng,maxLat`), `source` (data source id), `park`, `page`, `page_size` (at most 500). An item carries `commune_name`, `source_name`, `source_url`, `source_date`, `verified_at`, `edited_at` and. A malformed or unordered `bbox` returns 422.
 
 ```bash
 curl -s "http://localhost:8010/api/v1/pois?category=education&page_size=3"
@@ -125,7 +125,7 @@ Point feature collections. `/geojson/pois` accepts `category`, `commune`, `bbox`
 
 ### GET /analytics/population
 
-Filters: `year` (only years that exist, otherwise 404), `unit_type` (`ward`, `commune`, `special_zone`), `min_density`, `max_density`, `min_population`, `max_population`. Returns `total_population`, `average_density`, `units`, `highest_population`, `highest_density`, `rows` (with `population_rank` and `density_rank` computed over all communes before filtering), `by_unit_type` and `confidence_level`.
+Filters: `year` (only years that exist, otherwise 404), `unit_type` (`ward`, `commune`, `special_zone`), `min_density`, `max_density`, `min_population`, `max_population`. Returns `total_population`, `average_density`, `units`, `highest_population`, `highest_density`, `rows` (with `population_rank` and `density_rank` computed over all communes before filtering), `by_unit_type` and.
 
 ### GET /analytics/poi
 
@@ -137,7 +137,7 @@ Filters: `industry`, `commune`, `location_type`. Returns `total`, `communes_cove
 
 ### POST /analytics/compare
 
-Body `{"communes": ["26020", "26041"]}` with 2 to 4 different codes. Fewer, more, a duplicate or an unknown code is rejected (422 or 404). Returns the figures of each commune and `insights`; an insight appears only when at least two communes have a value and the values differ.
+Body `{"communes": ["26020", "26041"]}` with 2 to 5 different codes. Fewer, more, a duplicate or an unknown code is rejected (422 or 404). Returns the figures of each commune and `insights`; an insight appears only when at least two communes have a value and the values differ.
 
 ```bash
 curl -s -X POST http://localhost:8010/api/v1/analytics/compare \
@@ -167,7 +167,7 @@ Body `{"target_subtypes": ["cafe"], "weights": {"population": 0.4, "accessibilit
 
 ### GET /datasets
 
-Five datasets (`boundaries`, `roads`, `pois`, `population`, `companies`): `records`, `sources`, `source_urls`, `year`, `updated`, `confidence_level`, `coverage` and `status`.
+Seven datasets (`boundaries`, `roads`, `pois`, `population`, `companies`, `parks`, `housing`; `housing` also lists the sources of the rent band and the worker total): `records`, `sources`, `source_urls`, `year`, `updated`, `coverage` and `status`.
 
 ### GET /datasets/{id}/quality
 
@@ -195,7 +195,7 @@ All need `Authorization: Bearer <token>` of an email in `ADMIN_EMAILS` (401 with
 
 The request body is the raw file (`Content-Type: application/octet-stream`); no multipart. Query: `dataset` (`pois`, `companies`, `population`), `file_name` (CSV, GeoJSON, GeoPackage or zipped Shapefile, at most 20 MB), `mode` (`preview` default, or `commit`).
 
-Validation: required columns (`name, category, lat, lng` for points of interest; `name, lat, lng` for companies; `commune_code, population` for population), coordinate range, the point inside Đồng Nai, category and industry codes, duplicates inside the file and within 50 m of an existing record of the same name. The report lists each problem with its row and field. `preview` never writes. `commit` writes in one transaction only when every row is valid, and logs the run (success or failure) in `etl_runs`. Uploaded rows carry confidence level D and survive later imports of the OpenStreetMap layers.
+Validation: required columns (`name, category, lat, lng` for points of interest; `name, lat, lng` for companies; `commune_code, population` for population), coordinate range, the point inside Đồng Nai, category and industry codes, duplicates inside the file and within 50 m of an existing record of the same name. The report lists each problem with its row and field. `preview` never writes. `commit` writes in one transaction only when every row is valid, and logs the run (success or failure) in `etl_runs`. Uploaded rows survive later imports of the OpenStreetMap layers.
 
 ```bash
 curl -s -X POST "http://localhost:8010/api/v1/datasets/import?dataset=pois&mode=preview&file_name=poi.csv" \
@@ -212,7 +212,7 @@ The pages under "Mở rộng" (`/extension/housing`, `/extension/scoring`) and t
 
 ### Housing projects, rents and worker totals
 
-Every row carries `confidence_level`, a `source` object and `notes`.
+Every row carries a `source` object and `notes`.
 
 ```bash
 curl -s "http://localhost:8010/api/v1/housing-projects?province=75&status=operating"
@@ -236,12 +236,12 @@ The first call returns `status` `ok`, `workers_total` 730000 (`workers_level` C)
 
 | Parameter | Range | Default | Meaning |
 |---|---|---|---|
-| `r` | 0 to 1 | 0.6 | Share of out-of-province workers who rent (level D) |
-| `T` | above 0, up to 100 | 30 | Distance threshold in km (level D) |
-| `k` | 1 to 3 | measured | Road tortuosity factor. Omitted: the measured value from WeMap road routes (level C, `road_calibration`), or 1.3 (level D) when none exists. Given: a user override (level D) |
-| `persons_per_unit` | above 0, up to 10 | 2.5 | Persons per housing unit (level D) |
-| `m` | 0 to 1 | 0.72 | Out-of-province share. Đồng Nai has no sourced share, so the default is the 0.72 derived for Bắc Ninh industrial parks, labelled level D |
-| `workers` | above 0 | sourced total | Worker total override (level D) |
+| `r` | 0 to 1 | 0.6 | Share of out-of-province workers who rent |
+| `T` | above 0, up to 100 | 30 | Distance threshold in km |
+| `k` | 1 to 3 | measured | Road tortuosity factor. Omitted: the measured value from WeMap road routes, or 1.3 when none exists. Given: a user override |
+| `persons_per_unit` | above 0, up to 10 | 2.5 | Persons per housing unit |
+| `m` | 0 to 1 | 0.72 | Out-of-province share. Đồng Nai has no sourced share, so the default is the 0.72 derived for Bắc Ninh industrial parks, labelled |
+| `workers` | above 0 | sourced total | Worker total override |
 
 Model: `W_k = W_p * A_k * o_k / sum(A_j * o_j)`, `D_k = W_k * m * r`, `G_k = max(0, D_k - S_k)`, and the gap of park `k` goes to commune `i` with weight `g(t) = max(0, 1 - t * k / T)` normalised over the communes. A park with a gap and no commune inside `T` is listed in `unallocated_parks`. The sum of allocated gap never exceeds the total gap.
 
@@ -254,7 +254,7 @@ Preliminary screening score for each of the 95 communes and wards of Đồng Nai
 ```bash
 curl -s -X POST http://localhost:8010/api/v1/score \
   -H "Content-Type: application/json" \
-  -d '{"top_n": 5, "weights": {"allocated_gap": 30, "access": 15, "labour_pool": 20, "rent": 10, "competition": 15, "confidence": 10}, "scenario": {"r": 0.6, "T": 30, "persons_per_unit": 2.5}}'
+  -d '{"top_n": 5, "weights": {"allocated_gap": 30, "access": 15, "labour_pool": 20, "rent": 10, "competition": 15}, "scenario": {"r": 0.6, "T": 30, "persons_per_unit": 2.5}}'
 ```
 
 | Field | Notes |
@@ -264,7 +264,7 @@ curl -s -X POST http://localhost:8010/api/v1/score \
 | `top_n` | 1 to 400, default 10 |
 | `commune` | Returns that commune as `selected` even when outside the top N |
 
-Each item has `rank`, `score` (0 to 100), `confidence` (0.25 to 1), `missing` and one `criteria` entry per criterion with `raw`, `scaled`, `weight`, `contribution`, `no_spread` and `missing`. The contributions add up to the score. Criteria are scaled with the 5th and 95th percentile over all scored communes, clipped to 0 to 100. The response also has `total` (communes scored) and `histogram`, the count of communes per 5-point score band (20 bins). Competing supply is inverted (lower is better). A criterion with no spread scores 50 and is marked `no_spread`. A commune missing a criterion has its weights renormalised over the other criteria.
+Each item has `rank`, `score` (0 to 100), `missing` and one `criteria` entry per criterion with `raw`, `scaled`, `weight`, `contribution`, `no_spread` and `missing`. The contributions add up to the score. Criteria are scaled with the 5th and 95th percentile over all scored communes, clipped to 0 to 100. The response also has `total` (communes scored) and `histogram`, the count of communes per 5-point score band (20 bins). Competing supply is inverted (lower is better). A criterion with no spread scores 50 and is marked `no_spread`. A commune missing a criterion has its weights renormalised over the other criteria.
 
 ### GET /communes/{commune_code}/breakdown
 
