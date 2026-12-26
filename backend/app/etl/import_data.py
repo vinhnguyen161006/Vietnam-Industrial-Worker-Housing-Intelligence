@@ -270,7 +270,7 @@ def log_etl_run(session: Session, step: str, started_at: datetime, rows: int, me
     )
 
 
-PROVINCE_TABLES = ("housing_projects", "industrial_parks", "province_workers", "rental_prices", "road_calibration", "population_statistics", "communes")
+PROVINCE_TABLES = ("housing_projects", "industrial_parks", "province_workers", "housing_stock", "rental_prices", "road_calibration", "population_statistics", "communes")
 SOURCE_REFERENCES_SQL = text(
     "SELECT kcu.table_name, kcu.column_name FROM information_schema.table_constraints tc "
     "JOIN information_schema.key_column_usage kcu ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema "

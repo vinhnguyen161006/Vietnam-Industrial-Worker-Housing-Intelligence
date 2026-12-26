@@ -102,7 +102,7 @@ export default function ScoringPage() {
                 <span className="block text-xs text-ink-500">
                   Hạng {item.rank}/{formatInteger(scores.data?.total)} · {FOCUS_NAME}
                 </span>
-                <span className="block truncate text-lg font-semibold text-ink-900">{item.commune_name}</span>
+                <span className="block break-words text-lg font-semibold text-ink-900">{item.commune_name}</span>
                 <span className="block text-sm text-ink-600">{strengthText(item)}</span>
               </span>
             </button>
@@ -114,13 +114,11 @@ export default function ScoringPage() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="flex min-w-0 flex-col gap-4">
             <section aria-label="Bản đồ điểm" className="flex flex-col gap-2 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-              <h2 className="text-base font-semibold text-ink-900">Bản đồ điểm</h2>
+              <h2 className="card-head text-base font-semibold text-ink-900">Bản đồ điểm</h2>
               <CommuneValueMap values={scoreValues} legendTitle="Điểm (0–100)" ramp="blue" selected={commune} onSelect={setCommune} height="h-[26rem]" />
-              <p className="text-xs text-ink-500">Bấm một xã, phường để xem điểm từng tiêu chí.</p>
             </section>
             <ChartFrame
               title="Phân bố điểm theo tiêu chí"
-              subtitle="Điểm 0–100 của từng tiêu chí; hộp là khoảng giữa 50% xã, phường"
               columns={['Tiêu chí', 'Trung vị']}
               rows={CRITERION_ORDER.map((key) => {
                 const list = allItems.map((item) => item.criteria.find((entry) => entry.criterion === key)?.scaled ?? 0).sort((a, b) => a - b)
@@ -129,7 +127,7 @@ export default function ScoringPage() {
             >
               <BoxPlot ariaLabel="Phân bố điểm thành phần theo tiêu chí" yName="Điểm" groups={CRITERION_ORDER.map((key) => ({ label: CRITERION_SHORT[key], color: CRITERION_COLORS[key], values: allItems.map((item) => item.criteria.find((entry) => entry.criterion === key)?.scaled ?? 0) }))} />
             </ChartFrame>
-            <ChartFrame title="Phân bố điểm" subtitle="Số xã, phường theo khoảng điểm" columns={['Khoảng điểm', 'Số xã']} rows={scoreBinLabels((scores.data?.histogram ?? []).length).map((label, index) => [label, scores.data?.histogram[index] ?? 0])}>
+            <ChartFrame title="Phân bố điểm" columns={['Khoảng điểm', 'Số xã']} rows={scoreBinLabels((scores.data?.histogram ?? []).length).map((label, index) => [label, scores.data?.histogram[index] ?? 0])}>
               <ScoreHistogram counts={scores.data?.histogram ?? []} />
             </ChartFrame>
           </div>
@@ -152,13 +150,12 @@ export default function ScoringPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartFrame
           title="Thành phần điểm của 10 xã, phường dẫn đầu"
-          subtitle="Mỗi đoạn là điểm của một tiêu chí"
           columns={['Xã, phường', 'Hạng', 'Điểm', ...CRITERION_ORDER.map((key) => CRITERION_SHORT[key])]}
           rows={topTen.map((item) => [item.commune_name, item.rank, formatDecimal(Math.round(item.score * 10) / 10), ...CRITERION_ORDER.map((key) => formatDecimal(Math.round((item.criteria.find((entry) => entry.criterion === key)?.contribution ?? 0) * 10) / 10))])}
         >
           <CriteriaContribution items={topTen} />
         </ChartFrame>
-        <ChartFrame title="Đóng góp trung bình của từng tiêu chí" subtitle={`Điểm trung bình mỗi tiêu chí, ${items.length} xã, phường dẫn đầu`} columns={['Tiêu chí', 'Điểm đóng góp']} rows={contributionTotals.map((item) => [item.label, formatDecimal(item.value)])}>
+        <ChartFrame title="Đóng góp trung bình của từng tiêu chí" columns={['Tiêu chí', 'Điểm đóng góp']} rows={contributionTotals.map((item) => [item.label, formatDecimal(item.value)])}>
           <BarList ariaLabel="Đóng góp trung bình của từng tiêu chí" data={contributionTotals} unit="điểm" />
         </ChartFrame>
       </div>
@@ -166,7 +163,6 @@ export default function ScoringPage() {
         <ChartFrame
           className="lg:col-span-3"
           title="Hồ sơ tiêu chí của 10 xã dẫn đầu"
-          subtitle="Mỗi đường là một xã, phường, đi qua điểm 0–100 của năm tiêu chí"
           columns={['Xã, phường', ...CRITERION_ORDER.map((key) => CRITERION_SHORT[key])]}
           rows={topTen.map((item) => [item.commune_name, ...CRITERION_ORDER.map((key) => formatInteger(item.criteria.find((entry) => entry.criterion === key)?.scaled ?? 0))])}
         >
@@ -179,7 +175,6 @@ export default function ScoringPage() {
         <ChartFrame
           className="lg:col-span-2"
           title="Ba xã dẫn đầu"
-          subtitle="Điểm 0–100 của từng tiêu chí"
           columns={['Xã, phường', ...CRITERION_ORDER.map((key) => CRITERION_SHORT[key])]}
           rows={items.slice(0, 3).map((item) => [item.commune_name, ...CRITERION_ORDER.map((key) => formatInteger(item.criteria.find((entry) => entry.criterion === key)?.scaled ?? 0))])}
         >
@@ -187,10 +182,9 @@ export default function ScoringPage() {
         </ChartFrame>
       </div>
       <section aria-label="Xã, phường điểm cao nhất" className="flex flex-col gap-3 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="card-head flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-ink-900">Xã, phường điểm cao nhất</h2>
-            <p className="text-xs text-ink-500">Nhấn tên để mở trên bản đồ.</p>
           </div>
           <label className="flex min-w-56 flex-col gap-1 text-xs font-medium text-ink-600">
             Xem phân rã điểm của
@@ -212,9 +206,9 @@ export default function ScoringPage() {
   const baseRank = new Map((baseline.data?.items ?? []).map((item) => [item.commune_code, item.rank]))
   const scenarioView = (
     <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
-      <section aria-label="Trọng số" className="flex flex-col gap-5 self-start rounded-xl border border-ink-100 bg-white p-5 shadow-card">
+      <section aria-label="Trọng số" className="flex flex-col gap-5 self-start rounded-xl border border-ink-100 bg-white p-4 shadow-card">
         <div className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold text-ink-900">Trọng số tiêu chí</h2>
+          <h2 className="card-head text-base font-semibold text-ink-900">Trọng số tiêu chí</h2>
           <div className="flex flex-wrap gap-1.5">
             {PRESETS.map((preset) => (
               <button
@@ -288,9 +282,7 @@ export default function ScoringPage() {
                 />
                 Tự động: đo độ quanh co từ tuyến đường WeMap
               </label>
-              {scenario.k === null ? (
-                <p className="text-xs text-ink-500">Hệ số đường vòng đo từ các tuyến đường thực tế của Đồng Nai.</p>
-              ) : (
+              {scenario.k !== null && (
                 <>
                   <label htmlFor="scenario-k" className="flex justify-between text-xs text-ink-700">
                     {ASSUMPTION_LABELS.k.label}
@@ -317,17 +309,15 @@ export default function ScoringPage() {
       {baseline.data && items.length > 0 && (
         <ChartFrame
           title="Thay đổi thứ hạng"
-          subtitle="Hạng của 10 xã, phường dẫn đầu: mặc định (trái) và lựa chọn hiện tại (phải). Xanh là lên hạng, cam là xuống"
           columns={['Xã, phường', 'Hạng mặc định', 'Hạng hiện tại']}
           rows={items.slice(0, 10).map((item) => [item.commune_name, baseRank.get(item.commune_code) ?? '—', item.rank])}
         >
           <SlopeChart ariaLabel="Biểu đồ dốc thay đổi thứ hạng" leftName="Mặc định" rightName="Hiện tại" inverse height={380} items={items.slice(0, 10).filter((item) => baseRank.has(item.commune_code)).map((item) => ({ label: item.commune_name, left: baseRank.get(item.commune_code) ?? 0, right: item.rank }))} />
         </ChartFrame>
       )}
-      <section aria-label="So sánh hạng"className="flex min-w-0 flex-col gap-3 rounded-xl border border-ink-100 bg-white p-5 shadow-card" aria-busy={scores.loading || undefined}>
-        <div>
+      <section aria-label="So sánh hạng" className="flex min-w-0 flex-col gap-3 rounded-xl border border-ink-100 bg-white p-4 shadow-card" aria-busy={scores.loading || undefined}>
+        <div className="card-head">
           <h2 className="text-base font-semibold text-ink-900">So sánh hạng</h2>
-          <p className="text-xs text-ink-500">Xếp hạng theo lựa chọn hiện tại, so với mặc định (Cân bằng).</p>
         </div>
         <ol className="flex flex-col">
           {items.map((item) => {
@@ -336,7 +326,7 @@ export default function ScoringPage() {
             return (
               <li key={item.commune_code} className="grid grid-cols-[2rem_minmax(0,1fr)_3rem_4.5rem] items-center gap-3 border-b border-ink-100 px-2 py-2 text-sm last:border-0">
                 <span className="text-right text-xs tabular-nums text-ink-500">{item.rank}</span>
-                <span className="truncate font-medium text-ink-900">{item.commune_name}</span>
+                <span className="min-w-0 break-words font-medium text-ink-900">{item.commune_name}</span>
                 <span className="text-right font-semibold tabular-nums text-ink-900">{Math.round(item.score)}</span>
                 <span className={`text-right text-xs tabular-nums ${delta === null || delta === 0 ? 'text-ink-500' : delta > 0 ? 'text-accent-700' : 'text-warning-700'}`}>
                   {delta === null ? '—' : delta === 0 ? 'giữ hạng' : delta > 0 ? `lên ${delta}` : `xuống ${-delta}`}
@@ -355,7 +345,6 @@ export default function ScoringPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-ink-900">Chấm điểm vị trí nhà ở công nhân · {FOCUS_NAME}</h1>
-          <p className="mt-1 text-sm text-ink-600">Phần mở rộng: xếp hạng xã, phường để xây nhà ở cho công nhân</p>
         </div>
         <Link to="/extension/housing" className="rounded-lg border border-ink-200 px-3 py-1.5 text-sm font-medium text-ink-700 hover:bg-ink-50">
           Xem phân tích nhu cầu
@@ -391,8 +380,8 @@ export default function ScoringPage() {
 
 function RankingList({ items, commune, busy, onSelect }: { items: ScoredCommune[]; commune: string | null; busy: boolean; onSelect: (code: string) => void }) {
   return (
-    <section aria-label="Xếp hạng" className="self-start rounded-xl border border-ink-100 bg-white p-5 shadow-card" aria-busy={busy || undefined}>
-      <h2 className="mb-3 text-base font-semibold text-ink-900">Xếp hạng</h2>
+    <section aria-label="Xếp hạng" className="self-start rounded-xl border border-ink-100 bg-white p-4 shadow-card" aria-busy={busy || undefined}>
+      <h2 className="card-head mb-3 text-base font-semibold text-ink-900">Xếp hạng</h2>
       <ol className="flex flex-col">
         {items.map((item) => (
           <li key={item.commune_code}>
@@ -403,7 +392,7 @@ function RankingList({ items, commune, busy, onSelect }: { items: ScoredCommune[
               className={`grid w-full grid-cols-[2rem_minmax(0,1fr)_minmax(3rem,5rem)_2.5rem] items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-brand-50 ${commune === item.commune_code ? 'bg-brand-50' : ''}`}
             >
               <span className="text-right text-xs tabular-nums text-ink-500">{item.rank}</span>
-              <span className="block truncate font-medium text-ink-900">{item.commune_name}</span>
+              <span className="block break-words font-medium text-ink-900">{item.commune_name}</span>
               <span className="h-1.5 rounded-full bg-ink-100" aria-hidden="true">
                 <span className="block h-1.5 rounded-full bg-brand-500" style={{ width: `${item.score}%` }} />
               </span>

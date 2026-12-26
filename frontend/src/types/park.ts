@@ -108,3 +108,14 @@ export interface RentalPriceItem {
   effective_date: string
   source: SourceRef
 }
+
+export type HousingStockCategory = 'rental_rooms' | 'rental_room_places' | 'social_housing_persons' | 'own_home_share' | 'social_housing_units_completed' | 'social_housing_unmet'
+
+export interface HousingStockItem {
+  province_code: string
+  category: HousingStockCategory
+  year: number
+  value: number
+  unit: string
+  source: SourceRef
+}

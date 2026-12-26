@@ -137,7 +137,7 @@ Companies with coordinates. `name`, `industry` (free text) and `address` (nullab
 
 ### users (migration `0006_users`)
 
-Google sign-in accounts: `google_sub` (unique), `email`, `name`, `picture`, `created_at`, `last_login_at`.
+Unused since sign-in was removed (Task 23). Former Google sign-in accounts: `google_sub` (unique), `email`, `name`, `picture`, `created_at`, `last_login_at`.
 
 ## Worker housing extension tables (migration `0016_housing_extension`)
 
@@ -173,7 +173,7 @@ Companies with coordinates. `name`, `industry` and `address` (nullable), `park_c
 
 ### users (migration `0006_users`)
 
-Google sign-in accounts: `google_sub` (unique), `email`, `name`, `picture`, `created_at`, `last_login_at`.
+Unused since sign-in was removed (Task 23). Former Google sign-in accounts: `google_sub` (unique), `email`, `name`, `picture`, `created_at`, `last_login_at`.
 
 ### road_calibration (migration `0007_road_calibration`)
 

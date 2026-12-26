@@ -7,14 +7,6 @@ export const api = axios.create({
   timeout: 15000,
 })
 
-export const TOKEN_KEY = 'viwhi_token'
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY)
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
-
 export class ApiError extends Error {
   status: number | null
 

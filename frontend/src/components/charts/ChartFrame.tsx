@@ -13,10 +13,10 @@ export default function ChartFrame({ title, subtitle, columns, rows, children, c
   const [showTable, setShowTable] = useState(false)
   return (
     <section aria-label={title} className={`flex min-w-0 flex-col gap-3 rounded-xl border border-ink-100 bg-white p-4 shadow-card ${className}`}>
-      <div className="flex items-start justify-between gap-3">
+      <div className="card-head flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-ink-900">{title}</h2>
-          {subtitle && <p className="text-xs text-ink-500">{subtitle}</p>}
+          {subtitle && <p className="text-xs text-ink-600">{subtitle}</p>}
         </div>
         <button
           type="button"

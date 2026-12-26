@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { ColumnChart, ScatterPlot, StackedBars } from '../components/charts/AnalyticsCharts'
 import { Gauge } from '../components/charts/MoreCharts'
@@ -31,6 +32,21 @@ const TOOLS = [
 ] as const satisfies readonly { key: Tool; label: string }[]
 const RADII = [1, 3, 5, 10] as const
 
+function PickedCommune({ name, value, code, onClear }: { name: string; value: string; code: string; onClear: () => void }) {
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-ink-100 bg-white px-3 py-2 text-sm shadow-card">
+      <span className="font-medium text-ink-900">{name}</span>
+      <span className="tabular-nums text-ink-700">{value}</span>
+      <Link to={`/map?commune=${code}`} className="text-xs font-medium text-brand-600 hover:underline">
+        Xem trên bản đồ
+      </Link>
+      <button type="button" onClick={onClear} className="ml-auto text-xs text-ink-500 hover:text-ink-900">
+        Bỏ chọn
+      </button>
+    </div>
+  )
+}
+
 function Button({ active, onClick, children }: { active?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
@@ -48,7 +64,6 @@ function BufferTool() {
   const parks = useAsync(() => fetchParks(FOCUS_PROVINCE), [])
   const [radius, setRadius] = useState<number>(3)
   const [center, setCenter] = useState<BufferCenter | null>(null)
-  const [picking, setPicking] = useState(false)
   const [result, setResult] = useState<BufferResponse | null>(null)
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -87,9 +102,7 @@ function BufferTool() {
       <section aria-label="Thiết lập vùng đệm" className="flex flex-col gap-4 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
         <div className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold text-ink-900">Tâm vùng đệm</h2>
-          <Button active={picking} onClick={() => setPicking((value) => !value)}>
-            {picking ? 'Bấm lên bản đồ để chọn' : 'Chọn điểm trên bản đồ'}
-          </Button>
+          <p className="text-xs text-ink-600">Bấm lên bản đồ để đặt tâm vùng đệm.</p>
           <label className="flex flex-col gap-1 text-xs font-medium text-ink-600">
             Hoặc chọn khu công nghiệp
             <select
@@ -118,22 +131,15 @@ function BufferTool() {
         </div>
         {state === 'loading' && <p className="text-sm text-ink-500">Đang tính...</p>}
         {state === 'error' && <p className="text-sm text-red-600">{error}</p>}
-        {!center && <p className="text-xs text-ink-500">Chọn tâm vùng đệm để bắt đầu. Tâm phải nằm trong tỉnh Đồng Nai.</p>}
       </section>
       <div className="flex flex-col gap-4">
         <CommuneValueMap colors={{}} compact height="h-[28rem]" showLegend={false}>
-          <MapClickPicker
-            enabled={picking}
-            onPick={(point) => {
-              setCenter({ point })
-              setPicking(false)
-            }}
-          />
+          <MapClickPicker enabled onPick={(point) => setCenter({ point })} />
           {result && <BufferLayer polygon={result.polygon} center={result.center} pois={result.pois} companies={result.companies} />}
         </CommuneValueMap>
         {result && (
           <section aria-label="Kết quả vùng đệm" className="flex flex-col gap-3 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-            <h2 className="text-base font-semibold text-ink-900">Kết quả trong bán kính {result.radius_km} km</h2>
+            <h2 className="card-head text-base font-semibold text-ink-900">Kết quả trong bán kính {result.radius_km} km</h2>
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <div>
                 <dt className="text-xs text-ink-500">Dân số (≈)</dt>
@@ -163,10 +169,10 @@ function BufferTool() {
               </div>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
-              <ChartFrame title="Điểm quan tâm và doanh nghiệp theo khoảng cách" subtitle="Số lượng trong từng khoảng cách tới tâm (km)" columns={['Khoảng (km)', 'Điểm quan tâm', 'Doanh nghiệp']} rows={distanceBins(result).map((bin) => [bin.label, bin.pois, bin.companies])}>
+              <ChartFrame title="Điểm quan tâm và doanh nghiệp theo khoảng cách" columns={['Khoảng (km)', 'Điểm quan tâm', 'Doanh nghiệp']} rows={distanceBins(result).map((bin) => [bin.label, bin.pois, bin.companies])}>
                 <ColumnChart ariaLabel="Số điểm theo khoảng cách tới tâm vùng đệm" labels={distanceBins(result).map((bin) => bin.label)} values={distanceBins(result).map((bin) => bin.pois + bin.companies)} color="#2563eb" yName="Số điểm" xName="Khoảng cách (km)" />
               </ChartFrame>
-              <ChartFrame title="Phủ lên xã, phường" subtitle="Tỷ lệ diện tích từng xã, phường nằm trong vùng đệm" columns={['Xã, phường', 'Tỷ lệ (%)']} rows={result.communes.map((row) => [row.commune_name, formatDecimal(row.area_share * 100)])}>
+              <ChartFrame title="Phủ lên xã, phường" columns={['Xã, phường', 'Tỷ lệ (%)']} rows={result.communes.map((row) => [row.commune_name, formatDecimal(row.area_share * 100)])}>
                 {(() => {
                   const top = [...result.communes].sort((a, b) => b.area_share - a.area_share)[0]
                   return top ? <Gauge ariaLabel={`Vùng đệm phủ ${formatDecimal(top.area_share * 100)}% diện tích ${top.commune_name}`} value={top.area_share * 100} label={`Phủ nhiều nhất: ${top.commune_name}`} /> : <p className="text-sm text-ink-500">Không có xã, phường nào.</p>
@@ -174,12 +180,6 @@ function BufferTool() {
               </ChartFrame>
             </div>
             <DataTable title="Xã, phường trong vùng đệm" columns={communeColumns} rows={result.communes} rowKey={(row) => row.commune_code} fileName="vung-dem-xa-phuong.csv" searchable={false} />
-            <div className="rounded-lg bg-ink-50 p-3 text-xs text-ink-600">
-              <p className="font-medium text-ink-800">Phương pháp và giới hạn</p>
-              <p>Tâm: {result.center.lat.toFixed(5)}, {result.center.lng.toFixed(5)}. Bán kính {result.radius_km} km, tính theo khoảng cách đường thẳng.</p>
-              <p>Bản đồ chỉ vẽ 1.000 điểm quan tâm và 1.000 doanh nghiệp gần tâm nhất. Số liệu và bảng tính trên toàn bộ.</p>
-              <p>Dân số phân bổ theo diện tích, giả định dân cư đều trong mỗi xã, phường. Đây là ước tính (≈).</p>
-            </div>
           </section>
         )}
       </div>
@@ -207,6 +207,8 @@ function DensityTool() {
     [metric, group, industry],
   )
   const values = useMemo(() => Object.fromEntries((result.data?.rows ?? []).map((row) => [row.commune_code, row.value])), [result.data])
+  const [picked, setPicked] = useState<string | null>(null)
+  const pickedRow = result.data?.rows.find((row) => row.commune_code === picked)
   const unitLabel: Record<DensityResponse['unit'], string> = { 'people/km2': 'người/km²', 'points/km2': 'điểm/km²', 'companies/km2': 'doanh nghiệp/km²' }
   const columns: Column<DensityResponse['rows'][number]>[] = [
     { key: 'name', header: 'Xã, phường', value: (row) => row.commune_name },
@@ -262,14 +264,16 @@ function DensityTool() {
         <>
           <div className="grid gap-4 lg:grid-cols-5">
             <div className="flex flex-col gap-2 lg:col-span-3">
-              <CommuneValueMap values={values} legendTitle={`Mật độ (${unitLabel[result.data.unit]})`} ramp="orange" compact height="h-[28rem]" formatValue={(value) => formatDecimal(value)} />
-              <p className="text-xs text-ink-500">Giá trị chia theo diện tích từng xã, phường. Mật độ dân số là ước tính (≈).</p>
+              <CommuneValueMap values={values} legendTitle={`Mật độ (${unitLabel[result.data.unit]})`} ramp="orange" compact height="h-[28rem]" formatValue={(value) => formatDecimal(value)} selected={picked} onSelect={setPicked} />
+              {pickedRow && (
+                <PickedCommune name={pickedRow.commune_name} value={`${formatDecimal(pickedRow.value)} ${unitLabel[result.data.unit]}`} code={pickedRow.commune_code} onClear={() => setPicked(null)} />
+              )}
             </div>
             <ChartFrame className="lg:col-span-2" title="Mật độ cao nhất" subtitle={unitLabel[result.data.unit]} columns={['Xã, phường', 'Mật độ']} rows={[...result.data.rows].sort((a, b) => b.value - a.value).slice(0, 12).map((row) => [row.commune_name, formatDecimal(row.value)])}>
               <BarList ariaLabel="Mười hai xã, phường mật độ cao nhất" color="#c2410c" unit={unitLabel[result.data.unit]} data={[...result.data.rows].sort((a, b) => b.value - a.value).slice(0, 12).map((row) => ({ label: row.commune_name, value: Math.round(row.value * 100) / 100 }))} />
             </ChartFrame>
           </div>
-          <ChartFrame title="Phân phối mật độ"subtitle={`Số xã, phường theo khoảng mật độ (${unitLabel[result.data.unit]})`} columns={['Khoảng', 'Số xã, phường']} rows={equalBins(result.data.rows.map((row) => row.value)).map((bin) => [`${formatDecimal(bin.from)}–${formatDecimal(bin.to)}`, bin.count])}>
+          <ChartFrame title="Phân phối mật độ" subtitle={unitLabel[result.data.unit]} columns={['Khoảng', 'Số xã, phường']} rows={equalBins(result.data.rows.map((row) => row.value)).map((bin) => [`${formatDecimal(bin.from)}–${formatDecimal(bin.to)}`, bin.count])}>
             <ColumnChart ariaLabel="Phân phối mật độ theo xã, phường" color="#c2410c" labels={equalBins(result.data.rows.map((row) => row.value)).map((bin) => `${formatDecimal(bin.from)}–${formatDecimal(bin.to)}`)} values={equalBins(result.data.rows.map((row) => row.value)).map((bin) => bin.count)} />
           </ChartFrame>
           <DataTable title="Mật độ theo xã, phường" columns={columns} rows={result.data.rows} rowKey={(row) => row.commune_code} fileName="mat-do-xa-phuong.csv" />
@@ -310,6 +314,8 @@ function GapTool() {
   }
 
   const values = useMemo(() => Object.fromEntries((result?.rows ?? []).map((row) => [row.commune_code, row.score])), [result])
+  const [picked, setPicked] = useState<string | null>(null)
+  const pickedRow = result?.rows.find((row) => row.commune_code === picked)
   const columns: Column<MarketGapRow>[] = [
     { key: 'rank', header: 'Hạng', value: (row) => row.rank, align: 'right' },
     { key: 'name', header: 'Xã, phường', value: (row) => row.commune_name },
@@ -358,10 +364,14 @@ function GapTool() {
         {result ? (
           <>
             <div className="grid gap-4 xl:grid-cols-2">
-              <CommuneValueMap values={values} legendTitle="Điểm khoảng trống" ramp="teal" compact height="h-[26rem]" formatValue={(value) => formatDecimal(value)} />
+              <div className="flex flex-col gap-2">
+                <CommuneValueMap values={values} legendTitle="Điểm khoảng trống" ramp="teal" compact height="h-[26rem]" formatValue={(value) => formatDecimal(value)} selected={picked} onSelect={setPicked} />
+                {pickedRow && (
+                  <PickedCommune name={pickedRow.commune_name} value={`Hạng ${pickedRow.rank} · ${formatDecimal(pickedRow.score)} điểm`} code={pickedRow.commune_code} onClear={() => setPicked(null)} />
+                )}
+              </div>
               <ChartFrame
                 title="Thành phần điểm của 10 xã, phường dẫn đầu"
-                subtitle="Mỗi đoạn là điểm của một tiêu chí"
                 columns={['Xã, phường', 'Dân số', 'Tiếp cận', 'Cạnh tranh thấp']}
                 rows={result.rows.slice(0, 10).map((row) => [row.commune_name, formatDecimal(row.population_score * result.weights.population), formatDecimal(row.accessibility_score * result.weights.accessibility), formatDecimal(row.competition_score * result.weights.competition)])}
               >
@@ -378,7 +388,6 @@ function GapTool() {
             </div>
             <ChartFrame
               title="Mật độ dân số và mức phục vụ hiện có"
-              subtitle="Góc dưới phải: đông dân, ít điểm cùng loại. Cam: 10 xã, phường điểm cao nhất"
               columns={['Xã, phường', 'Mật độ (≈)', 'Hiện có/10.000 dân']}
               rows={result.rows.filter((row) => row.population_density !== null && row.existing_per_10k !== null).map((row) => [row.commune_name, formatInteger(row.population_density), formatDecimal(row.existing_per_10k)])}
             >
@@ -394,11 +403,7 @@ function GapTool() {
               />
             </ChartFrame>
             <DataTable title="Xếp hạng xã, phường" columns={columns} rows={result.rows} rowKey={(row) => row.commune_code} fileName="khoang-trong-thi-truong.csv" />
-            <div className="rounded-lg bg-ink-50 p-3 text-xs text-ink-600">
-              <p className="font-medium text-ink-800">Cách tính</p>
-              <p>{result.method}</p>
-              <p className="mt-1 font-medium text-ink-800">Điểm sàng lọc sơ bộ, không phải dự báo doanh thu.</p>
-            </div>
+            <p className="text-xs text-ink-600">Điểm sàng lọc sơ bộ, không phải dự báo doanh thu.</p>
           </>
         ) : (
           <StatusPanel compact>Chọn loại điểm và bấm “Tính khoảng trống” để xem xếp hạng.</StatusPanel>
@@ -412,7 +417,7 @@ export default function SpatialPage() {
   const [tool, setTool] = useView(TOOLS)
   return (
     <div>
-      <PageHeader title="Phân tích không gian" subtitle="Vùng đệm, mật độ và khoảng trống thị trường trên bản đồ Đồng Nai" />
+      <PageHeader title="Phân tích không gian" />
       <ViewSwitcher views={TOOLS} value={tool} onChange={setTool} label="Công cụ" />
       <div role="tabpanel">
         {tool === 'buffer' && <BufferTool />}

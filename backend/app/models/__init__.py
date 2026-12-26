@@ -7,6 +7,7 @@ from app.models.data_quality import DataQuality
 from app.models.data_source import DataSource
 from app.models.etl_run import EtlRun
 from app.models.housing_project import HousingProject
+from app.models.housing_stock import HousingStock
 from app.models.industrial_park import IndustrialPark
 from app.models.poi import Poi
 from app.models.population_statistic import PopulationStatistic
@@ -27,6 +28,7 @@ __all__ = [
     "DataSource",
     "EtlRun",
     "HousingProject",
+    "HousingStock",
     "IndustrialPark",
     "IndustryCategory",
     "Poi",

@@ -111,8 +111,8 @@ export function Sunburst({ data, ariaLabel, height = 360, unit = '' }: { data: S
         nodeClick: 'rootToNode',
         sort: undefined,
         itemStyle: { borderColor: '#ffffff', borderWidth: 1.5 },
-        label: { fontSize: 10, color: '#ffffff', minAngle: 12 },
-        levels: [{}, { r0: '14%', r: '50%', label: { rotate: 'tangential' } }, { r0: '50%', r: '92%', itemStyle: { opacity: 0.75 }, label: { align: 'right', fontSize: 9 } }],
+        label: { fontSize: 10, color: '#ffffff', minAngle: 22 },
+        levels: [{}, { r0: '14%', r: '50%', label: { rotate: 'radial', minAngle: 30, lineHeight: 13, overflow: 'break', width: 90 } }, { r0: '50%', r: '92%', itemStyle: { opacity: 0.75 }, label: { align: 'right', fontSize: 9 } }],
         data: data.map((node) => ({ name: node.name, itemStyle: { color: node.color }, children: node.children?.map((child) => ({ name: child.name, value: child.value, itemStyle: { color: node.color } })) })),
       },
     ],
@@ -141,12 +141,12 @@ export function SlopeChart({ items, leftName, rightName, ariaLabel, inverse = fa
   return <Chart option={option} height={height} label={ariaLabel} />
 }
 
-export function ParallelChart({ dimensions, series, ariaLabel, height = 340 }: { dimensions: { name: string; log?: boolean; inverse?: boolean }[]; series: { name: string; color: string; rows: number[][] }[]; ariaLabel: string; height?: number }) {
+export function ParallelChart({ dimensions, series, ariaLabel, height = 370 }: { dimensions: { name: string; log?: boolean; inverse?: boolean }[]; series: { name: string; color: string; rows: number[][] }[]; ariaLabel: string; height?: number }) {
   const option: EChartsOption = {
     animation: false,
     legend: { bottom: 0, textStyle: { color: CHART_TEXT.primary } },
     tooltip: { trigger: 'item' },
-    parallel: { left: 48, right: 64, top: 36, bottom: 48 },
+    parallel: { left: 48, right: 64, top: 36, bottom: 76 },
     parallelAxis: dimensions.map((dimension, index) => ({
       dim: index,
       name: dimension.name,

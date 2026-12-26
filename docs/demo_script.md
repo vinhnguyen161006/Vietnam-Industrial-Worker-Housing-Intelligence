@@ -2,7 +2,7 @@
 
 About 10 minutes. The interface is in Vietnamese; page and button names are quoted as they appear on screen.
 
-Before the demo: database running, `alembic upgrade head`, `python -m app.etl all`, `worldpop`, `osmlayers`, `companylists`, then `python -m app.etl import`. Start the API on port 8010 and the frontend on port 5173. Every page is public; only "Quản lý dữ liệu" needs Google sign-in with an email listed in `ADMIN_EMAILS`.
+Before the demo: database running, `alembic upgrade head`, `python -m app.etl all`, `worldpop`, `osmlayers`, `companylists`, then `python -m app.etl import`. Start the API on port 8010 and the frontend on port 5173.
 
 Say once at the start what is real and what is estimated: the province and commune boundaries and the company lists are real; commune population (WorldPop) is modelled; roads and points of interest come from OpenStreetMap and are incomplete in rural communes; company points from the official lists sit at their industrial park, not at the factory. Sources and dates are on "Nguồn dữ liệu".
 
@@ -25,7 +25,6 @@ Say once at the start what is real and what is estimated: the province and commu
 ## Flow 4: trust the data
 
 8. "Nguồn dữ liệu". Open a dataset: source, update date, completeness, coordinate validity, geographic coverage, duplicate rate and verification rate, with the formulas. Show the import history.
-9. "Quản lý dữ liệu" (administrator). Upload a CSV with a bad coordinate: the preview lists the row and the field, and the commit button stays disabled. Fix the file, preview again, commit, then verify one record in the table.
 
 Close with the limits: one population year, industries are keyword classes, company points sit at their park, no tax code or address in the sources.
 

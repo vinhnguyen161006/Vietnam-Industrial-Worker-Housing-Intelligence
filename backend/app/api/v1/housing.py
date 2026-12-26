@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.common import ErrorResponse, Page
-from app.schemas.housing import HousingProjectItem, ProvinceWorkerItem, RentalPriceItem
+from app.schemas.housing import HousingProjectItem, HousingStockItem, ProvinceWorkerItem, RentalPriceItem
 from app.services import housing_service
 
 router = APIRouter(tags=["housing"])
@@ -38,3 +38,8 @@ def list_rental_prices(
 @router.get("/province-workers", response_model=Page[ProvinceWorkerItem], responses={404: {"model": ErrorResponse}})
 def list_province_workers(province: ProvinceCodeQuery = None, db: Session = Depends(get_db)) -> Page[ProvinceWorkerItem]:
     return housing_service.list_province_workers(db, province)
+
+
+@router.get("/housing-stock", response_model=Page[HousingStockItem], responses={404: {"model": ErrorResponse}})
+def list_housing_stock(province: ProvinceCodeQuery = None, db: Session = Depends(get_db)) -> Page[HousingStockItem]:
+    return housing_service.list_housing_stock(db, province)

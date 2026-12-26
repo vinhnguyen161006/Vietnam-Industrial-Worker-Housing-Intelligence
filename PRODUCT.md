@@ -19,7 +19,7 @@ Precise, calm and candid about data. Numbers carry units and years. Every figure
 
 ## Brand commitments
 
-- Dark navy sidebar, light content area, teal accent (the existing palette is kept and refined, not replaced).
+- Dark green sidebar, light content area, pale green card headings and green actions, taken from the project slides. Charts and maps keep their own data colours.
 - The score is always labelled a preliminary market screening score, never an investment feasibility assessment.
 - Sources, statistical year, unit and licence are visible on every dataset view.
 - Mock data, if ever shown, is labelled MOCK DATA.

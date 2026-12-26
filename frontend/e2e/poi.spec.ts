@@ -10,7 +10,6 @@ test('the KPIs match the API and the table lists every commune', async ({ page, 
   const data = await getJson<Poi>(request, '/analytics/poi')
   await page.goto('/analytics/poi')
   await expect(page.getByRole('region', { name: 'Tổng điểm quan tâm' })).toContainText(formatInteger(data.total))
-  await page.getByRole('tab', { name: 'Danh sách' }).click()
   await expect(page.getByRole('region', { name: 'Điểm quan tâm theo xã, phường' })).toContainText(`1–10 / ${data.matrix.length}`)
 })
 
@@ -20,7 +19,6 @@ test('the group filter narrows every figure', async ({ page, request, watch }) =
   await page.getByRole('combobox', { name: /^Nhóm/ }).selectOption('education')
   await expect(page).toHaveURL(/group=education/)
   await expect(page.getByRole('region', { name: 'Tổng điểm quan tâm' })).toContainText(formatInteger(data.total))
-  await page.getByRole('tab', { name: 'Bản đồ' }).click()
   await expect(page.getByTestId('map')).toHaveAttribute('data-pois-features', String(data.total))
 })
 
@@ -47,10 +45,9 @@ test('a name with no match shows an empty list', async ({ page, watch }) => {
   await expect(page.getByRole('region', { name: 'Danh sách điểm quan tâm' }).getByText('Không có bản ghi nào')).toBeVisible()
 })
 
-test('the structure and coverage views answer their questions', async ({ page, watch }) => {
-  await page.goto('/analytics/poi?view=structure')
-  await expect(page.getByRole('region', { name: 'Cơ cấu theo nhóm' })).toBeVisible()
-  await page.getByRole('tab', { name: 'Độ phủ' }).click()
-  await expect(page.getByRole('region', { name: 'Ít tiện ích nhất' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Mức phục vụ theo nhóm' })).toBeVisible()
+test('the structure and coverage charts answer their questions', async ({ page, watch }) => {
+  await page.goto('/analytics/poi')
+  for (const region of ['Cơ cấu theo nhóm', 'Mười xã, phường ít điểm nhất trên 1.000 dân', 'Điểm trên 10.000 dân theo nhóm', 'Cơ cấu điểm quan tâm trên 100 ô']) {
+    await expect(page.getByRole('region', { name: region }).first()).toBeVisible()
+  }
 })

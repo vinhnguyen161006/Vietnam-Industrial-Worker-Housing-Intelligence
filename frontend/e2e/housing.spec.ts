@@ -25,8 +25,8 @@ async function score(request: APIRequestContext, body: object): Promise<Scored[]
 }
 
 const DEFAULT = { top_n: 20, scenario: { r: 0.6, T: 30, k: null, persons_per_unit: 2.5 } }
-const VISUALS = ['Tỷ lệ đáp ứng', 'Điểm nổi bật', 'Dự án nhà ở xã hội', 'Giá thuê tham chiếu', 'Giả định của mô hình']
-const KPIS = ['Lao động khu công nghiệp', 'Cần chỗ thuê', 'Đã có chỗ ở', 'Còn thiếu', 'Dự án nhà ở xã hội']
+const VISUALS = ['Chỗ ở hiện có của công nhân', 'Điểm nổi bật', 'Dự án nhà ở xã hội', 'Giá thuê tham chiếu', 'Giả định của mô hình']
+const KPIS = ['Lao động khu công nghiệp', 'Cần chỗ thuê', 'Đã có nhà ở xã hội', 'Chưa có nhà ở xã hội', 'Đang ở trọ tư nhân', 'Chưa có nơi ở', 'Dự án nhà ở xã hội']
 
 test('the housing page shows every card and chart with API figures', async ({ page, request, watch }) => {
   const demand = await getJson<Demand>(request, '/demand?r=0.6&T=30&persons_per_unit=2.5')
@@ -35,25 +35,20 @@ test('the housing page shows every card and chart with API figures', async ({ pa
   for (const label of KPIS) await expect(page.getByRole('region', { name: label, exact: true }).first()).toBeVisible()
   for (const title of VISUALS) await expect(page.getByRole('region', { name: title, exact: true }).first()).toBeVisible()
   await expect(page.getByRole('region', { name: 'Cần chỗ thuê', exact: true })).toContainText(formatInteger(Math.round(demand.total_demand)))
-  await expect(page.getByRole('region', { name: 'Còn thiếu', exact: true })).toContainText(formatInteger(Math.round(demand.total_gap)))
-  await page.getByRole('tab', { name: 'Thiếu hụt' }).click()
   await expect(page.getByRole('region', { name: 'Xã, phường thiếu chỗ ở nhiều nhất' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Bản đồ thiếu chỗ ở' })).toBeVisible()
 })
 
-test('the scenario view recomputes demand with other assumptions', async ({ page, watch }) => {
-  await page.goto('/extension/housing?view=scenario')
-  await expect(page.getByRole('region', { name: 'Mặc định và kịch bản' }).getByRole('img')).toBeVisible()
-  const recomputed = page.waitForRequest((req) => req.url().includes('/demand') && req.url().includes('r=0.3'))
-  await page.getByLabel(/Tỷ lệ công nhân cần thuê nhà/).fill('0.3')
-  await recomputed
-  await expect(page.getByRole('region', { name: 'Thiếu hụt theo khu công nghiệp' })).toBeVisible()
+test('the housing stock panel lists every sourced figure', async ({ page, request, watch }) => {
+  const stock = await getJson<{ items: { category: string }[] }>(request, '/housing-stock?province=75')
+  await page.goto('/extension/housing')
+  await expect(page.getByRole('region', { name: 'Chỗ ở hiện có của công nhân' }).getByRole('listitem')).toHaveCount(stock.items.length)
+  await expect(page.getByRole('region', { name: 'Chưa có nơi ở', exact: true })).toContainText('—')
 })
 
 test('the park chart table lists the parks with the largest demand first', async ({ page, request, watch }) => {
   const demand = await getJson<Demand>(request, '/demand?r=0.6&T=30&persons_per_unit=2.5')
   const ranked = [...demand.parks].sort((a, b) => b.demand - a.demand)
-  await page.goto('/extension/housing?view=parks')
+  await page.goto('/extension/housing')
   const chart = page.getByRole('region', { name: 'Chỗ ở cho công nhân theo khu công nghiệp' })
   await chart.getByRole('button', { name: 'Xem bảng' }).click()
   const rows = chart.locator('tbody tr')

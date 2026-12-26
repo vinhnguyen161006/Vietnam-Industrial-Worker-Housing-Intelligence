@@ -22,7 +22,7 @@ test('the search shows an error line when the service fails', async ({ page, wat
   await page.route('**/api/v1/search**', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: SERVICE_DOWN }))
   await page.goto('/dashboard')
   await page.getByRole('combobox', { name: 'Tìm kiếm' }).fill('bien hoa')
-  await expect(page.getByText('Không tìm được, thử lại sau')).toBeVisible()
+  await expect(page.getByText('Không tìm được. Thử lại sau')).toBeVisible()
 })
 
 test('the loading state appears while the overview is slow', async ({ page, watch }) => {

@@ -125,20 +125,20 @@ export default function ComparePage() {
             <GroupedBars ariaLabel="So sánh chiều dài đường" categories={ROAD_CLASSES.map((code) => ROAD_CLASS_LABELS[code])} series={items.map((item, index) => ({ name: item.commune_name, color: PALETTE[index], values: ROAD_CLASSES.map((code) => item.road_km[code] ?? 0) }))} />
           </ChartFrame>
           <section aria-label="Bản đồ so sánh" className="rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-            <h2 className="mb-2 text-base font-semibold text-ink-900">Vị trí các xã, phường</h2>
+            <h2 className="card-head mb-3 text-base font-semibold text-ink-900">Vị trí các xã, phường</h2>
             <CommuneValueMap colors={colors} highlighted={codes} compact height="h-72" showLegend={false} />
           </section>
         </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <ChartFrame title="Hồ sơ chỉ tiêu" subtitle="Mỗi chỉ tiêu tính theo % giá trị cao nhất trong các xã, phường đã chọn" columns={['Chỉ tiêu', ...categories]} rows={radarAxes.map((axis, index) => [axis.label, ...items.map((_, itemIndex) => `${formatInteger(radarValues[itemIndex][index])}%`)])}>
+          <ChartFrame title="Hồ sơ chỉ tiêu (% so với cao nhất)" columns={['Chỉ tiêu', ...categories]} rows={radarAxes.map((axis, index) => [axis.label, ...items.map((_, itemIndex) => `${formatInteger(radarValues[itemIndex][index])}%`)])}>
             <MultiRadar ariaLabel="Radar so sánh đa chỉ số" indicators={radarAxes.map((axis) => axis.label)} series={items.map((item, index) => ({ name: item.commune_name, color: PALETTE[index], values: radarValues[index] }))} />
           </ChartFrame>
-          <ChartFrame title="Heatmap chỉ tiêu theo xã, phường" subtitle="% so với giá trị cao nhất trong các xã, phường đã chọn" columns={['Xã, phường', ...radarAxes.map((axis) => axis.label)]} rows={items.map((item, index) => [item.commune_name, ...radarValues[index].map((value) => `${formatInteger(value)}%`)])}>
+          <ChartFrame title="Heatmap chỉ tiêu theo xã, phường (% so với cao nhất)" columns={['Xã, phường', ...radarAxes.map((axis) => axis.label)]} rows={items.map((item, index) => [item.commune_name, ...radarValues[index].map((value) => `${formatInteger(value)}%`)])}>
             <HeatMatrix ariaLabel="Heatmap so sánh chỉ tiêu" rows={categories} columns={radarAxes.map((axis) => axis.label)} values={radarValues} formatValue={(value) => `${formatInteger(value)}%`} />
           </ChartFrame>
         </div>
         <section aria-label="Nhận xét" className="mt-4 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-          <h2 className="mb-2 text-base font-semibold text-ink-900">Nhận xét</h2>
+          <h2 className="card-head mb-3 text-base font-semibold text-ink-900">Nhận xét</h2>
           {result.data.insights.length === 0 ? <p className="text-sm text-ink-500">Các xã, phường đã chọn không khác biệt rõ ở chỉ tiêu nào.</p> : (
             <ul className="flex flex-col gap-1.5 text-sm text-ink-800">
               {result.data.insights.map((insight) => (
@@ -153,7 +153,7 @@ export default function ComparePage() {
 
   return (
     <div>
-      <PageHeader title="So sánh khu vực" subtitle="So sánh 2 đến 4 xã, phường Đồng Nai" />
+      <PageHeader title="So sánh khu vực" />
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-ink-100 bg-white p-3 shadow-card">
         <label className="flex min-w-48 flex-col gap-1 text-xs font-medium text-ink-600">
           Thêm xã, phường
