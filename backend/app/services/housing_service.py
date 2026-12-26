@@ -1,9 +1,9 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import HousingProject, ProvinceWorker, RentalPrice
+from app.models import HousingProject, HousingStock, ProvinceWorker, RentalPrice
 from app.schemas.common import Page
-from app.schemas.housing import HousingProjectItem, ProvinceWorkerItem, RentalPriceItem
+from app.schemas.housing import HousingProjectItem, HousingStockItem, ProvinceWorkerItem, RentalPriceItem
 from app.services.commune_service import ensure_province
 from app.services.park_service import paginate, sources_by_id
 
@@ -77,3 +77,24 @@ def list_province_workers(db: Session, province: str | None) -> Page[ProvinceWor
         for row in rows
     ]
     return Page[ProvinceWorkerItem](items=items, total=len(items), page=1, page_size=max(len(items), 1))
+
+
+def list_housing_stock(db: Session, province: str | None) -> Page[HousingStockItem]:
+    statement = select(HousingStock)
+    if province:
+        ensure_province(db, province)
+        statement = statement.where(HousingStock.province_code == province)
+    rows = db.scalars(statement.order_by(HousingStock.province_code, HousingStock.category, HousingStock.year.desc())).all()
+    sources = sources_by_id(db, {row.source_id for row in rows})
+    items = [
+        HousingStockItem(
+            province_code=row.province_code,
+            category=row.category,
+            year=row.year,
+            value=float(row.value),
+            unit=row.unit,
+            source=sources[row.source_id],
+        )
+        for row in rows
+    ]
+    return Page[HousingStockItem](items=items, total=len(items), page=1, page_size=max(len(items), 1))

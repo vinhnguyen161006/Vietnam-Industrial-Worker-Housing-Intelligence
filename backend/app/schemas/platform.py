@@ -190,21 +190,3 @@ class MarketGapResponse(BaseModel):
     weights: GapWeights
     rows: list[MarketGapRow]
     method: str
-
-
-class ImportIssue(BaseModel):
-    row: int | None
-    field: str | None
-    message: str
-
-
-class ImportReport(BaseModel):
-    dataset: Literal["pois", "companies", "population"]
-    mode: Literal["preview", "commit"]
-    file_name: str
-    rows_total: int
-    rows_ok: int
-    rows_failed: int
-    errors: list[ImportIssue]
-    committed: bool
-    sample: list[dict]

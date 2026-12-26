@@ -56,7 +56,6 @@ export default function DashboardPage() {
     <div>
       <PageHeader
         title="Tổng quan Đồng Nai"
-        subtitle="Dân số · Điểm quan tâm · Doanh nghiệp"
         actions={
           <Link to="/map" className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700">
             Mở bản đồ
@@ -64,14 +63,14 @@ export default function DashboardPage() {
         }
       />
       <div className="grid grid-cols-3 gap-3">
-        <KpiCard label="Dân số" value={data.kpis.population === null ? '—' : formatInteger(data.kpis.population)} detail={`Năm ${data.kpis.population_year ?? '—'}`} to="/analytics/population" />
+        <KpiCard label="Dân số" value={data.kpis.population === null ? '—' : formatInteger(data.kpis.population)} to="/analytics/population" />
         <KpiCard label="Điểm quan tâm" value={formatInteger(data.kpis.pois)} to="/analytics/poi" />
         <KpiCard label="Doanh nghiệp" value={formatInteger(data.kpis.companies)} to="/analytics/business" />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <section aria-label="Bản đồ thu nhỏ" className="flex flex-col gap-2 rounded-xl border border-ink-100 bg-white p-4 shadow-card lg:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="card-head flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-ink-900">Mật độ dân số theo xã, phường</h2>
             <div role="radiogroup" aria-label="Lớp phủ bản đồ" className="flex gap-1 text-xs">
               {(
@@ -143,7 +142,7 @@ export default function DashboardPage() {
         </ChartFrame>
 
         <section aria-label="Điểm nổi bật" className="rounded-xl border border-ink-100 bg-white p-4 shadow-card lg:col-span-2">
-          <h2 className="mb-2 text-base font-semibold text-ink-900">Điểm nổi bật</h2>
+          <h2 className="card-head mb-3 text-base font-semibold text-ink-900">Điểm nổi bật</h2>
           <ul className="grid gap-2 md:grid-cols-2">
             {data.insights.slice(0, 4).map((item) => (
               <li key={item.key} className="flex items-center justify-between gap-3 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-800">
@@ -158,10 +157,10 @@ export default function DashboardPage() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <ChartFrame title="Điểm quan tâm theo nhóm" subtitle="Diện tích ô tỷ lệ với số điểm. Bấm một nhóm để mở phân tích" columns={['Nhóm', 'Số điểm']} rows={data.poi_groups.map((item) => [POI_GROUP_LABELS[item.code] ?? item.code, formatInteger(item.count)])}>
+        <ChartFrame title="Điểm quan tâm theo nhóm" columns={['Nhóm', 'Số điểm']} rows={data.poi_groups.map((item) => [POI_GROUP_LABELS[item.code] ?? item.code, formatInteger(item.count)])}>
           <Treemap ariaLabel="Treemap điểm quan tâm theo nhóm" unit="điểm" data={data.poi_groups.map((item) => ({ id: item.code, label: POI_GROUP_LABELS[item.code] ?? item.code, value: item.count, color: POI_GROUP_COLORS[item.code] }))} onSelect={(datum) => navigate(`/analytics/poi?group=${datum.id}`)} />
         </ChartFrame>
-        <ChartFrame title="Số doanh nghiệp theo ngành" subtitle="Bán kính cột tỷ lệ với số doanh nghiệp" columns={['Ngành', 'Số doanh nghiệp']} rows={industryData.map((item) => [item.label, formatInteger(item.value)])}>
+        <ChartFrame title="Số doanh nghiệp theo ngành" columns={['Ngành', 'Số doanh nghiệp']} rows={industryData.map((item) => [item.label, formatInteger(item.value)])}>
           <RoseChart ariaLabel="Biểu đồ hoa hồng doanh nghiệp theo ngành" unit="doanh nghiệp" data={industryData} onSelect={(datum) => navigate(`/analytics/business?industry=${datum.id}`)} />
         </ChartFrame>
       </div>

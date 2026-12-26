@@ -4,9 +4,9 @@ import PageHeader from '../components/common/PageHeader'
 import StatusPanel from '../components/common/StatusPanel'
 import DataTable, { type Column } from '../components/tables/DataTable'
 import { useAsync } from '../hooks/useAsync'
-import { fetchDatasets, fetchHistory } from '../services/platformService'
+import { fetchDatasets } from '../services/platformService'
 import type { DatasetId, DatasetItem } from '../types/platform'
-import { formatDate, formatInteger } from '../utils/format'
+import { formatInteger } from '../utils/format'
 import { DATASET_LABELS } from '../utils/labels'
 
 const METHODS: Record<DatasetId, string[]> = {
@@ -26,7 +26,7 @@ const METHODS: Record<DatasetId, string[]> = {
     'Ngành được phân loại theo từ khóa trong mô tả dự án, có thể chưa chính xác.',
   ],
   parks: [
-    'Danh sách, diện tích và tỷ lệ lấp đầy: trang Các KCN của Ban Quản lý các Khu công nghiệp Đồng Nai (dnieza.dongnai.gov.vn), nhập tay; trang không ghi ngày cập nhật.',
+    'Danh sách, diện tích và tỷ lệ lấp đầy: trang Các KCN của Ban Quản lý các Khu công nghiệp Đồng Nai (dnieza.dongnai.gov.vn), nhập tay.',
     'Tọa độ: vùng khu công nghiệp trên OpenStreetMap khớp tên; một số khu lấy theo điểm địa danh WeMap nên vị trí gần đúng.',
     'Khu công nghiệp của Bình Phước cũ lấy từ OpenStreetMap; diện tích tính từ vùng trên bản đồ (≈), tỷ lệ lấp đầy lấy theo trung bình tỉnh.',
     'Một số khu trong danh sách chính thức chưa tìm được tọa độ nên chưa hiển thị (Ông Kèo, Thạnh Phú, Agtex Long Bình, Tân Phú, Suối Tre).',
@@ -45,7 +45,6 @@ const METHODS: Record<DatasetId, string[]> = {
 export default function DataSourcesPage() {
   const datasets = useAsync(fetchDatasets, [])
   const [selected, setSelected] = useState<DatasetId>('pois')
-  const history = useAsync(() => fetchHistory(selected), [selected])
 
   if (datasets.loading) return <StatusPanel>Đang tải danh mục dữ liệu...</StatusPanel>
   if (datasets.error || !datasets.data) {
@@ -62,17 +61,15 @@ export default function DataSourcesPage() {
     { key: 'name', header: 'Bộ dữ liệu', value: (row) => DATASET_LABELS[row.id], render: (row) => <span className="whitespace-nowrap font-medium">{DATASET_LABELS[row.id]}</span> },
     { key: 'sources', header: 'Nguồn', value: (row) => row.sources.join('; '), render: (row) => (row.sources.length > 3 ? `${row.sources.slice(0, 3).join('; ')} và ${row.sources.length - 3} nguồn khác` : row.sources.join('; ')) },
     { key: 'records', header: 'Bản ghi', value: (row) => row.records, align: 'right', render: (row) => formatInteger(row.records) },
-    { key: 'updated', header: 'Cập nhật', value: (row) => row.updated, render: (row) => formatDate(row.updated) },
   ]
 
   return (
     <div>
-      <PageHeader title="Nguồn dữ liệu" subtitle="Bộ dữ liệu, số bản ghi và ngày cập nhật" />
+      <PageHeader title="Nguồn dữ liệu" />
       <DataTable title="Danh mục dữ liệu" columns={columns} rows={items} rowKey={(row) => row.id} fileName="danh-muc-du-lieu.csv" onRowClick={(row) => setSelected(row.id)} pageSize={10} searchable={false} />
-      <p className="mt-1 text-xs text-ink-500">Bấm một dòng để xem nguồn và chi tiết.</p>
       {current && (
         <section aria-label={`Chi tiết ${DATASET_LABELS[current.id]}`} className="mt-4 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-          <h2 className="text-base font-semibold text-ink-900">{DATASET_LABELS[current.id]}</h2>
+          <h2 className="card-head mb-3 text-base font-semibold text-ink-900">{DATASET_LABELS[current.id]}</h2>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             {current.sources.map((name, index) => (
               <li key={name}>
@@ -87,21 +84,6 @@ export default function DataSourcesPage() {
             ))}
           </ul>
           <div className="mt-3 divide-y divide-ink-100 border-t border-ink-100 text-sm">
-            <details className="py-2">
-              <summary className="cursor-pointer font-medium text-ink-800">Lịch sử nạp</summary>
-              {history.data && history.data.length > 0 ? (
-                <ul className="mt-2 flex flex-col gap-1">
-                  {history.data.slice(0, 8).map((run) => (
-                    <li key={run.id} className="flex flex-wrap justify-between gap-2">
-                      <span>{formatDate(run.started_at)} · {run.step}{run.file_name ? ` · ${run.file_name}` : ''}</span>
-                      <span className={run.status === 'success' ? 'text-emerald-700' : 'text-red-600'}>{run.status === 'success' ? 'Thành công' : 'Thất bại'} · {formatInteger(run.rows_ok)} dòng</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-ink-500">Chưa có lần nạp dữ liệu nào được ghi lại.</p>
-              )}
-            </details>
             <details open className="py-2">
               <summary className="cursor-pointer font-medium text-ink-800">Nguồn gốc, phương pháp và giới hạn</summary>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-700">

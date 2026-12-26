@@ -18,7 +18,6 @@ test('the industry filter narrows the figures and the map', async ({ page, reque
   await page.goto('/analytics/business')
   await page.getByRole('combobox', { name: /^Ngành/ }).selectOption('manufacturing')
   await expect(page.getByRole('region', { name: 'Tổng doanh nghiệp' })).toContainText(formatInteger(data.total))
-  await page.getByRole('tab', { name: 'Địa lý' }).click()
   await expect(page.getByTestId('map')).toHaveAttribute('data-companies-features', String(data.total))
 })
 
@@ -49,11 +48,9 @@ test('an industry with no companies shows an empty message', async ({ page, requ
   await expect(page.getByText('Không có doanh nghiệp nào khớp bộ lọc.')).toBeVisible()
 })
 
-test('the overview separates real and representative locations', async ({ page, watch }) => {
+test('the page shows the location type and concentration charts', async ({ page, watch }) => {
   await page.goto('/analytics/business')
-  const panel = page.getByRole('region', { name: 'Độ chính xác vị trí' })
-  await expect(panel).toContainText('Đại diện tại khu công nghiệp')
-  await page.getByRole('tab', { name: 'Mức tập trung' }).click()
-  await expect(page.getByRole('region', { name: 'Mức tập trung theo ngành' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Xếp hạng theo ngành' })).toBeVisible()
+  for (const region of ['Doanh nghiệp theo loại địa điểm', 'Pareto doanh nghiệp theo xã, phường', 'Đường cong Lorenz', 'Ngành và nơi tập trung']) {
+    await expect(page.getByRole('region', { name: region }).first()).toBeVisible()
+  }
 })

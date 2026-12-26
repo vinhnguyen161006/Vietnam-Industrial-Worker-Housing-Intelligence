@@ -1,11 +1,9 @@
-from datetime import datetime, timezone
-
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Commune, Company, DataSource
 from app.schemas.common import Page
-from app.schemas.company import CompanyItem, CompanyUpdate
+from app.schemas.company import CompanyItem
 from app.services.park_service import paginate
 from app.services.spatial import BBox, bbox_condition
 
@@ -85,44 +83,3 @@ def list_companies(
 def get_company(db: Session, company_id: int) -> CompanyItem | None:
     row = db.execute(base_statement().where(Company.id == company_id)).one_or_none()
     return to_item(row) if row else None
-
-
-def update_company(db: Session, company_id: int, payload: CompanyUpdate) -> CompanyItem | None:
-    company = db.get(Company, company_id)
-    if company is None:
-        return None
-    changes = payload.model_dump(exclude_unset=True)
-    latitude, longitude = changes.pop("latitude", None), changes.pop("longitude", None)
-    if (latitude is None) != (longitude is None):
-        raise ValueError("latitude and longitude must be set together")
-    for field, value in changes.items():
-        if value is None and field in {"name", "industry_code", "location_type"}:
-            raise ValueError(f"{field} cannot be empty")
-        setattr(company, field, value)
-    if latitude is not None:
-        point = func.ST_SetSRID(func.ST_MakePoint(longitude, latitude), 4326)
-        company.geometry = point
-        company.commune_code = select(Commune.commune_code).where(func.ST_Contains(Commune.geometry, point)).limit(1).scalar_subquery()
-        company.location_precision = "exact"
-    company.edited_at = datetime.now(timezone.utc)
-    db.commit()
-    return get_company(db, company_id)
-
-
-def delete_company(db: Session, company_id: int) -> bool:
-    company = db.get(Company, company_id)
-    if company is None:
-        return False
-    db.delete(company)
-    db.commit()
-    return True
-
-
-def verify_company(db: Session, company_id: int, email: str) -> CompanyItem | None:
-    company = db.get(Company, company_id)
-    if company is None:
-        return None
-    company.verified_at = datetime.now(timezone.utc)
-    company.verified_by = email
-    db.commit()
-    return get_company(db, company_id)

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 
 import type { PointFeatureCollection } from '../../types/park'
 import { useMapInstance, useStyleVersion } from './MapContext'
-import { type LayerEvent, removeLayers, setContainerAttribute, setSourceData } from './mapLayerUtils'
+import { removeLayers, setContainerAttribute, setCursor, setSourceData, type LayerEvent } from './mapLayerUtils'
 import wemapgl, { type WemapPopup } from './wemap'
 
 type PointProperties = Record<string, string | number | null>
@@ -75,10 +75,10 @@ export default function PointLayer({ layerId, data, color, radius, renderPopup }
       setOpen({ properties, element })
     }
     function handleEnter() {
-      map.getCanvas().style.cursor = 'pointer'
+      setCursor(map, 'pointer')
     }
     function handleLeave() {
-      map.getCanvas().style.cursor = ''
+      setCursor(map, '')
     }
     map.on('click', circleId, handleClick)
     map.on('mouseenter', circleId, handleEnter)

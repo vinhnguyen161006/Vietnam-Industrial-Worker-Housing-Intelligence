@@ -60,10 +60,10 @@ export function ParkSupplyGapChart({ items }: { items: ParkBar[] }) {
     legend: { top: 0, textStyle: { color: CHART_TEXT.primary } },
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (value) => `≈${integer(value)} người` },
     xAxis: { type: 'value', axisLabel, splitLine },
-    yAxis: { type: 'category', inverse: true, data: items.map((item) => item.name), axisLabel: { ...categoryLabel, width: 130, overflow: 'truncate' }, axisTick: { show: false } },
+    yAxis: { type: 'category', inverse: true, data: items.map((item) => item.name), axisLabel: { ...categoryLabel, width: 150, lineHeight: 13, overflow: 'break' }, axisTick: { show: false } },
     series: [
-      { name: 'Đã có chỗ ở', type: 'bar', stack: 'need', barMaxWidth: 16, itemStyle: { color: HOUSING_COLORS.primary, borderColor: CHART_SURFACE, borderWidth: 1 }, data: items.map((item) => Math.round(item.met)) },
-      { name: 'Còn thiếu', type: 'bar', stack: 'need', barMaxWidth: 16, itemStyle: { color: HOUSING_COLORS.gap, borderColor: CHART_SURFACE, borderWidth: 1, borderRadius: [0, 4, 4, 0] }, data: items.map((item) => Math.round(item.gap)) },
+      { name: 'Nhà ở xã hội', type: 'bar', stack: 'need', barMaxWidth: 16, itemStyle: { color: HOUSING_COLORS.primary, borderColor: CHART_SURFACE, borderWidth: 1 }, data: items.map((item) => Math.round(item.met)) },
+      { name: 'Thiếu nhà ở xã hội', type: 'bar', stack: 'need', barMaxWidth: 16, itemStyle: { color: HOUSING_COLORS.gap, borderColor: CHART_SURFACE, borderWidth: 1, borderRadius: [0, 4, 4, 0] }, data: items.map((item) => Math.round(item.gap)) },
     ],
   }
   return <Chart option={option} height={Math.max(220, items.length * 28 + 60)} label="Nhu cầu chỗ ở theo khu công nghiệp" />
@@ -99,7 +99,7 @@ export function CriteriaContribution({ items }: { items: ScoredCommune[] }) {
     legend: { top: 0, textStyle: { color: CHART_TEXT.primary, fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (value) => `${formatDecimal(Number(value))} điểm` },
     xAxis: { type: 'value', max: 100, axisLabel, splitLine },
-    yAxis: { type: 'category', inverse: true, data: items.map((item) => item.commune_name), axisLabel: { ...categoryLabel, width: 120, overflow: 'truncate' }, axisTick: { show: false } },
+    yAxis: { type: 'category', inverse: true, data: items.map((item) => item.commune_name), axisLabel: { ...categoryLabel, width: 140, lineHeight: 13, overflow: 'break' }, axisTick: { show: false } },
     series: CRITERION_ORDER.map((key) => ({
       name: CRITERION_SHORT[key],
       type: 'bar' as const,

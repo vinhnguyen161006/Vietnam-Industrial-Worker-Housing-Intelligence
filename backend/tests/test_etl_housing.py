@@ -1,6 +1,15 @@
 import pytest
 
-from app.etl.housing import HOUSING_COLUMNS, RENT_COLUMNS, WORKER_COLUMNS, load_housing, load_rental_prices, load_worker_totals
+from app.etl.housing import (
+    HOUSING_COLUMNS,
+    RENT_COLUMNS,
+    STOCK_COLUMNS,
+    WORKER_COLUMNS,
+    load_housing,
+    load_housing_stock,
+    load_rental_prices,
+    load_worker_totals,
+)
 from tests.test_etl_parks import PROVINCES, write
 
 
@@ -54,3 +63,16 @@ def test_worker_totals_rules(tmp_path):
         load_worker_totals(write(tmp_path, WORKER_COLUMNS, [{**row, "out_of_province_share": "64"}]), PROVINCES)
     with pytest.raises(ValueError, match="workers"):
         load_worker_totals(write(tmp_path, WORKER_COLUMNS, [{**row, "workers": "-5"}]), PROVINCES)
+
+
+def test_housing_stock_rules(tmp_path):
+    rooms = {"province_code": "75", "category": "rental_rooms", "value": "150000", "unit": "rooms"}
+    share = {"province_code": "75", "category": "own_home_share", "value": "0.3", "unit": "share"}
+    frame = load_housing_stock(write(tmp_path, STOCK_COLUMNS, [rooms, share]), PROVINCES)
+    assert frame["value"].tolist() == [150000, 0.3]
+    with pytest.raises(ValueError, match="category"):
+        load_housing_stock(write(tmp_path, STOCK_COLUMNS, [{**rooms, "category": "hotels"}]), PROVINCES)
+    with pytest.raises(ValueError, match="share"):
+        load_housing_stock(write(tmp_path, STOCK_COLUMNS, [{**share, "value": "30"}]), PROVINCES)
+    with pytest.raises(ValueError, match="integers"):
+        load_housing_stock(write(tmp_path, STOCK_COLUMNS, [{**rooms, "value": "10.5"}]), PROVINCES)

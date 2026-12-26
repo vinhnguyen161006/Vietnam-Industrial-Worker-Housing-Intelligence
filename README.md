@@ -2,7 +2,7 @@
 
 A geospatial market research platform for Đồng Nai province (2025 structure, 95 communes and wards). It combines six layers on a WeMap map: the province boundary, communes and wards, streets and alleys, points of interest, population by commune (WorldPop, estimated) and companies with coordinates. It answers questions about population, services, businesses and market gaps, and it keeps every figure traceable to a source. Estimates are marked "≈".
 
-The interface is in Vietnamese and every page is public. A sidebar holds nine pages and an extension group:
+The interface is in Vietnamese. There is no sign-in: every page is public. A sidebar holds eight pages and an extension group:
 
 - **Tổng quan** (`/dashboard`): KPI cards that link to the analysis pages, a small map, top 10 communes by population or density, point of interest and industry structure, and computed insights.
 - **Bản đồ** (`/map`): the map explorer with a layer panel (boundaries, roads in five classes, ten point of interest groups, population or density, companies by industry; nothing is selected by default and a chosen filter shows each point individually), a details panel for a commune, point, company or road, multi-select of communes, and CSV export.
@@ -10,7 +10,6 @@ The interface is in Vietnamese and every page is public. A sidebar holds nine pa
 - **So sánh khu vực** (`/compare`): two to four communes side by side with computed insights and CSV export.
 - **Phân tích không gian** (`/spatial-analysis`): buffer analysis (1, 3, 5 or 10 km), density and a market gap score with adjustable weights.
 - **Nguồn dữ liệu** (`/data-sources`): datasets, sources, update dates, quality indicators and import history.
-- **Quản lý dữ liệu** (`/admin/data`): Google sign-in with an email listed in `ADMIN_EMAILS`. Import with preview and validation, edit, delete and verify records.
 
 - **Mở rộng** (extension group, Task 20): **Nhà ở công nhân** (`/extension/housing`) shows the worker housing demand, supply and gap per park and commune, the housing projects, the rent band and the model assumptions; **Chấm điểm vị trí** (`/extension/scoring`) ranks the 95 communes and wards with adjustable weights, scenario sliders and a sensitivity check. The map has an optional housing project layer and a housing gap fill. The model was removed in Task 19 and restored as an extension in Task 20. All figures are screening estimates.
 
@@ -155,7 +154,7 @@ Configuration comes only from environment variables. Real `.env` files are git-i
 - Commune population is a WorldPop estimate (level C). The official per-commune figures were not available.
 - Roads, points of interest and OpenStreetMap companies are level C and incomplete in rural communes. Companies from the official lists are placed at their park point, not at the factory.
 - The market gap score is a screening score with user-set weights, not a revenue forecast.
-- The API is public and read-only apart from `POST /auth/google`. Only `/admin/data` asks for sign-in, and only emails in `ADMIN_EMAILS` may change data.
+- There is no sign-in. The API is public and read-only; data changes only through the `python -m app.etl` steps.
 
 ## Documentation
 

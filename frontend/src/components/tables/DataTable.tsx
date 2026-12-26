@@ -60,7 +60,7 @@ export default function DataTable<T>({ title, columns, rows, rowKey, fileName, p
 
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-3 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="card-head flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-ink-900">{title}</h2>
         <div className="flex items-center gap-2">
           {searchable && (
@@ -103,9 +103,9 @@ export default function DataTable<T>({ title, columns, rows, rowKey, fileName, p
                     key={column.key}
                     scope="col"
                     aria-sort={active ? (sort.descending ? 'descending' : 'ascending') : 'none'}
-                    className={`whitespace-nowrap py-1.5 pr-3 font-medium ${column.align === 'right' ? 'text-right' : ''}`}
+                    className={`py-1.5 pr-3 align-bottom font-medium ${column.align === 'right' ? 'text-right' : ''}`}
                   >
-                    <button type="button" onClick={() => toggleSort(column.key)} className="inline-flex items-center gap-1 hover:text-ink-900">
+                    <button type="button" onClick={() => toggleSort(column.key)} className={`inline-flex items-center gap-1 hover:text-ink-900 ${column.align === 'right' ? 'text-right' : 'text-left'}`}>
                       {column.header}
                       <span aria-hidden="true">{active ? (sort.descending ? '▾' : '▴') : ''}</span>
                     </button>
@@ -121,8 +121,8 @@ export default function DataTable<T>({ title, columns, rows, rowKey, fileName, p
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={onRowClick ? 'cursor-pointer hover:bg-brand-50' : undefined}
               >
-                {columns.map((column) => (
-                  <td key={column.key} className={`py-1.5 pr-3 ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}>
+                {columns.map((column, index) => (
+                  <td key={column.key} className={`py-1.5 pr-3 ${index === 0 ? 'min-w-28' : ''} ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}>
                     {column.render ? column.render(row) : (column.value(row) ?? '—')}
                   </td>
                 ))}

@@ -64,7 +64,7 @@ export default function PoiPage() {
 
   return (
     <div>
-      <PageHeader title="Điểm quan tâm" subtitle="Dịch vụ và tiện ích theo xã, phường Đồng Nai" />
+      <PageHeader title="Điểm quan tâm" />
       <FilterBar onReset={filters.reset}>
         <FilterSelect label="Nhóm" value={filters.get('group')} options={POI_GROUPS.map((value) => ({ value, label: POI_GROUP_LABELS[value] }))} onChange={(value) => filters.set('group', value)} />
         <FilterSelect label="Xã, phường" value={filters.get('commune')} options={communes.options} onChange={(value) => filters.set('commune', value)} />
@@ -86,15 +86,15 @@ export default function PoiPage() {
           </div>
           {data.total === 0 && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Không có điểm quan tâm nào khớp bộ lọc.</p>}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <ChartFrame title="Cơ cấu theo nhóm" subtitle="Bấm một nhóm để lọc" columns={['Nhóm', 'Số điểm']} rows={groupData.map((item) => [item.label, formatInteger(item.value)])}>
+            <ChartFrame title="Cơ cấu theo nhóm" columns={['Nhóm', 'Số điểm']} rows={groupData.map((item) => [item.label, formatInteger(item.value)])}>
               <Donut ariaLabel="Cơ cấu điểm quan tâm theo nhóm" data={groupData} onSelect={(datum) => filters.set('group', datum.id ?? '')} />
             </ChartFrame>
-            <ChartFrame title="Số điểm quan tâm cao nhất" subtitle="10 xã, phường" columns={['Xã, phường', 'Số điểm']} rows={data.matrix.slice(0, 10).map((row) => [row.commune_name, formatInteger(row.total)])}>
+            <ChartFrame title="10 xã, phường nhiều điểm quan tâm nhất" columns={['Xã, phường', 'Số điểm']} rows={data.matrix.slice(0, 10).map((row) => [row.commune_name, formatInteger(row.total)])}>
               <BarList ariaLabel="Mười xã, phường nhiều điểm quan tâm nhất" data={data.matrix.slice(0, 10).map((row) => ({ id: row.commune_code, label: row.commune_name, value: row.total }))} onSelect={(datum) => filters.set('commune', datum.id ?? '')} />
             </ChartFrame>
           </div>
           <section aria-label="Bản đồ điểm quan tâm" className="mt-4 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-            <h2 className="mb-2 text-base font-semibold text-ink-900">Bản đồ điểm quan tâm</h2>
+            <h2 className="card-head mb-3 text-base font-semibold text-ink-900">Bản đồ điểm quan tâm</h2>
             <CommuneValueMap values={valueByCommune} legendTitle="Số điểm" ramp="orange" height="h-[28rem]" selected={commune ?? null} onSelect={(code) => filters.set('commune', code)}>
               {geo.data && <ClusterLayer<PoiProperties> layerId="pois" data={geo.data} colorBy={COLOR} clusterColor="#1d4ed8" onSelect={(item) => navigate(`/map?poi=${item.id}`)} />}
             </CommuneValueMap>
@@ -113,7 +113,7 @@ export default function PoiPage() {
             ) : (
               <>
                 <DataTable title="Danh sách điểm quan tâm" columns={columns} rows={directory.data.items} rowKey={(row) => String(row.id)} fileName="diem-quan-tam.csv" searchable={false} />
-                {directory.data.total > DIRECTORY_LIMIT && <p className="mt-1 text-xs text-ink-500">Hiển thị {DIRECTORY_LIMIT} / {formatInteger(directory.data.total)} điểm. Thu hẹp bộ lọc để xem đủ.</p>}
+                {directory.data.total > DIRECTORY_LIMIT && <p className="mt-1 text-xs text-ink-500">Hiển thị {DIRECTORY_LIMIT} / {formatInteger(directory.data.total)} điểm</p>}
               </>
             )}
           </div>

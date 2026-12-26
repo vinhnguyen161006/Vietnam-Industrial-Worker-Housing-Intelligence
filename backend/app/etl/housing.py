@@ -7,10 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.etl.import_data import located, log_etl_run, point, upsert_csv_sources, upsert_quality, upsert_rows, upsert_source
 from app.etl.parks import SOURCE_COLUMNS, check_common, check_coordinates, optional_number, read_table, require
-from app.etl.paths import HOUSING_PATH, RENT_PATH, ROAD_CALIBRATION_PATH, WORKERS_PATH
+from app.etl.paths import HOUSING_PATH, HOUSING_STOCK_PATH, RENT_PATH, ROAD_CALIBRATION_PATH, WORKERS_PATH
 from app.etl.quality import quality_row
 from app.etl.road_calibration import load_road_calibration
-from app.models import HousingProject, ProvinceWorker, RentalPrice, RoadCalibration
+from app.models import HousingProject, HousingStock, ProvinceWorker, RentalPrice, RoadCalibration
+from app.models.housing_stock import HOUSING_STOCK_CATEGORIES
 
 HOUSING_COLUMNS = [
     "project_code",
@@ -26,6 +27,8 @@ HOUSING_COLUMNS = [
 ]
 RENT_COLUMNS = ["province_code", "unit_type", "min_vnd", "max_vnd", "effective_date", *SOURCE_COLUMNS]
 WORKER_COLUMNS = ["province_code", "workers", "out_of_province_share", *SOURCE_COLUMNS]
+STOCK_COLUMNS = ["province_code", "category", "value", "unit", *SOURCE_COLUMNS]
+SHARE_CATEGORIES = {"own_home_share"}
 HOUSING_STATUSES = {"planned", "under_construction", "operating"}
 ACCESS_RADIUS_M = 120000
 
@@ -104,6 +107,23 @@ def load_worker_totals(path: Path = WORKERS_PATH, known_provinces: set[str] | No
     return frame
 
 
+def load_housing_stock(path: Path = HOUSING_STOCK_PATH, known_provinces: set[str] | None = None) -> pd.DataFrame:
+    frame = read_table(path, STOCK_COLUMNS)
+    if frame.empty:
+        return frame
+    check_common(frame, path, ["province_code", "category", "reference_year", "source_name"], known_provinces or set(frame["province_code"]))
+    require(frame["category"].isin(HOUSING_STOCK_CATEGORIES).all(), path, "category must be one of " + ", ".join(HOUSING_STOCK_CATEGORIES))
+    value = pd.to_numeric(frame["value"])
+    require((value >= 0).all(), path, "value must not be negative")
+    shares = frame["category"].isin(SHARE_CATEGORIES)
+    require((value[shares] <= 1).all(), path, "share values must be between 0 and 1")
+    require((value[~shares] % 1 == 0).all(), path, "count values must be integers")
+    require(frame["unit"].str.strip().ne("").all(), path, "unit is required")
+    frame["value"] = value
+    frame["reference_year"] = frame["reference_year"].astype(int)
+    return frame
+
+
 def only_province(frame: pd.DataFrame, province: str) -> pd.DataFrame:
     if frame.empty:
         return frame
@@ -172,6 +192,22 @@ def upsert_worker_totals(session: Session, workers: pd.DataFrame) -> int:
     return len(rows)
 
 
+def upsert_housing_stock(session: Session, stock: pd.DataFrame) -> int:
+    rows = [
+        {
+            "province_code": row.province_code,
+            "category": row.category,
+            "year": int(row.reference_year),
+            "value": float(row.value),
+            "unit": row.unit,
+            "source_id": int(row.source_id),
+        }
+        for row in stock.itertuples()
+    ]
+    upsert_rows(session, HousingStock, rows, {"constraint": "uq_housing_stock_key"}, ["value", "unit"])
+    return len(rows)
+
+
 def upsert_road_calibration(session: Session, calibration: pd.DataFrame, source_id: int) -> int:
     rows = [
         {
@@ -213,12 +249,14 @@ def load_extension(session: Session, province: str) -> dict[str, int]:
     housing = only_province(load_housing(HOUSING_PATH), province)
     rent = only_province(load_rental_prices(RENT_PATH), province)
     workers = only_province(load_worker_totals(WORKERS_PATH), province)
+    stock = only_province(load_housing_stock(HOUSING_STOCK_PATH), province)
     roads = only_province(load_road_calibration(ROAD_CALIBRATION_PATH, {province}), province)
     counts: dict[str, int] = {}
     tables = {
         "housing_projects": (housing, upsert_housing),
         "rental_prices": (rent, upsert_rental_prices),
         "province_workers": (workers, upsert_worker_totals),
+        "housing_stock": (stock, upsert_housing_stock),
     }
     for name, (table, writer) in tables.items():
         started = datetime.now(timezone.utc)

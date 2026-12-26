@@ -61,6 +61,7 @@ export interface PopulationRow {
   commune_name: string
   unit_type: string
   population: number | null
+  population_worldpop?: number | null
   area_km2: number
   density: number | null
   population_rank: number | null
@@ -133,33 +134,6 @@ export interface DatasetItem extends LayerInfo {
   status: 'ready' | 'empty'
 }
 
-export interface QualityMetric {
-  key: 'completeness' | 'coordinate_validity' | 'geographic_coverage' | 'duplicate_rate' | 'verification_rate'
-  value: number | null
-  numerator: number | null
-  denominator: number | null
-}
-
-export interface DatasetQuality {
-  id: DatasetId
-  metrics: QualityMetric[]
-  optional_fields: Record<string, number>
-}
-
-export interface HistoryItem {
-  id: number
-  step: string
-  dataset: string | null
-  status: string
-  started_at: string
-  finished_at: string | null
-  rows_ok: number | null
-  rows_failed: number | null
-  file_name: string | null
-  user_email: string | null
-  message: string | null
-}
-
 export type BufferCenter = { point: LatLng } | { poi_id: number } | { company_id: number } | { park_code: string }
 
 export interface BufferPoint {
@@ -218,16 +192,4 @@ export interface MarketGapResponse {
   weights: GapWeights
   rows: MarketGapRow[]
   method: string
-}
-
-export interface ImportReport {
-  dataset: 'pois' | 'companies' | 'population'
-  mode: 'preview' | 'commit'
-  file_name: string
-  rows_total: number
-  rows_ok: number
-  rows_failed: number
-  errors: { row: number | null; field: string | null; message: string }[]
-  committed: boolean
-  sample: Record<string, unknown>[]
 }
