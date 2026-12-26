@@ -19,6 +19,25 @@ function Chart({ option, height, label, onClick }: { option: EChartsOption; heig
 }
 
 const TREEMAP_MAX = 24
+const TREEMAP_CHAR = 7.8
+const TREEMAP_LINE = 15
+
+function fitsTile(text: string, width: number, height: number): boolean {
+  const perLine = Math.floor((width - 10) / TREEMAP_CHAR)
+  let lines = 0
+  for (const part of text.split('\n')) {
+    let used = 0
+    lines += 1
+    for (const word of part.split(' ')) {
+      if (word.length > perLine) return false
+      if (used > 0 && used + 1 + word.length > perLine) {
+        lines += 1
+        used = word.length
+      } else used += (used > 0 ? 1 : 0) + word.length
+    }
+  }
+  return lines * TREEMAP_LINE <= height - 6
+}
 
 export function Treemap({ data: input, ariaLabel, height = 320, onSelect, unit = '' }: { data: BarDatum[]; ariaLabel: string; height?: number; onSelect?: (datum: BarDatum) => void; unit?: string }) {
   const sorted = [...input].sort((a, b) => b.value - a.value)
@@ -44,7 +63,8 @@ export function Treemap({ data: input, ariaLabel, height = 320, onSelect, unit =
         top: 0,
         left: 0,
         itemStyle: { borderColor: '#ffffff', borderWidth: 2, gapWidth: 2 },
-        label: { show: true, color: '#ffffff', fontSize: 12, overflow: 'truncate', formatter: (info: { name: string; value: unknown }) => `${info.name}\n${formatDecimal(total ? (Number(info.value) / total) * 100 : 0)}%` },
+        labelLayout: (info) => (fitsTile(info.text ?? '', info.rect.width, info.rect.height) ? {} : { x: -9999, y: -9999 }),
+        label: { show: true, color: '#ffffff', fontSize: 12, lineHeight: 15, padding: [2, 1], overflow: 'break', formatter: (info: { name: string; value: unknown }) => `${info.name}\n${formatDecimal(total ? (Number(info.value) / total) * 100 : 0)}%` },
         data: data.map((item) => ({ name: item.label, value: item.value, itemStyle: { color: item.color } })),
       },
     ],
@@ -159,7 +179,7 @@ export function HeatMatrix({ rows, columns, values, ariaLabel, height, formatVal
     grid: { left: 8, right: 8, top: 8, bottom: 8, containLabel: true },
     tooltip: { formatter: (info: unknown) => { const value = (info as { value: number[] }).value; return `<strong>${rows[value[1]]}</strong><br>${columns[value[0]]}: ${formatValue(value[2])}` } },
     xAxis: { type: 'category', data: columns, axisLabel: { ...axisText, interval: 0, rotate: columns.length > 4 ? 35 : 0 }, axisTick: { show: false }, splitArea: { show: false } },
-    yAxis: { type: 'category', data: rows, inverse: true, axisLabel: { color: CHART_TEXT.primary, fontSize: 11, width: 120, overflow: 'truncate' }, axisTick: { show: false } },
+    yAxis: { type: 'category', data: rows, inverse: true, axisLabel: { color: CHART_TEXT.primary, fontSize: 11, width: 140, lineHeight: 13, overflow: 'break' }, axisTick: { show: false } },
     visualMap: { show: false, min: 0, max: max || 1, inRange: { color: ['#f1f5fb', '#9ec5f0', '#1d4ed8'] } },
     series: [{ type: 'heatmap', data: flat.map((value) => ({ value, label: { color: value[2] > max * 0.55 ? '#ffffff' : CHART_TEXT.primary } })), itemStyle: { borderColor: '#ffffff', borderWidth: 2 }, label: { show: columns.length <= 10, fontSize: 10, color: CHART_TEXT.primary, formatter: (info: unknown) => formatValue((info as { value: number[] }).value[2]) } }],
   }
@@ -199,7 +219,7 @@ export function StackedBars({ categories, series, ariaLabel, unit = '', onSelect
     legend: { top: 0, textStyle: { color: CHART_TEXT.primary } },
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (value) => `${formatDecimal(Number(value))}${unit ? ` ${unit}` : ''}` },
     xAxis: { type: 'value', axisLabel: axisText, splitLine },
-    yAxis: { type: 'category', data: reversed, axisLabel: { color: CHART_TEXT.primary, width: 120, overflow: 'truncate' }, axisTick: { show: false } },
+    yAxis: { type: 'category', data: reversed, axisLabel: { color: CHART_TEXT.primary, width: 140, lineHeight: 13, overflow: 'break' }, axisTick: { show: false } },
     series: series.map((item) => ({ type: 'bar' as const, name: item.name, stack: 'total', barMaxWidth: 18, itemStyle: { color: item.color }, data: [...item.values].reverse() })),
   }
   return <Chart option={option} height={Math.max(180, categories.length * 28 + 48)} label={ariaLabel} onClick={onSelect ? (event) => onSelect(categories.length - 1 - event.dataIndex) : undefined} />

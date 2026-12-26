@@ -34,3 +34,12 @@ class ProvinceWorkerItem(BaseModel):
     workers: int
     out_of_province_share: float | None
     source: SourceRef
+
+
+class HousingStockItem(BaseModel):
+    province_code: str
+    category: str
+    year: int
+    value: float
+    unit: str
+    source: SourceRef

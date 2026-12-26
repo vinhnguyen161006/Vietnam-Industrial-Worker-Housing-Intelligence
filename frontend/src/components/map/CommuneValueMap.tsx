@@ -112,7 +112,7 @@ export default function CommuneValueMap({
         {children}
       </ProvinceMap>
       {showLegend && values && (
-        <div className="pointer-events-none absolute bottom-8 right-3 z-[1000] rounded-lg bg-white/90 p-2 shadow">
+        <div className={`pointer-events-none absolute right-3 z-[1000] rounded-lg bg-white/90 p-2 shadow ${compact ? 'bottom-8' : 'top-3'}`}>
           <ChoroplethLegend title={legendTitle} breaks={breaks} hasNoData={hasNoData} ramp={ramp} format={formatValue} />
         </div>
       )}

@@ -106,14 +106,6 @@ export const DATASET_LABELS: Record<DatasetId, string> = {
   housing: 'Nhà ở công nhân',
 }
 
-export const QUALITY_LABELS: Record<string, { label: string; formula: string }> = {
-  completeness: { label: 'Đầy đủ', formula: 'Số bản ghi có đủ các trường bắt buộc / tổng số bản ghi' },
-  coordinate_validity: { label: 'Tọa độ hợp lệ', formula: 'Số bản ghi có hình học hợp lệ và nằm trong giới hạn Việt Nam / tổng số bản ghi' },
-  geographic_coverage: { label: 'Phủ địa lý', formula: 'Số bản ghi nằm trong ranh giới tỉnh Đồng Nai / tổng số bản ghi' },
-  duplicate_rate: { label: 'Trùng lặp', formula: 'Số bản ghi trùng tên và cách nhau dưới 50 m / tổng số bản ghi' },
-  verification_rate: { label: 'Đã kiểm chứng', formula: 'Số bản ghi quản trị viên đã xác nhận / tổng số bản ghi' },
-}
-
 export const OPTIONAL_FIELD_LABELS: Record<string, string> = {
   name: 'Tên đường',
   ref: 'Số hiệu',
@@ -162,6 +154,21 @@ export const DEMAND_ASSUMPTION_LABELS: Record<string, string> = {
   tortuosity: 'Hệ số đường vòng (k)',
   persons_per_unit: 'Số người mỗi căn',
   out_of_province_share: 'Tỷ lệ công nhân ngoại tỉnh (m)',
+}
+
+export const HOUSING_STOCK_LABELS: Record<string, string> = {
+  rental_room_places: 'Chỗ ở trong nhà trọ tư nhân',
+  rental_rooms: 'Phòng trọ tư nhân',
+  social_housing_persons: 'Người đang ở nhà ở xã hội',
+  own_home_share: 'Lao động có nhà ở riêng',
+  social_housing_units_completed: 'Căn nhà ở xã hội hoàn thành trong năm',
+  social_housing_unmet: 'Công nhân thuê trọ cần nhà ở xã hội',
+}
+
+export const HOUSING_STOCK_UNITS: Record<string, string> = {
+  rooms: 'phòng',
+  persons: 'người',
+  units: 'căn',
 }
 
 export const HOUSING_STATUS_LABELS: Record<string, string> = {

@@ -17,8 +17,3 @@ export function formatPercent(value: number | null | undefined): string {
   return value === null || value === undefined ? '—' : `${decimalFormatter.format(value * 100)}%`
 }
 
-export function formatDate(value: string | null | undefined): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('vi-VN')
-}

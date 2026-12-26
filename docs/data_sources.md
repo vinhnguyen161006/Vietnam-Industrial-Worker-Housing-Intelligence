@@ -152,7 +152,7 @@ Parks are served by `/parks` and also stored as `industrial` points of interest,
 |---|---|---|---|
 | Đồng Nai (75) | 33 | 11,667 ha | 32 from the official table (25 located through OpenStreetMap, 7 from OpenStreetMap) and 1 from OpenStreetMap |
 
-- **Đồng Nai official table**: Đồng Nai Industrial Zones Authority, https://dnieza.dongnai.gov.vn/Pages/kcn.aspx. 32 parks with area and occupancy, no coordinates and no data date. Coordinates come from Nominatim. Seven parks had no OpenStreetMap match carrying their name (Ông Kèo, Agtex Long Bình, Tân Phú, Thạnh Phú, An Phước, Gò Dầu, Suối Tre) and are skipped at import; the `park_missing_location` check warns. The Nhơn Trạch parks are mapped in OpenStreetMap only as one cluster polygon, so they share its point (place_id 259118603); the row note says the location is approximate.
+- **Đồng Nai official table**: Đồng Nai Industrial Zones Authority, https://dnieza.dongnai.gov.vn/Pages/kcn.aspx. 32 parks with area and occupancy, no coordinates and no data date. Coordinates come from Nominatim. Seven parks had no Nominatim match carrying their name (Ông Kèo, Agtex Long Bình, Tân Phú, Thạnh Phú, An Phước, Gò Dầu, Suối Tre). Four were later located by hand: An Phước and Gò Dầu from their WeMap venues, Thạnh Phú from the OpenStreetMap point "Khu công nghiệp Thạnh Phú" in the Geofabrik extract, and Ông Kèo from the WeMap venue of the park police post ("Đồn Công An Khu Công Nghiệp Ông Kèo", ward Đại Phước), an approximate point. Agtex Long Bình, Tân Phú and Suối Tre have no located source and are skipped at import; the `park_missing_location` check warns. Nhơn Trạch III publishes occupancy per stage only (stage 1, 337 ha, 100%; stage 2, 360.49 ha, 85.07%); the stored 0.9228 is their area-weighted combination, computed by the project team. The Nhơn Trạch parks are mapped in OpenStreetMap only as one cluster polygon, so they share its point (place_id 259118603); the row note says the location is approximate.
 - **OpenStreetMap parks**: named polygons tagged `landuse=industrial` whose name starts with "Khu công nghiệp", `data_status` `derived`, licence ODbL; see 7.5.
 - **Estimates**: occupancy of OpenStreetMap parks is the Đồng Nai average 0.826 (mean of the official table), kept for reference; no analysis page uses it.
 
@@ -314,13 +314,28 @@ Published price per m² per month, converted to the monthly rent of a 30 m² roo
 
 ### 13.3 Worker total
 
-| Locality | Workers in parks | Out-of-province share | Level | Source |
-|---|---|---|---|---|
-| Đồng Nai | 730,000 | none; default 0.72 | C | Đại biểu Nhân dân 08/09/2025, https://daibieunhandan.vn/print/10385980.html. Union members at 32 parks used as a proxy for workers; parks of former Bình Phước are not included, so it is a lower bound |
+| Locality | Workers in parks | Out-of-province share | Source |
+|---|---|---|---|
+| Đồng Nai | 1,200,000 | 0.5 (lower bound) | Nhân Dân 27/01/2026, https://nhandan.vn/cham-lo-tet-cho-cong-nhan-o-dong-nai-post939336.html: "Đồng Nai hiện có 43 khu công nghiệp đang hoạt động, thu hút hơn 1,2 triệu lao động". The article does not state whether former Bình Phước is included; 43 operating parks matches the merged province. The database holds 37 of these parks, so the per-park allocation is an upper estimate |
 
-The out-of-province share has no Đồng Nai source. `/demand` uses 0.72 as a default: the share derived for Bắc Ninh industrial parks (1 − 0.279 local share, https://www.quanlynhanuoc.vn/?p=59160, older data). A user value (`m`) overrides it.
+The out-of-province share 0.5 comes from "chiếm hơn 50% là lao động ngoài tỉnh" (618,000 workers in 31 parks; Nhân Dân special report, https://special.nhandan.vn/Cau-chuyen-tu-cai-noi-cong-nghiep/index.html, published 10/02/2023, statement of the Deputy Chairwoman of the provincial People's Committee). It is a lower bound and replaces the Bắc Ninh default 0.72. A user value (`m`) overrides it. The previous total, 730,000 union members at the 32 former Đồng Nai parks (Đại biểu Nhân dân 08/09/2025, https://daibieunhandan.vn/print/10385980.html), is kept here for reconciliation only.
 
 Workers per park are allocated from the total by area × occupancy. The total is a model input labelled with its level, not a reconciled official count.
+
+### 13.3a Where workers live (`housing_stock.csv`, table `housing_stock`)
+
+Province-level figures, transcribed by hand on 2026-12-25. They have no location, so they are shown on the housing page ("Đã có chỗ ở" and the panel "Chỗ ở hiện có của công nhân") but do not enter the per-park demand and gap model, whose supply is social housing near parks only.
+
+| Category | Value | Year | Source |
+|---|---|---|---|
+| `rental_rooms` | 150,000 rooms | 2026 | Lao Động 01/10/2026 (Công đoàn Việt Nam repost), https://congdoanvietnam.vn/cham-lo-doan-vien/dong-nai-xay-hang-nghin-nha-o-xa-hoi-mo-co-hoi-an-cu-cho-cong-nhan-45664.tld: "Thống kê của Công đoàn Đồng Nai ... khoảng 150.000 phòng trọ, đáp ứng chỗ ở cho 450.000 công nhân lao động" |
+| `rental_room_places` | 450,000 persons | 2026 | same |
+| `social_housing_persons` | 26,400 persons | 2024 | VietnamPlus 21/05/2024, https://www.vietnamplus.vn/dong-nai-go-vuong-ve-xay-dung-nha-o-de-cong-nhan-som-co-chon-an-cu-post954532.vnp: "các dự án nhà ở xã hội hiện nay mới đáp ứng được khoảng 26.400 người (6,5% nhu cầu)" (provincial Party Committee leadership) |
+| `social_housing_unmet` | 384,200 persons | 2024 | same article and speaker: "còn khoảng 384.200 công nhân hiện nay đang thuê trọ có nhu cầu thuê, thuê mua nhà ở xã hội" (26,400 + 384,200 is 410,600; the article gives a need of 410,000) |
+| `own_home_share` | 0.30 | 2024 | same article: "khoảng 30% số lao động có nhà ở, còn lại đang phải thuê nhà trọ" (narration, no named source) |
+| `social_housing_units_completed` | 2,214 units | 2026 | Dân Trí 20/12/2026, https://dantri.com.vn/bat-dong-san/dong-nai-hoan-thanh-hon-3000-can-nha-o-xa-hoi-trong-nam-2026-20261220141007373.htm (Department of Construction, units completed in 2026 up to 20/12; year-end forecast 3,055) |
+
+Limitations: the rental room figures carry no survey date and appear unchanged since 2021 (VnEconomy 21/11/2021, Thanh Niên 28/12/2021, dongnai.gov.vn 20/11/2024), so they most likely describe Đồng Nai before the 2025 merger, without former Bình Phước. The 2024 figures are also pre-merger. The housing page shows "Đã có nhà ở xã hội" (26,400), "Chưa có nhà ở xã hội" (384,200), "Đang ở trọ tư nhân" (450,000) and "Chưa có nơi ở" as "—" with a note: no source counts workers without any housing, and subtracting the pre-merger rental room count from the model demand would give a misleading 0. No source gives the capacity of company dormitories in Đồng Nai.
 
 ### 7.5 Parks from the OpenStreetMap extract
 

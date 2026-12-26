@@ -35,6 +35,11 @@ export function setContainerAttribute(map: WemapMap, name: string, value: string
   map.getContainer().setAttribute(name, value)
 }
 
+export function setCursor(map: WemapMap, cursor: string) {
+  const canvas = map.getCanvas() as HTMLCanvasElement | undefined
+  if (canvas) canvas.style.cursor = cursor
+}
+
 export function setSourceData(map: WemapMap, sourceId: string, data: { features: unknown[] }) {
   const source = map.getSource(sourceId) as unknown as { setData: (value: object) => void } | undefined
   source?.setData({ type: 'FeatureCollection', features: data.features })

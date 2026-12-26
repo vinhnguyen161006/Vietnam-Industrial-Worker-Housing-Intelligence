@@ -69,7 +69,7 @@ export default function PopulationPage() {
     const card = rows.find((row) => row.commune_code === selected)
     return (
       <>
-        {rows.length === 0 && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Không có xã, phường khớp bộ lọc. Nới điều kiện để xem kết quả.</p>}
+        {rows.length === 0 && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Không có xã, phường khớp bộ lọc.</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-3">
           <KpiCard label="Tổng dân số" value={formatInteger(data.total_population)} detail={`Năm ${data.year ?? '—'}`} />
           <KpiCard label="Mật độ trung bình" value={data.average_density === null ? '—' : `≈${formatInteger(data.average_density)}`} detail="người/km²" />
@@ -77,7 +77,7 @@ export default function PopulationPage() {
         </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <section aria-label="Bản đồ dân số" className="flex flex-col gap-2 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-            <div className="flex items-center justify-between gap-2">
+            <div className="card-head flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-ink-900">Bản đồ theo xã, phường</h2>
               <div role="radiogroup" aria-label="Chỉ số tô màu" className="flex gap-1 text-xs">
                 {(
@@ -93,15 +93,13 @@ export default function PopulationPage() {
               </div>
             </div>
             <CommuneValueMap values={values} legendTitle={mode === 'population' ? 'Dân số (người)' : 'Mật độ (người/km²)'} ramp="blue" selected={selected} onSelect={setSelected} compact height="h-96" />
-            {card ? (
+            {card && (
               <p className="rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-800" aria-live="polite">
                 <strong>{card.commune_name}</strong>: {formatInteger(card.population)} người, mật độ ≈{formatInteger(card.density)} người/km², hạng dân số {card.population_rank ?? '—'}.{' '}
                 <button type="button" onClick={() => navigate(`/map?commune=${card.commune_code}`)} className="font-medium text-brand-600 hover:underline">
                   Xem trên bản đồ
                 </button>
               </p>
-            ) : (
-              <p className="text-xs text-ink-500">Chọn xã, phường trên bản đồ để xem chi tiết.</p>
             )}
           </section>
           <ChartFrame title="Mười xã, phường đông dân nhất" columns={['Xã, phường', 'Dân số']} rows={topPopulation.map((row) => [row.commune_name, formatInteger(row.population)])}>
@@ -112,19 +110,13 @@ export default function PopulationPage() {
           <DataTable title="Dân số theo xã, phường" columns={columns} rows={rows} rowKey={(row) => row.commune_code} fileName="dan-so-xa-phuong.csv" onRowClick={(row) => setSelected(row.commune_code)} />
         </div>
         <PopulationDeepDive rows={rows} onSelect={setSelected} />
-        <details aria-label="Phương pháp" className="mt-4 rounded-xl border border-ink-100 bg-white p-4 text-sm text-ink-700 shadow-card">
-          <summary className="cursor-pointer text-base font-semibold text-ink-900">Phương pháp và giới hạn</summary>
-          <p className="mt-2">
-            Nguồn: Công văn 2896/BNV-CQĐP của Bộ Nội vụ, bảng tổng hợp thứ cấp. Dân số là quy mô thường trú và tạm trú tại 31/12/2024, khác dân số trung bình trong Niên giám thống kê. Mật độ là dân số chia diện tích theo ranh giới bản đồ, có dấu ≈. Chỉ có một mốc dữ liệu.
-          </p>
-        </details>
       </>
     )
   }
 
   return (
     <div>
-      <PageHeader title="Dân số" subtitle="Dân số và mật độ của 95 xã, phường Đồng Nai" />
+      <PageHeader title="Dân số" />
       <FilterBar onReset={filters.reset}>
         <FilterSelect label="Năm" value={filters.get('year')} options={(result.data?.years ?? []).map((year) => ({ value: String(year), label: String(year) }))} onChange={(value) => filters.set('year', value)} allLabel="Mới nhất" />
         <FilterSelect label="Loại đơn vị" value={filters.get('unit_type')} options={['ward', 'commune'].map((value) => ({ value, label: UNIT_TYPE_LABELS[value] }))} onChange={(value) => filters.set('unit_type', value)} />

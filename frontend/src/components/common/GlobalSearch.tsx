@@ -117,8 +117,8 @@ export default function GlobalSearch() {
                     onClick={() => choose(item)}
                     className={`flex w-full flex-col px-3 py-1.5 text-left text-sm ${index === active ? 'bg-brand-50' : 'hover:bg-ink-50'}`}
                   >
-                    <span className="truncate font-medium text-ink-900">{item.name}</span>
-                    {item.subtitle && <span className="truncate text-xs text-ink-500">{item.subtitle}</span>}
+                    <span className="min-w-0 break-words font-medium text-ink-900">{item.name}</span>
+                    {item.subtitle && <span className="min-w-0 break-words text-xs text-ink-500">{item.subtitle}</span>}
                   </button>
                 </li>
               )

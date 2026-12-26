@@ -4,7 +4,7 @@ import { ROAD_TILE_URL } from '../../services/marketService'
 import type { RoadClass } from '../../types/market'
 import { ROAD_CLASS_COLORS } from '../../utils/labels'
 import { useMapInstance, useStyleVersion } from './MapContext'
-import { overlayAnchor, setContainerAttribute } from './mapLayerUtils'
+import { overlayAnchor, setContainerAttribute, setCursor } from './mapLayerUtils'
 
 const SOURCE_ID = 'roads'
 
@@ -66,10 +66,10 @@ export default function RoadTileLayer({ classes, onSelect }: RoadTileLayerProps)
       if (Number.isFinite(id)) selectRef.current?.(id)
     }
     function pointer() {
-      map.getCanvas().style.cursor = 'pointer'
+      setCursor(map, 'pointer')
     }
     function reset() {
-      map.getCanvas().style.cursor = ''
+      setCursor(map, '')
     }
     map.on('sourcedata', handleSource)
     layerIds.forEach((id) => {

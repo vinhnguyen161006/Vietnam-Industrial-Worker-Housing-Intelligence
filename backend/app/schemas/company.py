@@ -27,14 +27,3 @@ class CompanyItem(BaseModel):
     source_date: date
     verified_at: datetime | None = None
     edited_at: datetime | None = None
-
-
-class CompanyUpdate(BaseModel):
-    name: str | None = None
-    industry: str | None = None
-    industry_code: IndustryCode | None = None
-    address: str | None = None
-    tax_code: str | None = None
-    location_type: LocationType | None = None
-    latitude: float | None = None
-    longitude: float | None = None

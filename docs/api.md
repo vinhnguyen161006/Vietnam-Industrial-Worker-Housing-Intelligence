@@ -16,15 +16,13 @@ The system covers one province, Đồng Nai (`province_code` 75, 95 communes and
 
 | HTTP status | `error.code` | When |
 |---|---|---|
-| 401 | `unauthorized` | A protected endpoint was called without a valid token |
-| 403 | `forbidden` | The token is valid but its email is not in `ADMIN_EMAILS` |
 | 404 | `not_found` | Unknown code, id or route |
 | 405 | `method_not_allowed` | Wrong method on a known route |
 | 413 | `payload_too_large` | Upload above 20 MB |
 | 422 | `validation_error` | Bad parameter or body. `details` lists each problem with its `location`, `message` and `type` |
 | 503 | `database_unavailable` | The database cannot be reached |
 
-- **Access.** Every read endpoint is public. Only the editing endpoints and the import need an administrator: a Bearer token whose email is listed in `ADMIN_EMAILS`.
+- **Access.** Every endpoint is public and none changes data. There is no sign-in.
 
 ## Endpoint index
 
@@ -47,11 +45,8 @@ The system covers one province, Đồng Nai (`province_code` 75, 95 communes and
 | POST | `/analytics/compare` | Compare 2 to 5 communes |
 | POST | `/spatial/buffer`, `/spatial/density`, `/spatial/market-gap` | Spatial analysis |
 | GET | `/datasets`, `/datasets/{id}/quality`, `/datasets/{id}/history` | Catalog, quality, import history |
-| POST | `/datasets/import` | Administrator: validate or load a file |
-| PATCH, DELETE, POST | `/pois/{id}`, `/companies/{id}`, `…/verify` | Administrator: edit, delete, verify |
 | GET | `/quality` | Import data quality checks |
 | GET | `/data-sources` | Every registered data source with provenance |
-| POST | `/auth/google`, GET `/auth/me` | Google sign-in |
 
 ## GET /health
 
@@ -187,25 +182,6 @@ A metric that does not apply returns `value` null. `optional_fields` gives the f
 
 Import runs from `etl_runs` for that dataset, newest first: `status`, `rows_ok`, `rows_failed`, `file_name`, `user_email`, `message`.
 
-## Administrator endpoints
-
-All need `Authorization: Bearer <token>` of an email in `ADMIN_EMAILS` (401 without a token, 403 otherwise).
-
-### POST /datasets/import
-
-The request body is the raw file (`Content-Type: application/octet-stream`); no multipart. Query: `dataset` (`pois`, `companies`, `population`), `file_name` (CSV, GeoJSON, GeoPackage or zipped Shapefile, at most 20 MB), `mode` (`preview` default, or `commit`).
-
-Validation: required columns (`name, category, lat, lng` for points of interest; `name, lat, lng` for companies; `commune_code, population` for population), coordinate range, the point inside Đồng Nai, category and industry codes, duplicates inside the file and within 50 m of an existing record of the same name. The report lists each problem with its row and field. `preview` never writes. `commit` writes in one transaction only when every row is valid, and logs the run (success or failure) in `etl_runs`. Uploaded rows survive later imports of the OpenStreetMap layers.
-
-```bash
-curl -s -X POST "http://localhost:8010/api/v1/datasets/import?dataset=pois&mode=preview&file_name=poi.csv" \
-  -H "Authorization: Bearer <token>" -H "Content-Type: application/octet-stream" --data-binary @poi.csv
-```
-
-### PATCH, DELETE and POST …/verify
-
-`PATCH /pois/{id}` (`name`, `category`, `subtype`, `latitude` and `longitude` together), `PATCH /companies/{id}` (`name`, `industry`, `industry_code`, `address`, `tax_code`, `location_type`, coordinates), `DELETE` (204) and `POST …/verify` (stamps `verified_at` and `verified_by`). An edited record is never replaced by a later import.
-
 ## Worker housing extension (Task 20)
 
 The pages under "Mở rộng" (`/extension/housing`, `/extension/scoring`) and the housing layer of the map use these endpoints. They are public. The model is a screening tool, not an investment appraisal.
@@ -218,10 +194,11 @@ Every row carries a `source` object and `notes`.
 curl -s "http://localhost:8010/api/v1/housing-projects?province=75&status=operating"
 curl -s "http://localhost:8010/api/v1/rental-prices?province=75"
 curl -s "http://localhost:8010/api/v1/province-workers?province=75"
+curl -s "http://localhost:8010/api/v1/housing-stock?province=75"
 curl -s "http://localhost:8010/api/v1/geojson/housing?province=75"
 ```
 
-The housing project list has `status` filtering; the geojson route needs `province`. Rows come from `housing_projects.csv`, `rental_prices.csv` and `province_workers.csv`; only Đồng Nai rows are loaded by `python -m app.etl import` or `python -m app.etl housing`.
+The housing project list has `status` filtering; the geojson route needs `province`. `/housing-stock` returns province-level figures on where workers live: `category` is one of `rental_rooms`, `rental_room_places`, `social_housing_persons`, `own_home_share`, `social_housing_units_completed`, `social_housing_unmet`, with `year`, `value`, `unit` (`rooms`, `persons`, `share`, `units`) and `source`. These figures have no location and do not enter `/demand`. Rows come from `housing_projects.csv`, `rental_prices.csv`, `province_workers.csv` and `housing_stock.csv`; only Đồng Nai rows are loaded by `python -m app.etl import` or `python -m app.etl housing`.
 
 ### GET /demand
 
@@ -232,7 +209,7 @@ curl -s "http://localhost:8010/api/v1/demand?r=0.6&T=30&persons_per_unit=2.5"
 curl -s "http://localhost:8010/api/v1/demand?workers=120000&m=0.5"
 ```
 
-The first call returns `status` `ok`, `workers_total` 730000 (`workers_level` C), 33 parks, `total_demand` 315360 and `total_gap` 312205.
+The first call returns `status` `ok`, `workers_total` 1200000, 37 parks, `total_demand` 360000 and `total_gap` 340177.
 
 | Parameter | Range | Default | Meaning |
 |---|---|---|---|
@@ -240,7 +217,7 @@ The first call returns `status` `ok`, `workers_total` 730000 (`workers_level` C)
 | `T` | above 0, up to 100 | 30 | Distance threshold in km |
 | `k` | 1 to 3 | measured | Road tortuosity factor. Omitted: the measured value from WeMap road routes, or 1.3 when none exists. Given: a user override |
 | `persons_per_unit` | above 0, up to 10 | 2.5 | Persons per housing unit |
-| `m` | 0 to 1 | 0.72 | Out-of-province share. Đồng Nai has no sourced share, so the default is the 0.72 derived for Bắc Ninh industrial parks, labelled |
+| `m` | 0 to 1 | 0.5 | Out-of-province share. The Đồng Nai default is the sourced lower bound 0.5; 0.72 (Bắc Ninh) applies only when a province has no sourced share |
 | `workers` | above 0 | sourced total | Worker total override |
 
 Model: `W_k = W_p * A_k * o_k / sum(A_j * o_j)`, `D_k = W_k * m * r`, `G_k = max(0, D_k - S_k)`, and the gap of park `k` goes to commune `i` with weight `g(t) = max(0, 1 - t * k / T)` normalised over the communes. A park with a gap and no commune inside `T` is listed in `unallocated_parks`. The sum of allocated gap never exceeds the total gap.
@@ -302,4 +279,3 @@ The response has `commune_code`, `commune_name`, `park_code`, `park_name`, `stra
 - `GET /data-sources` lists every registered source with provenance.
 - `GET /parks`, `GET /parks/{park_code}`, `GET /geojson/parks?province=75` return the industrial parks.
 - `GET /geojson/provinces` and `GET /geojson/communes?province=75` return boundaries.
-- `POST /auth/google` exchanges a Google ID token for an HS256 token valid `JWT_TTL_HOURS` hours (default 168). `GET /auth/me` returns `email`, `name`, `picture` and `is_admin`.

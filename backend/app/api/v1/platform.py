@@ -1,11 +1,9 @@
-from typing import Annotated, Literal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.api.v1.auth import require_admin
 from app.database.session import get_db
-from app.schemas.auth import AuthUser
 from app.schemas.common import ErrorResponse
 from app.schemas.platform import (
     BufferRequest,
@@ -16,7 +14,6 @@ from app.schemas.platform import (
     DensityRequest,
     DensityResponse,
     HistoryItem,
-    ImportReport,
     LayerInfo,
     MarketGapRequest,
     MarketGapResponse,
@@ -24,7 +21,7 @@ from app.schemas.platform import (
     SearchResponse,
     SearchType,
 )
-from app.services import dataset_service, import_service, road_service, search_service, spatial_service
+from app.services import dataset_service, road_service, search_service, spatial_service
 
 router = APIRouter(tags=["platform"])
 
@@ -86,26 +83,3 @@ def spatial_density(payload: DensityRequest, db: Session = Depends(get_db)) -> D
 @router.post("/spatial/market-gap", response_model=MarketGapResponse, responses={422: {"model": ErrorResponse}})
 def spatial_market_gap(payload: MarketGapRequest, db: Session = Depends(get_db)) -> MarketGapResponse:
     return spatial_service.market_gap(db, payload)
-
-
-@router.post("/datasets/import", response_model=ImportReport, responses={401: {"model": ErrorResponse}, 403: {"model": ErrorResponse}, 413: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
-async def import_dataset(
-    request: Request,
-    dataset: Annotated[Literal["pois", "companies", "population"], Query()],
-    file_name: Annotated[str, Query(min_length=1, max_length=255, pattern=r"^[^/\\]+$")],
-    mode: Annotated[Literal["preview", "commit"], Query()] = "preview",
-    user: AuthUser = Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> ImportReport:
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > import_service.MAX_BYTES:
-        raise HTTPException(status_code=413, detail="The file is larger than 20 MB")
-    body = bytearray()
-    async for chunk in request.stream():
-        body.extend(chunk)
-        if len(body) > import_service.MAX_BYTES:
-            raise HTTPException(status_code=413, detail="The file is larger than 20 MB")
-    try:
-        return import_service.run_import(db, dataset, mode, file_name, bytes(body), user.email)
-    except import_service.UploadError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error

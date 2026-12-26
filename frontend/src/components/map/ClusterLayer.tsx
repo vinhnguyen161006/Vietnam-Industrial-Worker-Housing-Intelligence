@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useMapInstance, useStyleVersion } from './MapContext'
-import { type LayerEvent, overlayAnchor, removeLayers, setContainerAttribute, setSourceData } from './mapLayerUtils'
+import { overlayAnchor, removeLayers, setContainerAttribute, setCursor, setSourceData, type LayerEvent } from './mapLayerUtils'
 import wemapgl, { type WemapPopup } from './wemap'
 
 interface ClusterLayerProps<P extends object> {
@@ -97,10 +97,10 @@ export default function ClusterLayer<P extends object>({ layerId, data, colorBy,
       })
     }
     function pointer() {
-      map.getCanvas().style.cursor = 'pointer'
+      setCursor(map, 'pointer')
     }
     function reset() {
-      map.getCanvas().style.cursor = ''
+      setCursor(map, '')
     }
     map.on('click', pointId, handlePoint)
     map.on('click', clusterId, handleCluster)

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import { useMapInstance } from './MapContext'
+import { setCursor } from './mapLayerUtils'
 
 interface MapClickPickerProps {
   enabled: boolean
@@ -21,10 +22,10 @@ export default function MapClickPicker({ enabled, onPick }: MapClickPickerProps)
       pickRef.current({ lat: event.lngLat.lat, lng: event.lngLat.lng })
     }
     map.on('click', handle)
-    map.getCanvas().style.cursor = 'crosshair'
+    setCursor(map, 'crosshair')
     return () => {
       map.off('click', handle)
-      map.getCanvas().style.cursor = ''
+      setCursor(map, '')
     }
   }, [map, enabled])
 

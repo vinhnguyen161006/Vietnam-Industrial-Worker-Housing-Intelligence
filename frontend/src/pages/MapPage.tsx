@@ -307,11 +307,7 @@ export default function MapPage() {
         {panelOpen && (
           <div className="flex flex-col gap-4 border-t border-ink-100 px-4 pb-4 pt-3 text-sm text-ink-800">
             {layerError && <p className="text-xs text-red-600">Không tải được một số lớp: {layerError}</p>}
-            <p className="rounded-lg bg-ink-50 px-3 py-2 text-xs text-ink-700">
-              {shownPoints === 0
-                ? 'Chọn nhóm điểm quan tâm hoặc ngành doanh nghiệp để hiện điểm trên bản đồ.'
-                : `Đang hiện ${formatInteger(shownPoints)} điểm, mỗi điểm một chấm.`}
-            </p>
+            {shownPoints > 0 && <p className="text-xs text-ink-600">Đang hiện {formatInteger(shownPoints)} điểm</p>}
             {on('pois') && (
               <fieldset className="flex flex-col gap-1">
                 <legend className="mb-1 text-xs font-medium text-ink-600">Nhóm điểm quan tâm</legend>
@@ -344,7 +340,6 @@ export default function MapPage() {
                     <span className="text-xs text-ink-500">{formatInteger(counts.industries[item] ?? 0)}</span>
                   </label>
                 ))}
-                <p className="mt-1 text-xs text-ink-500">Doanh nghiệp cùng một khu công nghiệp được rải quanh khu để dễ nhìn. Chưa có địa chỉ riêng.</p>
               </fieldset>
             )}
             <div className="flex flex-col gap-1.5">
@@ -392,7 +387,6 @@ export default function MapPage() {
                 <span aria-hidden="true" className="inline-block h-3.5 w-3.5 rounded-full" style={{ backgroundColor: HOUSING_COLOR }} />
                 Dự án nhà ở xã hội
               </label>
-              <p className="text-xs text-ink-500">Chọn &quot;Thiếu chỗ ở công nhân&quot; ở mục Tô màu để xem thiếu hụt theo xã, phường.</p>
             </fieldset>
             {on('roads') && (
               <fieldset className="flex flex-col gap-1">

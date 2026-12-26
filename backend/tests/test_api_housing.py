@@ -38,8 +38,16 @@ def fixture_rows(database_engine):
             ),
             {"source": source_id},
         )
+        connection.execute(
+            text(
+                "INSERT INTO housing_stock (province_code, category, year, value, unit, source_id) "
+                "VALUES ('75', 'rental_rooms', 2024, 1234, 'rooms', :source)"
+            ),
+            {"source": source_id},
+        )
     yield
     with database_engine.begin() as connection:
+        connection.execute(text("DELETE FROM housing_stock WHERE source_id = :s"), {"s": source_id})
         connection.execute(text("DELETE FROM province_workers WHERE source_id = :s"), {"s": source_id})
         connection.execute(text("DELETE FROM rental_prices WHERE source_id = :s"), {"s": source_id})
         connection.execute(text("DELETE FROM housing_projects WHERE source_id = :s"), {"s": source_id})
@@ -66,6 +74,14 @@ def test_province_workers_list(client):
     row = next(item for item in body["items"] if item["source"]["source_name"] == TEST_SOURCE)
     assert row["workers"] == 100000
     assert row["out_of_province_share"] == 0.5
+
+
+def test_housing_stock_list(client):
+    body = client.get("/api/v1/housing-stock", params={"province": "75"}).json()
+    row = next(item for item in body["items"] if item["source"]["source_name"] == TEST_SOURCE)
+    assert row["category"] == "rental_rooms"
+    assert row["value"] == 1234
+    assert row["unit"] == "rooms"
 
 
 def test_housing_geojson_and_required_province(client):

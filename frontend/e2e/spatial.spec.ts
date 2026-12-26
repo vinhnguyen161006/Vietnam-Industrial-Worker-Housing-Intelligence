@@ -26,7 +26,6 @@ test('the buffer around a park matches the API and grows with the radius', async
   await expect(result).toContainText('bán kính 1 km')
   await expect(result.getByText('Điểm quan tâm').first()).toBeVisible()
   await expect(result).toContainText(`${small.poi_total}`)
-  await expect(result).toContainText('phân bổ theo diện tích')
   await page.getByRole('button', { name: '5 km' }).click()
   await expect(result).toContainText('bán kính 5 km')
   await expect(page.getByTestId('map')).toHaveAttribute('data-buffer-features', String(Math.min(large.poi_total, 1000) + Math.min(large.company_total, 1000)))
@@ -34,7 +33,7 @@ test('the buffer around a park matches the API and grows with the radius', async
 
 test('the buffer asks for a centre first', async ({ page, watch }) => {
   await page.goto('/spatial-analysis')
-  await expect(page.getByText('Chọn tâm vùng đệm để bắt đầu')).toBeVisible()
+  await expect(page.getByText('Bấm lên bản đồ để đặt tâm vùng đệm.')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Kết quả vùng đệm' })).toHaveCount(0)
 })
 
@@ -70,4 +69,26 @@ test('the market gap rejects weights that sum to zero without calling the API', 
     await page.getByLabel(name).fill('0')
   }
   await expect(page.getByRole('button', { name: 'Tính khoảng trống' })).toBeDisabled()
+})
+
+test('a click on the map sets the buffer centre without any extra button', async ({ page, watch }) => {
+  await page.goto('/spatial-analysis')
+  const map = page.getByTestId('map').first()
+  await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 20000 })
+  const box = await map.boundingBox()
+  const buffer = page.waitForRequest((request) => request.url().includes('/spatial/buffer'))
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
+  await buffer
+  await expect(page.getByRole('region', { name: 'Kết quả vùng đệm' })).toBeVisible()
+})
+
+test('a click on a commune in the density map shows its value', async ({ page, watch }) => {
+  await page.goto('/spatial-analysis?view=density')
+  const map = page.getByTestId('map').first()
+  await expect(map).toHaveAttribute('data-communes-features', /^[1-9]/, { timeout: 20000 })
+  const box = await map.boundingBox()
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
+  const picked = page.getByRole('status').filter({ hasText: 'Xem trên bản đồ' })
+  await expect(picked).toBeVisible()
+  await expect(picked.getByRole('link', { name: 'Xem trên bản đồ' })).toHaveAttribute('href', /\/map\?commune=\d{5}/)
 })

@@ -26,6 +26,7 @@ POPULATION_YEARS_SQL = text(
 POI_SOURCES_SQL = text(
     "SELECT s.id AS source_id, s.source_name, count(*) AS total FROM pois p JOIN data_sources s ON s.id = p.source_id GROUP BY s.id, s.source_name ORDER BY total DESC"
 )
+WORLDPOP_SQL = text("SELECT commune_code, population_worldpop FROM communes WHERE province_code = :province")
 LOCATION_TYPES_SQL = text("SELECT location_type AS code, count(*) AS total FROM companies GROUP BY location_type ORDER BY total DESC")
 POI_GROUP_TOTALS_SQL = text("SELECT category AS code, count(*) AS total FROM pois GROUP BY category ORDER BY total DESC")
 INDUSTRY_TOTALS_SQL = text("SELECT industry_code AS code, count(*) AS total FROM companies GROUP BY industry_code ORDER BY total DESC")
@@ -108,6 +109,7 @@ def population_analytics(
     if year is not None and year not in years:
         raise LookupError(f"No population data for year {year}")
     items = commune_stats(db)
+    worldpop = dict(db.execute(WORLDPOP_SQL, {"province": province}).all())
     population_rank = rank_map({item.commune_code: item.population for item in items})
     density_rank = rank_map({item.commune_code: item.density for item in items})
 
@@ -149,6 +151,7 @@ def population_analytics(
                 commune_name=item.commune_name,
                 unit_type=item.unit_type,
                 population=item.population,
+                population_worldpop=worldpop.get(item.commune_code),
                 area_km2=item.area_km2,
                 density=item.density,
                 population_rank=population_rank.get(item.commune_code),

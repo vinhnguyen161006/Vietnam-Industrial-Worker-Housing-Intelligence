@@ -518,3 +518,36 @@ Open
 - [ ] 31,466 circles still saturated at the deepest split (more than 40 results): coverage incomplete in dense areas. Needs deeper splits or smaller radii.
 - [ ] 1 WeMap name longer than 255 characters was cut.
 - [ ] Category of venues without a venue word is still left out; see section 14.
+
+## Task 22: sign-in gate, collapsed sidebar, leaner interface (2026-12-26)
+
+- [x] The sidebar is always collapsed to icons on desktop; the phone drawer keeps its labels. The toggle and the footer (data date, administrative version, service status) are removed.
+- [x] Removed update dates, import history on the data sources page, import origin, page subtitles that repeat the title, and the duplicate population method block.
+- [x] Signed out: only the bare map and the Google sign-in button on every path, with no API request. The API itself stays public.
+- [x] Sign-in on production: Google accepts the origin `https://viwhi.vercel.app` only. The team alias and the per-deployment addresses were refused with 403, so `frontend/vercel.json` redirects `viwhi-*.vercel.app` to the main domain. The sign-in error text was almost invisible (light amber on white) and is now red. The button of the Google iframe did not react in the user's browser, so the page now has its own button that opens the Google OAuth popup and reports a blocked script or popup. The API checks the access token (audience, verified email) with Google and logs the kind of rejection; `google-auth` is no longer needed.
+- [x] Tests: backend 351 passed. Playwright: every spec passed; those that timed out while five runs shared one API passed when run again alone.
+
+Open
+- [ ] A sign-in with a real Google account on production has not been tested here.
+- [ ] `http://localhost:5173` is not an authorised origin of the Google client, so Google sign-in does not work locally.
+- [ ] `ADMIN_EMAILS` is not set on the production API, so nobody can open the data management page there.
+
+## Task 23: sign-in removed (2026-12-26)
+
+Supersedes the sign-in parts of Task 19 and Task 22, including their open items.
+
+- [x] User decision: the Google popup stayed blocked in their browser, so the sign-in was removed completely. Every page is public again.
+- [x] Removed `/auth/*`, the Google button, the token handling and the settings `GOOGLE_CLIENT_ID`, `JWT_SECRET`, `JWT_TTL_HOURS`, `ADMIN_EMAILS`, `VITE_GOOGLE_CLIENT_ID`.
+- [x] Removed `/admin/data` and the write endpoints (import, edit, delete, verify). Without sign-in anyone could have changed the data.
+- [x] Tests: backend 336 tests pass. Playwright: 91 passed, 1 skipped; 13 timed out with three workers and passed when run again with one.
+- [x] Deployed. The Vercel project `viwhi` has no environment variables, so the frontend deploy must pass `--build-env VITE_API_BASE_URL=https://viwhi-api.vercel.app/api/v1 --build-env VITE_WEMAP_ACCESS_TOKEN=...`; without them the site calls localhost.
+
+Open
+- [ ] The `users` table and model remain, unused. Dropping it needs a migration.
+
+## Task 24: slide palette, less text, logo (2026-12-26)
+
+- [x] The interface frame uses the colours of the project slides (`#1B4A33`, `#CBE4D1`, `#C5D9CB`), set in `frontend/src/index.css`; card headings use the `card-head` utility. Chart and map data colours stay as before (user decision).
+- [x] Explanatory sentences and chart subtitles removed. Kept: the two screening-score lines, units, "≈", "(ước tính)" in two housing chart titles, errors and empty states, and the methods on the data sources page.
+- [x] Long text wraps instead of being cut (chart labels, table headers, KPI details, legends). Treemap tiles too small for whole words show no label; the tooltip and the table have the name.
+- [x] New logo (map pin with bars) in `frontend/public/favicon.svg`, used in the sidebar and the browser tab.

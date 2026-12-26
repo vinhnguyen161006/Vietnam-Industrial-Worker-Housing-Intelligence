@@ -4,11 +4,10 @@ import { Link } from 'react-router-dom'
 import { useAsync } from '../../hooks/useAsync'
 import { fetchCompany, fetchPoi, fetchRoad } from '../../services/marketService'
 import { fetchCommuneStats } from '../../services/platformService'
-import { formatArea, formatDate, formatDecimal, formatInteger } from '../../utils/format'
+import { formatArea, formatDecimal, formatInteger } from '../../utils/format'
 import {
   INDUSTRY_LABELS,
   LOCATION_TYPE_LABELS,
-  ORIGIN_LABELS,
   POI_GROUP_LABELS,
   PRECISION_LABELS,
   ROAD_CLASS_LABELS,
@@ -36,20 +35,17 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function SourceRows({ name, url, date }: { name: string; url: string; date: string }) {
+function SourceRow({ name, url }: { name: string; url: string }) {
   return (
-    <>
-      <Row label="Nguồn">
-        {url.startsWith('http') ? (
-          <a href={url} target="_blank" rel="noreferrer" className="text-brand-600 underline">
-            {name}
-          </a>
-        ) : (
-          name
-        )}
-      </Row>
-      <Row label="Ngày cập nhật">{formatDate(date)}</Row>
-    </>
+    <Row label="Nguồn">
+      {url.startsWith('http') ? (
+        <a href={url} target="_blank" rel="noreferrer" className="text-brand-600 underline">
+          {name}
+        </a>
+      ) : (
+        name
+      )}
+    </Row>
   )
 }
 
@@ -177,7 +173,7 @@ function PoiDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps['onP
         <Row label="Tọa độ">
           {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
         </Row>
-        <SourceRows name={item.source_name} url={item.source_url} date={item.source_date} />
+        <SourceRow name={item.source_name} url={item.source_url} />
       </dl>
     </div>
   )
@@ -208,8 +204,7 @@ function CompanyDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps[
         <Row label="Độ chính xác vị trí">{PRECISION_LABELS[item.location_precision]}</Row>
         <Row label="Xã, phường">{item.commune_name ?? '—'}</Row>
         <Row label="Khu công nghiệp">{item.park_code ?? '—'}</Row>
-        <Row label="Nhập bởi">{ORIGIN_LABELS[item.origin]}</Row>
-        <SourceRows name={item.source_name} url={item.source_url} date={item.source_date} />
+        <SourceRow name={item.source_name} url={item.source_url} />
       </dl>
     </div>
   )
@@ -236,7 +231,7 @@ function RoadDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps['on
         <Row label="Số hiệu">{item.ref ?? '—'}</Row>
         <Row label="Chiều dài đoạn">{item.length_m === null ? '—' : `${formatInteger(item.length_m)} m`}</Row>
         <Row label="Đi qua">{item.communes.length === 0 ? '—' : item.communes.join(', ')}</Row>
-        <SourceRows name={item.source_name} url={item.source_url} date={item.source_date} />
+        <SourceRow name={item.source_name} url={item.source_url} />
       </dl>
     </div>
   )

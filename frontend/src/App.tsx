@@ -1,7 +1,6 @@
 import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
-import RequireAdmin from './components/common/RequireAdmin'
 import AppLayout from './layouts/AppLayout'
 import NotFoundPage from './pages/NotFoundPage'
 
@@ -15,7 +14,6 @@ const SpatialPage = lazy(() => import('./pages/SpatialPage'))
 const DataSourcesPage = lazy(() => import('./pages/DataSourcesPage'))
 const HousingPage = lazy(() => import('./pages/HousingPage'))
 const ScoringPage = lazy(() => import('./pages/ScoringPage'))
-const AdminPage = lazy(() => import('./pages/AdminPage'))
 
 export default function App() {
   return (
@@ -32,14 +30,6 @@ export default function App() {
         <Route path="extension/housing" element={<HousingPage />} />
         <Route path="extension/scoring" element={<ScoringPage />} />
         <Route path="data-sources" element={<DataSourcesPage />} />
-        <Route
-          path="admin/data"
-          element={
-            <RequireAdmin>
-              <AdminPage />
-            </RequireAdmin>
-          }
-        />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
