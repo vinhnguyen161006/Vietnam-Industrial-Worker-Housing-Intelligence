@@ -83,6 +83,7 @@ class PopulationRow(BaseModel):
     commune_name: str
     unit_type: str
     population: int | None
+    population_worldpop: int | None = None
     area_km2: float
     density: float | None
     population_rank: int | None

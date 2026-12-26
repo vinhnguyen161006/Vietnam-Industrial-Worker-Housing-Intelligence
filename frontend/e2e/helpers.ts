@@ -1,5 +1,3 @@
-import { createHmac } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { expect, test as base, type APIRequestContext, type Page, type Route } from '@playwright/test'
 
 export const API_BASE = 'http://localhost:8010/api/v1'
@@ -8,27 +6,6 @@ export interface Watch {
   pageErrors: string[]
   failedResponses: string[]
   allowed: RegExp[]
-}
-
-function jwtSecret(): string {
-  if (process.env.JWT_SECRET) return process.env.JWT_SECRET
-  const line = readFileSync(new URL('../../backend/.env', import.meta.url), 'utf-8')
-    .split(/\r?\n/)
-    .find((entry) => entry.startsWith('JWT_SECRET='))
-  const secret = line?.slice('JWT_SECRET='.length).trim()
-  if (!secret) throw new Error('JWT_SECRET is not set in the environment or backend/.env')
-  return secret
-}
-
-function encode(value: object): string {
-  return Buffer.from(JSON.stringify(value)).toString('base64url')
-}
-
-export function signInToken(email = 'e2e@example.com'): string {
-  const head = encode({ alg: 'HS256', typ: 'JWT' })
-  const body = encode({ sub: '0', email, name: 'E2E User', picture: null, exp: Math.floor(Date.now() / 1000) + 3600 })
-  const signature = createHmac('sha256', jwtSecret()).update(`${head}.${body}`).digest('base64url')
-  return `${head}.${body}.${signature}`
 }
 
 export function fulfillJson(route: Route, body: object, status = 200) {
@@ -42,14 +19,9 @@ const BLANK_STYLE = {
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#eef1f5' } }],
 }
 
-export const test = base.extend<{ watch: Watch; signedIn: boolean }>({
-  signedIn: [true, { option: true }],
-  page: async ({ page, signedIn }, use) => {
+export const test = base.extend<{ watch: Watch }>({
+  page: async ({ page }, use) => {
     await page.route('**/apis.wemap.asia/**', (route) => fulfillJson(route, BLANK_STYLE))
-    if (signedIn) {
-      const token = signInToken()
-      await page.addInitScript((value) => localStorage.setItem('viwhi_token', value), token)
-    }
     await use(page)
   },
   watch: async ({ page }, use) => {

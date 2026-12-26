@@ -2,19 +2,17 @@ import type { ReactNode } from 'react'
 
 interface PanelProps {
   title: string
-  subtitle?: string
   actions?: ReactNode
   children: ReactNode
   className?: string
 }
 
-export default function Panel({ title, subtitle, actions, children, className = '' }: PanelProps) {
+export default function Panel({ title, actions, children, className = '' }: PanelProps) {
   return (
     <section aria-label={title} className={`flex min-w-0 flex-col gap-3 rounded-xl border border-ink-100 bg-white p-4 shadow-card ${className}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="card-head flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-ink-900">{title}</h2>
-          {subtitle && <p className="text-xs text-ink-500">{subtitle}</p>}
         </div>
         {actions}
       </div>

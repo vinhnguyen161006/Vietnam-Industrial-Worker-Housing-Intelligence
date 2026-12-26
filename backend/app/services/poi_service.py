@@ -1,11 +1,9 @@
-from datetime import datetime, timezone
-
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Commune, DataSource, Poi
 from app.schemas.common import Page
-from app.schemas.poi import PoiItem, PoiUpdate
+from app.schemas.poi import PoiItem
 from app.services.park_service import paginate
 from app.services.spatial import BBox, bbox_condition
 
@@ -81,44 +79,3 @@ def list_pois(
 def get_poi(db: Session, poi_id: int) -> PoiItem | None:
     row = db.execute(base_statement().where(Poi.id == poi_id)).one_or_none()
     return to_item(row) if row else None
-
-
-def update_poi(db: Session, poi_id: int, payload: PoiUpdate) -> PoiItem | None:
-    poi = db.get(Poi, poi_id)
-    if poi is None:
-        return None
-    changes = payload.model_dump(exclude_unset=True)
-    latitude, longitude = changes.pop("latitude", None), changes.pop("longitude", None)
-    if (latitude is None) != (longitude is None):
-        raise ValueError("latitude and longitude must be set together")
-    for field, value in changes.items():
-        if value is None and field != "name":
-            raise ValueError(f"{field} cannot be empty")
-        setattr(poi, field, value)
-    if latitude is not None:
-        poi.geometry = func.ST_SetSRID(func.ST_MakePoint(longitude, latitude), 4326)
-        poi.commune_code = (
-            select(Commune.commune_code).where(func.ST_Contains(Commune.geometry, func.ST_SetSRID(func.ST_MakePoint(longitude, latitude), 4326))).limit(1).scalar_subquery()
-        )
-    poi.edited_at = datetime.now(timezone.utc)
-    db.commit()
-    return get_poi(db, poi_id)
-
-
-def delete_poi(db: Session, poi_id: int) -> bool:
-    poi = db.get(Poi, poi_id)
-    if poi is None:
-        return False
-    db.delete(poi)
-    db.commit()
-    return True
-
-
-def verify_poi(db: Session, poi_id: int, email: str) -> PoiItem | None:
-    poi = db.get(Poi, poi_id)
-    if poi is None:
-        return None
-    poi.verified_at = datetime.now(timezone.utc)
-    poi.verified_by = email
-    db.commit()
-    return get_poi(db, poi_id)

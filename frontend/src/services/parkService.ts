@@ -1,5 +1,5 @@
 import type { Page } from '../types/common'
-import type { DemandParams, DemandResponse, HousingProjectItem, ParkItem, PointFeatureCollection, RentalPriceItem } from '../types/park'
+import type { DemandParams, DemandResponse, HousingProjectItem, HousingStockItem, ParkItem, PointFeatureCollection, RentalPriceItem } from '../types/park'
 import { api } from './api'
 
 export async function fetchParks(province: string): Promise<Page<ParkItem>> {
@@ -24,6 +24,11 @@ export async function fetchHousingProjects(province: string): Promise<Page<Housi
 
 export async function fetchRentalPrices(province: string): Promise<Page<RentalPriceItem>> {
   const response = await api.get<Page<RentalPriceItem>>('/rental-prices', { params: { province, page_size: 100 } })
+  return response.data
+}
+
+export async function fetchHousingStock(province: string): Promise<Page<HousingStockItem>> {
+  const response = await api.get<Page<HousingStockItem>>('/housing-stock', { params: { province } })
   return response.data
 }
 

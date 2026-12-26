@@ -1,6 +1,6 @@
 import { expect, test } from './helpers'
 
-const PAGES = ['/dashboard', '/map', '/analytics/population', '/analytics/poi', '/analytics/business', '/compare?communes=26020,26041', '/spatial-analysis', '/data-sources', '/admin/data', '/extension/housing', '/extension/scoring']
+const PAGES = ['/dashboard', '/map', '/analytics/population', '/analytics/poi', '/analytics/business', '/compare?communes=26020,26041', '/spatial-analysis', '/data-sources', '/extension/housing', '/extension/scoring']
 
 test('the sidebar is a drawer on a phone', async ({ page, watch }) => {
   await page.goto('/dashboard')

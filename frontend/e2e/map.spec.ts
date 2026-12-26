@@ -24,7 +24,7 @@ test('no point of interest or company shows until a filter is chosen', async ({ 
   await expect(map).toHaveAttribute('data-roads-source', 'loaded')
   await expect(map).toHaveAttribute('data-pois-features', '0')
   await expect(map).toHaveAttribute('data-companies-features', '0')
-  await expect(page.getByText('Chọn nhóm điểm quan tâm hoặc ngành doanh nghiệp bên dưới')).toBeVisible()
+  await expect(page.getByText(/^Đang hiện/)).toHaveCount(0)
   const group = page.getByRole('group', { name: 'Nhóm điểm quan tâm' })
   await expect(group.getByRole('checkbox', { checked: true })).toHaveCount(0)
   const industries = page.getByRole('group', { name: 'Ngành doanh nghiệp' })
@@ -86,7 +86,6 @@ test('the search finds each kind of feature and opens its details', async ({ pag
   await page.getByRole('option', { name: new RegExp(poi.name.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click()
   await expect(page).toHaveURL(/poi=\d+/)
   await expect(details.getByText('Nguồn', { exact: true })).toBeVisible()
-  await expect(details.getByText('Ngày cập nhật')).toBeVisible()
 
   const company = (await getJson<SearchResponse>(request, '/search?q=công ty&types=company')).items[0]
   await search.fill(company.name)

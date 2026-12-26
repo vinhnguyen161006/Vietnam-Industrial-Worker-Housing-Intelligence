@@ -33,11 +33,3 @@ class PoiItem(BaseModel):
     source_date: date
     verified_at: datetime | None = None
     edited_at: datetime | None = None
-
-
-class PoiUpdate(BaseModel):
-    name: str | None = None
-    category: PoiCategory | None = None
-    subtype: str | None = None
-    latitude: float | None = None
-    longitude: float | None = None

@@ -13,4 +13,4 @@ export const VIETNAM_BOUNDS: [[number, number], [number, number]] = [
 export const MIN_ZOOM = 8
 export const MAX_ZOOM = 18
 export const BASEMAP_STYLE = 'wemap://osm-bright/style.json'
-export const ATTRIBUTION = 'Bản đồ nền: WeMap · Đường, điểm quan tâm, doanh nghiệp: © OpenStreetMap (ODbL) · Danh sách doanh nghiệp: BQL các KCN Đồng Nai · Ranh giới: MIT · Dân số: Bộ Nội vụ, WorldPop (CC BY 4.0)'
+export const ATTRIBUTION = 'WeMap · © OpenStreetMap (ODbL) · BQL các KCN Đồng Nai · Ranh giới: MIT · Bộ Nội vụ, WorldPop (CC BY 4.0)'

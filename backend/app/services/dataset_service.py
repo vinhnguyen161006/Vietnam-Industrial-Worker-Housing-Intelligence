@@ -70,7 +70,7 @@ DATASETS = {
     "housing": {
         "table": "housing_projects",
         "source_column": "source_id",
-        "extra_sources": ("rental_prices", "province_workers"),
+        "extra_sources": ("rental_prices", "province_workers", "housing_stock"),
         "count": "SELECT count(*) FROM housing_projects WHERE province_code = :province",
         "required": "project_code IS NOT NULL AND name IS NOT NULL AND units > 0 AND location IS NOT NULL",
         "valid": "ST_IsValid(location) AND ST_X(location) BETWEEN 100 AND 112 AND ST_Y(location) BETWEEN 8 AND 24",
@@ -80,7 +80,7 @@ DATASETS = {
 }
 
 HISTORY_STEPS = {"population": "boundaries", "housing": "housing_projects"}
-PROVINCE_TABLES = {"communes", "industrial_parks", "housing_projects", "rental_prices", "province_workers"}
+PROVINCE_TABLES = {"communes", "industrial_parks", "housing_projects", "rental_prices", "province_workers", "housing_stock"}
 
 
 def params() -> dict[str, str]:

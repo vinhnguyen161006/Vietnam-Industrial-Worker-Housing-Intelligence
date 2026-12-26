@@ -1,6 +1,6 @@
 import { expect, test } from './helpers'
 
-const PAGES = ['/dashboard', '/map', '/analytics/population', '/analytics/poi', '/analytics/business', '/compare', '/spatial-analysis', '/data-sources', '/admin/data', '/extension/housing', '/extension/scoring']
+const PAGES = ['/dashboard', '/map', '/analytics/population', '/analytics/poi', '/analytics/business', '/compare', '/spatial-analysis', '/data-sources', '/extension/housing', '/extension/scoring']
 const SWEEP_LIMIT = 6
 
 for (const path of PAGES) {

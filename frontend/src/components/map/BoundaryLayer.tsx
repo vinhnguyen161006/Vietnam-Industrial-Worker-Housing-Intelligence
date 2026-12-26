@@ -2,7 +2,7 @@ import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import { useEffect, useMemo, useRef } from 'react'
 
 import { useMapInstance, useStyleVersion } from './MapContext'
-import { boundsOf, EMPTY_COLLECTION, type LayerEvent, overlayAnchor, removeLayers, setContainerAttribute, setSourceData } from './mapLayerUtils'
+import { EMPTY_COLLECTION, boundsOf, overlayAnchor, removeLayers, setContainerAttribute, setCursor, setSourceData, type LayerEvent } from './mapLayerUtils'
 import type { PathStyle } from './mapStyle'
 import wemapgl from './wemap'
 
@@ -153,7 +153,7 @@ export default function BoundaryLayer<P extends object>({
     function handleMove(event: LayerEvent) {
       const id = idOf(event)
       if (id === null) return
-      map.getCanvas().style.cursor = 'pointer'
+      setCursor(map, 'pointer')
       if (id !== hovered) {
         clearHover()
         hovered = id
@@ -167,7 +167,7 @@ export default function BoundaryLayer<P extends object>({
       }
     }
     function handleLeave() {
-      map.getCanvas().style.cursor = ''
+      setCursor(map, '')
       clearHover()
       popup.remove()
     }
