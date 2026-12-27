@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useMemo } from 'react'
+import { lazy, type ReactNode, Suspense, useCallback, useMemo } from 'react'
 
 import { useCommuneGeoJson } from '../../hooks/useCommuneGeoJson'
 import type { CommuneFeatureProperties } from '../../types/commune'
@@ -6,11 +6,12 @@ import { classIndex, quantileBreaks } from '../../utils/classify'
 import { formatInteger } from '../../utils/format'
 import StatusPanel from '../common/StatusPanel'
 import ChoroplethLegend from './ChoroplethLegend'
-import CommuneLayer from './CommuneLayer'
 import { CHOROPLETH_CLASSES, classColor, NO_DATA_COLOR, SELECTED_STROKE, type Ramp } from './choropleth'
 import OutlineLayer from './OutlineLayer'
-import ProvinceMap from './ProvinceMap'
 import type { PathStyle } from './mapStyle'
+
+const communeMapModule = import('./CommuneMap')
+const CommuneMap = lazy(() => communeMapModule)
 
 interface CommuneValueMapProps {
   values?: Record<string, number | null>
@@ -98,8 +99,9 @@ export default function CommuneValueMap({
 
   return (
     <div className={`relative overflow-hidden rounded-xl border border-ink-100 ${height}`}>
-      <ProvinceMap compact={compact}>
-        <CommuneLayer
+      <Suspense fallback={<StatusPanel compact>Đang tải bản đồ...</StatusPanel>}>
+        <CommuneMap
+          compact={compact}
           data={communes.data}
           selectedCode={selected}
           onSelect={onSelect ?? (() => undefined)}
@@ -107,10 +109,11 @@ export default function CommuneValueMap({
           tooltipFor={tooltipFor}
           extrudeBy={noExtrusion}
           extruded={false}
-        />
-        {communes.data.outline && <OutlineLayer geometry={communes.data.outline} color={SELECTED_STROKE} />}
-        {children}
-      </ProvinceMap>
+        >
+          {communes.data.outline && <OutlineLayer geometry={communes.data.outline} color={SELECTED_STROKE} />}
+          {children}
+        </CommuneMap>
+      </Suspense>
       {showLegend && values && (
         <div className={`pointer-events-none absolute right-3 z-[1000] rounded-lg bg-white/90 p-2 shadow ${compact ? 'bottom-8' : 'top-3'}`}>
           <ChoroplethLegend title={legendTitle} breaks={breaks} hasNoData={hasNoData} ramp={ramp} format={formatValue} />
