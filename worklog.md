@@ -551,3 +551,16 @@ Open
 - [x] Explanatory sentences and chart subtitles removed. Kept: the two screening-score lines, units, "≈", "(ước tính)" in two housing chart titles, errors and empty states, and the methods on the data sources page.
 - [x] Long text wraps instead of being cut (chart labels, table headers, KPI details, legends). Treemap tiles too small for whole words show no label; the tooltip and the table have the name.
 - [x] New logo (map pin with bars) in `frontend/public/favicon.svg`, used in the sidebar and the browser tab.
+
+## Task 25: CDN cache for the API (2026-12-26)
+
+- [x] Every successful GET except `/health` carries `Vercel-CDN-Cache-Control` (one day, then stale while revalidating for seven days), set in `backend/app/core/cdn_cache.py`. Analytics responses were computed again on every visit before this.
+- After an import into the production database, redeploy the API: a new deployment starts with an empty CDN cache. Without it, visitors can see the old figures for a day or longer.
+- [x] `backend/vercel.json` pins the API to `sin1` (Singapore). A deployment without it ran in `iad1` (United States) and each uncached request took about 3 seconds.
+
+## Task 26: faster first load (2026-12-27)
+
+- [x] `CommuneValueMap` loads the map library (about 490 KB compressed) in parallel instead of before the page, through one lazy component, `CommuneMap`, so the dashboard text and charts no longer wait for it. The unused popup of `ClusterLayer` was removed.
+- [x] `frontend/index.html` preloads the overview and the commune boundaries, so the API requests start with the scripts and not after them. The two URLs must stay identical to the ones the services request.
+- [x] `frontend/vercel.json` caches `/assets/*` for one year (the file names carry a hash). A missing asset now returns 404 and not `index.html`.
+- Measured on the dashboard with a production build, 10 Mbps, 100 ms latency and a 4x slower CPU (median of 3): content 3.15 s to 2.30 s, map 5.57 s to 4.79 s. On a fast connection: content 0.91 s to 0.87 s, map 0.1 to 0.2 s later (about 1.9 s).

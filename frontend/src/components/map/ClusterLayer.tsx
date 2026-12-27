@@ -1,10 +1,8 @@
 import type { FeatureCollection, Point } from 'geojson'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useRef } from 'react'
 
 import { useMapInstance, useStyleVersion } from './MapContext'
 import { overlayAnchor, removeLayers, setContainerAttribute, setCursor, setSourceData, type LayerEvent } from './mapLayerUtils'
-import wemapgl, { type WemapPopup } from './wemap'
 
 interface ClusterLayerProps<P extends object> {
   layerId: string
@@ -12,23 +10,16 @@ interface ClusterLayerProps<P extends object> {
   colorBy: unknown[]
   clusterColor: string
   individual?: boolean
-  renderPopup?: (properties: P) => ReactNode
-  onSelect?: (properties: P) => void
-}
-
-interface OpenPopup<P> {
-  properties: P
-  element: HTMLElement
+  onSelect: (properties: P) => void
 }
 
 interface ClusterSource {
   getClusterExpansionZoom: (clusterId: number, callback: (error: unknown, zoom: number) => void) => void
 }
 
-export default function ClusterLayer<P extends object>({ layerId, data, colorBy, clusterColor, individual = false, renderPopup, onSelect }: ClusterLayerProps<P>) {
+export default function ClusterLayer<P extends object>({ layerId, data, colorBy, clusterColor, individual = false, onSelect }: ClusterLayerProps<P>) {
   const map = useMapInstance()
   const styleVersion = useStyleVersion()
-  const [open, setOpen] = useState<OpenPopup<P> | null>(null)
   const dataRef = useRef(data)
   const selectRef = useRef(onSelect)
 
@@ -73,19 +64,9 @@ export default function ClusterLayer<P extends object>({ layerId, data, colorBy,
         'circle-stroke-width': 2,
       },
     })
-    let popup: WemapPopup | null = null
     function handlePoint(event: LayerEvent) {
       const properties = event.features?.[0]?.properties as P | undefined
-      if (!properties) return
-      if (selectRef.current) {
-        selectRef.current(properties)
-        return
-      }
-      popup?.remove()
-      const element = document.createElement('div')
-      popup = new wemapgl.Popup({ closeButton: true, offset: 8, maxWidth: '280px' }).setLngLat(event.lngLat).setDOMContent(element).addTo(map)
-      popup.on('close', () => setOpen(null))
-      setOpen({ properties, element })
+      if (properties) selectRef.current(properties)
     }
     function handleCluster(event: LayerEvent) {
       const feature = event.features?.[0] as { properties?: { cluster_id?: number } } | undefined
@@ -115,7 +96,6 @@ export default function ClusterLayer<P extends object>({ layerId, data, colorBy,
         map.off('mouseenter', id, pointer)
         map.off('mouseleave', id, reset)
       })
-      popup?.remove()
       setContainerAttribute(map, `data-${layerId}-features`, '0')
       removeLayers(map, [pointId, clusterId], layerId)
     }
@@ -125,5 +105,5 @@ export default function ClusterLayer<P extends object>({ layerId, data, colorBy,
     setSourceData(map, layerId, data)
   }, [map, layerId, data, styleVersion])
 
-  return open && renderPopup ? createPortal(renderPopup(open.properties), open.element) : null
+  return null
 }
