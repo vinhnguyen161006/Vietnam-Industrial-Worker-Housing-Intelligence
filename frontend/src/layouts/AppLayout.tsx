@@ -26,7 +26,6 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/analytics/poi', label: 'Điểm quan tâm', icon: <Icon path="M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4z" /> },
   { to: '/analytics/business', label: 'Doanh nghiệp', icon: <Icon path="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01" /> },
   { to: '/compare', label: 'So sánh khu vực', icon: <Icon path="M7 4v16M17 4v16M3 8h8M13 16h8" /> },
-  { to: '/spatial-analysis', label: 'Phân tích không gian', icon: <Icon path="M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8z" /> },
   { to: '/data-sources', label: 'Nguồn dữ liệu', icon: <Icon path="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /> },
   { to: '/extension/housing', label: 'Nhà ở công nhân', extension: true, icon: <Icon path="M3 11l9-7 9 7M5 10v10h14V10M9 20v-6h6v6" /> },
   { to: '/extension/scoring', label: 'Chấm điểm vị trí', extension: true, icon: <Icon path="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" /> },
@@ -47,12 +46,12 @@ export default function AppLayout() {
     } md:justify-center md:px-0`
 
   return (
-    <div className="flex h-screen">
+    <div className="flex h-screen print:block print:h-auto">
       {drawerOpen && <button type="button" aria-label="Đóng menu" onClick={() => setDrawerOpen(false)} className="fixed inset-0 z-[1400] bg-black/40 md:hidden" />}
       <aside
         id="sidebar"
         aria-label="Điều hướng chính"
-        className={`fixed inset-y-0 left-0 z-[1500] flex w-[248px] flex-col bg-sidebar text-white transition-transform md:static md:w-16 md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-[1500] flex w-[248px] flex-col bg-sidebar text-white transition-transform md:static md:w-16 md:translate-x-0 print:hidden ${
           drawerOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -76,7 +75,7 @@ export default function AppLayout() {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="relative z-[1100] flex h-16 shrink-0 items-center gap-3 border-b border-ink-100 bg-white px-4">
+        <header className="relative z-[1100] flex h-16 shrink-0 items-center gap-3 border-b border-ink-100 bg-white px-4 print:hidden">
           <button
             type="button"
             aria-label="Mở menu"
@@ -89,12 +88,12 @@ export default function AppLayout() {
           </button>
           <GlobalSearch />
         </header>
-        <main className={fullBleed ? 'relative min-h-0 flex-1' : 'min-h-0 flex-1 overflow-y-auto'}>
+        <main className={fullBleed ? 'relative min-h-0 flex-1' : 'min-h-0 flex-1 overflow-y-auto print:overflow-visible'}>
           <Suspense fallback={<StatusPanel compact>Đang tải...</StatusPanel>}>
             {fullBleed ? (
               <Outlet />
             ) : (
-              <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
+              <div className="mx-auto w-full max-w-7xl p-4 md:p-6 print:p-0">
                 <Outlet />
               </div>
             )}

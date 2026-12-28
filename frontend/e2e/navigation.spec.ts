@@ -7,7 +7,6 @@ const PAGES = [
   { link: 'Điểm quan tâm', path: /\/analytics\/poi$/, heading: 'Điểm quan tâm' },
   { link: 'Doanh nghiệp', path: /\/analytics\/business$/, heading: 'Doanh nghiệp' },
   { link: 'So sánh khu vực', path: /\/compare$/, heading: 'So sánh khu vực' },
-  { link: 'Phân tích không gian', path: /\/spatial-analysis$/, heading: 'Phân tích không gian' },
   { link: 'Nguồn dữ liệu', path: /\/data-sources$/, heading: 'Nguồn dữ liệu' },
   { link: 'Nhà ở công nhân', path: /\/extension\/housing$/, heading: 'Nhà ở công nhân · Đồng Nai' },
   { link: 'Chấm điểm vị trí', path: /\/extension\/scoring$/, heading: 'Chấm điểm vị trí nhà ở công nhân · Đồng Nai' },

@@ -13,15 +13,21 @@ from app.schemas.platform import (
     DatasetQuality,
     DensityRequest,
     DensityResponse,
+    GapValidation,
     HistoryItem,
+    IsochroneRequest,
+    IsochroneResponse,
     LayerInfo,
     MarketGapRequest,
     MarketGapResponse,
     RoadDetail,
+    RouteRequest,
+    RouteResponse,
     SearchResponse,
     SearchType,
+    TargetGroupItem,
 )
-from app.services import dataset_service, road_service, search_service, spatial_service
+from app.services import dataset_service, directions, gap_validation, isochrone, road_service, search_service, spatial_service
 
 router = APIRouter(tags=["platform"])
 
@@ -83,3 +89,31 @@ def spatial_density(payload: DensityRequest, db: Session = Depends(get_db)) -> D
 @router.post("/spatial/market-gap", response_model=MarketGapResponse, responses={422: {"model": ErrorResponse}})
 def spatial_market_gap(payload: MarketGapRequest, db: Session = Depends(get_db)) -> MarketGapResponse:
     return spatial_service.market_gap(db, payload)
+
+
+@router.get("/spatial/target-groups", response_model=list[TargetGroupItem])
+def list_target_groups(db: Session = Depends(get_db)) -> list[TargetGroupItem]:
+    return spatial_service.list_target_groups(db)
+
+
+@router.get("/spatial/market-gap/validation", response_model=GapValidation)
+def read_gap_validation(db: Session = Depends(get_db)) -> GapValidation:
+    return gap_validation.validate(db)
+
+
+@router.post("/spatial/isochrone", response_model=IsochroneResponse, responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
+def spatial_isochrone(payload: IsochroneRequest, db: Session = Depends(get_db)) -> IsochroneResponse:
+    try:
+        return isochrone.isochrone(db, payload)
+    except spatial_service.CenterNotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except (spatial_service.OutsideProvince, isochrone.RoadsNotLoaded) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.post("/spatial/route", response_model=RouteResponse, responses={422: {"model": ErrorResponse}})
+def spatial_route(payload: RouteRequest, db: Session = Depends(get_db)) -> RouteResponse:
+    try:
+        return directions.route(db, payload)
+    except (directions.OutsideRoads, isochrone.RoadsNotLoaded, directions.NoRoute) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error

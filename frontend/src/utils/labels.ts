@@ -148,14 +148,6 @@ export const ASSUMPTION_LABELS: Record<string, { label: string; unit: string }> 
   persons_per_unit: { label: 'Số người mỗi căn', unit: 'người' },
 }
 
-export const DEMAND_ASSUMPTION_LABELS: Record<string, string> = {
-  rent_share: 'Tỷ lệ công nhân ngoại tỉnh cần thuê nhà (r)',
-  threshold_km: 'Khoảng cách đi làm tối đa, km (T)',
-  tortuosity: 'Hệ số đường vòng (k)',
-  persons_per_unit: 'Số người mỗi căn',
-  out_of_province_share: 'Tỷ lệ công nhân ngoại tỉnh (m)',
-}
-
 export const HOUSING_STOCK_LABELS: Record<string, string> = {
   rental_room_places: 'Chỗ ở trong nhà trọ tư nhân',
   rental_rooms: 'Phòng trọ tư nhân',

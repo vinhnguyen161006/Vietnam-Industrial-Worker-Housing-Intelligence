@@ -73,3 +73,13 @@ export interface Overview {
   industries: { code: string; count: number }[]
   insights: { key: string; link: string }[]
 }
+
+export async function openDrawer(page: Page) {
+  await page.getByRole('button', { name: 'Mở bảng và biểu đồ' }).click({ timeout: 15000 })
+}
+
+export async function chooseAnalysis(page: Page, name: string) {
+  const toolbar = page.getByRole('toolbar', { name: 'Công cụ bản đồ' })
+  await toolbar.getByRole('button', { name: 'Phân tích' }).click()
+  await toolbar.getByRole('group', { name: 'Công cụ phân tích' }).getByRole('button', { name, exact: true }).click()
+}

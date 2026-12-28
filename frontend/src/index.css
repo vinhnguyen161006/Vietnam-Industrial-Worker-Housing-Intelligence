@@ -65,6 +65,10 @@ body {
   background: var(--color-ink-50);
 }
 
+[data-picking="true"] .mapboxgl-canvas {
+  cursor: crosshair !important;
+}
+
 .mapboxgl-ctrl-bottom-right {
   z-index: 1001;
 }
@@ -81,4 +85,35 @@ body {
   padding: 4px 8px;
   font-size: 12px;
   line-height: 1.4;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  body {
+    background-color: white;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .report section,
+  .report tr,
+  .report li {
+    break-inside: avoid;
+  }
+
+  .report section.report-long {
+    break-inside: auto;
+  }
+
+  .report h2 {
+    break-after: avoid;
+  }
+
+  .mapboxgl-ctrl-bottom-left {
+    display: none;
+  }
 }

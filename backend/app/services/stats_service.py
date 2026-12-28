@@ -1,8 +1,10 @@
+from statistics import median
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.schemas.analytics import CommuneStats
+from app.schemas.analytics import CommuneProfile, CommuneStats
 
 COMMUNES_SQL = text(
     "SELECT commune_code, commune_name, unit_type, population, population_year, gis_area_km2::float AS area "
@@ -82,5 +84,19 @@ def commune_stats(
     return items
 
 
-def get_commune_stats(db: Session, commune_code: str) -> CommuneStats | None:
-    return next((item for item in commune_stats(db) if item.commune_code == commune_code), None)
+def province_medians(items: list[CommuneStats]) -> dict[str, float]:
+    measured = [item for item in items if item.area_km2 > 0]
+    values = {
+        "population": [item.population for item in measured if item.population is not None],
+        "density": [item.density for item in measured if item.density is not None],
+        "pois_per_km2": [item.poi_total / item.area_km2 for item in measured],
+        "companies_per_km2": [item.companies_per_km2 for item in measured],
+        "road_km_per_km2": [item.road_km_total / item.area_km2 for item in measured],
+    }
+    return {key: round(float(median(numbers)), 3) for key, numbers in values.items() if numbers}
+
+
+def get_commune_stats(db: Session, commune_code: str) -> CommuneProfile | None:
+    items = commune_stats(db)
+    found = next((item for item in items if item.commune_code == commune_code), None)
+    return CommuneProfile(**found.model_dump(), medians=province_medians(items)) if found else None

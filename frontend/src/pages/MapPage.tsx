@@ -7,6 +7,8 @@ import ClusterLayer from '../components/map/ClusterLayer'
 import { spreadStacked } from '../utils/spreadPoints'
 import CommuneLayer from '../components/map/CommuneLayer'
 import { CHOROPLETH_CLASSES, classColor, NO_DATA_COLOR, SELECTED_STROKE } from '../components/map/choropleth'
+import { ActiveTool, MapToolbar, readTool } from '../components/map/MapTools'
+import MeasureTool from '../components/map/MeasureTool'
 import MapDetails, { type Selection } from '../components/map/MapDetails'
 import MapPitch from '../components/map/MapPitch'
 import OutlineLayer from '../components/map/OutlineLayer'
@@ -15,21 +17,25 @@ import PlaceMarker, { type PlacePoint } from '../components/map/PlaceMarker'
 import ProvinceMap from '../components/map/ProvinceMap'
 import RoadTileLayer from '../components/map/RoadTileLayer'
 import type { PathStyle } from '../components/map/mapStyle'
+import type { MapFill, MapToolKey } from '../components/map/ToolShell'
 import { useAsync } from '../hooks/useAsync'
 import { useCommuneGeoJson } from '../hooks/useCommuneGeoJson'
 import { fetchCompanyGeoJson, fetchPoiGeoJson } from '../services/marketService'
 import { DEFAULT_DEMAND_PARAMS, fetchDemand, fetchHousingGeoJson, fetchParkGeoJson } from '../services/parkService'
-import { fetchOverview } from '../services/platformService'
+import { TargetGroupSelect } from '../components/spatial/controls'
+import { fetchOverview, runMarketGap } from '../services/platformService'
 import type { CommuneFeatureProperties } from '../types/commune'
-import { INDUSTRIES, POI_GROUPS, ROAD_CLASSES, type CompanyProperties, type IndustryCode, type PoiGroup, type PoiProperties, type RoadClass } from '../types/market'
+import { INDUSTRIES, POI_GROUPS, ROAD_CLASSES, type CompanyProperties, type IndustryCode, type LatLng, type PoiGroup, type PoiProperties, type RoadClass } from '../types/market'
 import { classIndex, quantileBreaks } from '../utils/classify'
 import { downloadCsv } from '../utils/csv'
 import { FOCUS_PROVINCE } from '../utils/focus'
-import { formatInteger } from '../utils/format'
+import { formatDecimal, formatInteger } from '../utils/format'
+import { DEFAULT_TARGET_GROUP, parseWeights } from '../utils/gapText'
+import { distanceKm, formatDistance, formatSite } from '../utils/sites'
 import { HOUSING_STATUS_LABELS, INDUSTRY_COLORS, INDUSTRY_LABELS, POI_GROUP_COLORS, POI_GROUP_LABELS, ROAD_CLASS_COLORS, ROAD_CLASS_LABELS } from '../utils/labels'
 
 type LayerName = 'province' | 'communes' | 'population' | 'roads' | 'pois' | 'companies'
-type ColorMode = 'population' | 'density' | 'gap'
+type ColorMode = 'population' | 'density' | 'market' | 'gap'
 
 const LAYERS: { key: LayerName; label: string }[] = [
   { key: 'province', label: 'Ranh giới tỉnh' },
@@ -42,6 +48,7 @@ const LAYERS: { key: LayerName; label: string }[] = [
 const MODES: { key: ColorMode; label: string; legend: string }[] = [
   { key: 'density', label: 'Mật độ dân số', legend: 'Mật độ (người/km²)' },
   { key: 'population', label: 'Dân số', legend: 'Dân số (người)' },
+  { key: 'market', label: 'Khoảng trống thị trường', legend: 'Điểm khoảng trống (0 đến 100)' },
   { key: 'gap', label: 'Thiếu chỗ ở công nhân (mở rộng)', legend: 'Thiếu chỗ ở (người, ước tính)' },
 ]
 const HOUSING_COLOR = '#db2777'
@@ -66,12 +73,15 @@ function serialise(values: string[], total: number, defaultAll: boolean): string
 }
 
 function readSelection(params: URLSearchParams): Selection | null {
-  for (const kind of ['commune', 'poi', 'company', 'road'] as const) {
+  for (const kind of SELECTION_KINDS) {
     const id = params.get(kind)
     if (id) return { kind, id }
   }
   return null
 }
+
+const SELECTION_KINDS = ['commune', 'poi', 'company', 'road'] as const
+const COMMUNE_TOOLS: MapToolKey[] = ['suggest', 'gap', 'density']
 
 export default function MapPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -82,7 +92,8 @@ export default function MapPage() {
   const industries = parseList<IndustryCode>(searchParams.get('industries'), INDUSTRIES, false)
   const roadClasses = parseList<RoadClass>(searchParams.get('classes'), ROAD_CLASSES)
   const modeParam = searchParams.get('mode')
-  const mode: ColorMode = modeParam === 'population' || modeParam === 'gap' ? modeParam : 'density'
+  const mode: ColorMode = MODES.find((item) => item.key === modeParam)?.key ?? 'density'
+  const targetGroup = searchParams.get('group') ?? DEFAULT_TARGET_GROUP
   const housingOn = searchParams.get('ext') === 'housing'
   const parksOn = searchParams.get('parks') === '1'
   const modeInfo = MODES.find((item) => item.key === mode) ?? MODES[0]
@@ -91,6 +102,10 @@ export default function MapPage() {
   const [extruded, setExtruded] = useState(false)
   const [multi, setMulti] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
+  const tool = readTool(searchParams.get('tool'))
+  const [fill, setFill] = useState<MapFill | null>(null)
+  const [measure, setMeasure] = useState<LatLng[]>([])
+  const measured = measure.slice(1).reduce((sum, point, index) => sum + distanceKm(measure[index], point), 0)
 
   const communes = useCommuneGeoJson()
   const pois = useAsync(fetchPoiGeoJson, [])
@@ -99,6 +114,8 @@ export default function MapPage() {
   const parks = useAsync(() => (parksOn ? fetchParkGeoJson(FOCUS_PROVINCE) : Promise.resolve(null)), [parksOn])
   const housing = useAsync(() => (housingOn ? fetchHousingGeoJson(FOCUS_PROVINCE) : Promise.resolve(null)), [housingOn])
   const demand = useAsync(() => (mode === 'gap' ? fetchDemand(DEFAULT_DEMAND_PARAMS) : Promise.resolve(null)), [mode === 'gap'])
+  const market = useAsync(() => (mode === 'market' ? runMarketGap([targetGroup], parseWeights(null)) : Promise.resolve(null)), [mode === 'market', targetGroup], true)
+  const marketByCommune = useMemo(() => new Map((market.data?.rows ?? []).map((row) => [row.commune_code, row.score])), [market.data])
   const gapByCommune = useMemo(() => new Map((demand.data?.communes ?? []).map((item) => [item.commune_code, item.allocated_gap])), [demand.data])
 
   const update = useCallback(
@@ -113,10 +130,24 @@ export default function MapPage() {
   )
   const select = useCallback(
     (kind: Selection['kind'] | null, id?: string | number) => {
+      if (kind && tool && !(COMMUNE_TOOLS.includes(tool) && kind === 'commune')) return
       setPlace(null)
       update((next) => {
-        ;(['commune', 'poi', 'company', 'road'] as const).forEach((name) => next.delete(name))
+        SELECTION_KINDS.forEach((name) => next.delete(name))
         if (kind && id !== undefined) next.set(kind, String(id))
+      })
+    },
+    [update, tool],
+  )
+  const setTool = useCallback(
+    (next: MapToolKey | null, point?: LatLng) => {
+      setMeasure([])
+      if (next && next !== 'measure') setPlace(null)
+      update((params) => {
+        if (next === null) params.delete('tool')
+        else params.set('tool', next)
+        if (next && next !== 'measure') SELECTION_KINDS.filter((kind) => kind !== 'commune' || !COMMUNE_TOOLS.includes(next)).forEach((name) => params.delete(name))
+        if (point) params.set(next === 'route' ? 'b' : 'a', formatSite(point))
       })
     },
     [update],
@@ -127,10 +158,10 @@ export default function MapPage() {
   )
   const onCommuneClick = useCallback(
     (code: string) => {
-      if (multi) togglePicked(code)
+      if (multi && tool === null) togglePicked(code)
       else select('commune', code)
     },
-    [multi, togglePicked, select],
+    [multi, tool, togglePicked, select],
   )
   const toggleIn = useCallback(
     <T extends string>(param: string, current: T[], all: readonly T[], value: T, defaultAll = true) =>
@@ -153,7 +184,7 @@ export default function MapPage() {
   const resetFilters = useCallback(
     () =>
       update((next) => {
-        ;['layers', 'groups', 'industries', 'classes', 'mode', 'ext', 'parks'].forEach((name) => next.delete(name))
+        ;['layers', 'groups', 'industries', 'classes', 'mode', 'ext', 'parks', 'group'].forEach((name) => next.delete(name))
       }),
     [update],
   )
@@ -178,10 +209,12 @@ export default function MapPage() {
 
   const communeValue = useCallback(
     (item: CommuneFeatureProperties): number | null => {
+      if (fill) return fill.values[item.commune_code] ?? null
+      if (mode === 'market') return marketByCommune.get(item.commune_code) ?? null
       if (mode === 'gap') return gapByCommune.get(item.commune_code) ?? null
       return mode === 'population' ? item.population : item.population_density
     },
-    [mode, gapByCommune],
+    [fill, mode, gapByCommune, marketByCommune],
   )
   const features = communes.data?.features ?? []
   const breaks = useMemo(
@@ -189,7 +222,7 @@ export default function MapPage() {
     [features, communeValue],
   )
   const hasNoData = features.some((f) => communeValue(f.properties) === null)
-  const filled = on('population')
+  const filled = fill !== null || on('population')
   const communeStyle = useCallback(
     (item: CommuneFeatureProperties, selected: boolean): PathStyle => {
       const value = communeValue(item)
@@ -198,18 +231,18 @@ export default function MapPage() {
       let fillOpacity = 0.01
       if (filled) {
         fillOpacity = value === null ? 0.5 : 0.62
-        if (value !== null) fillColor = classColor(classIndex(value, breaks), breaks.length + 1, 'teal')
+        if (value !== null) fillColor = classColor(classIndex(value, breaks), breaks.length + 1, fill?.ramp ?? 'teal')
       }
       return { color: marked ? SELECTED_STROKE : on('communes') || filled ? '#ffffff' : 'rgba(255,255,255,0)', weight: marked ? 2.5 : on('communes') ? 0.9 : 0.5, fillColor, fillOpacity }
     },
-    [communeValue, breaks, filled, picked, layers],
+    [communeValue, breaks, fill, filled, picked, layers],
   )
   const communeTooltip = useCallback(
     (item: CommuneFeatureProperties) => {
       const value = communeValue(item)
-      return `<strong>${escapeHtml(item.commune_name)}</strong><br>${modeInfo.label}: ${value === null ? 'không có dữ liệu' : `≈${formatInteger(value)}`}`
+      return `<strong>${escapeHtml(item.commune_name)}</strong><br>${fill?.title ?? modeInfo.label}: ${value === null ? 'không có dữ liệu' : fill ? fill.format(value) : mode === 'market' ? formatDecimal(value) : `≈${formatInteger(value)}`}`
     },
-    [communeValue, modeInfo],
+    [communeValue, fill, modeInfo, mode],
   )
 
   function exportCsv() {
@@ -227,7 +260,7 @@ export default function MapPage() {
     )
   }
 
-  const layerError = pois.error ?? companies.error ?? parks.error ?? housing.error ?? demand.error
+  const layerError = pois.error ?? companies.error ?? parks.error ?? housing.error ?? demand.error ?? market.error
   const counts = {
     groups: Object.fromEntries((overview.data?.poi_groups ?? []).map((item) => [item.code, item.count])),
     industries: Object.fromEntries((overview.data?.industries ?? []).map((item) => [item.code, item.count])),
@@ -251,6 +284,8 @@ export default function MapPage() {
         {on('province') && communes.data.outline && <OutlineLayer geometry={communes.data.outline} color={SELECTED_STROKE} />}
         <MapPitch enabled={extruded && filled} />
         <PlaceMarker place={place} />
+        {tool === 'measure' && <MeasureTool points={measure} onAdd={(point) => setMeasure((previous) => [...previous, point])} />}
+        <ActiveTool tool={tool} onTool={setTool} onFill={setFill} />
         {on('roads') && roadClasses.length > 0 && <RoadTileLayer classes={roadClasses} onSelect={(id) => select('road', id)} />}
         {on('pois') && visiblePois && (
           <ClusterLayer<PoiProperties> layerId="pois" data={visiblePois} colorBy={POI_COLOR_EXPRESSION} clusterColor="#1d4ed8" individual onSelect={(item) => select('poi', item.id)} />
@@ -264,6 +299,7 @@ export default function MapPage() {
             data={parks.data}
             color={PARK_COLOR}
             radius={11}
+            interactive={tool === null}
             renderPopup={(item) => (
               <div className="flex max-w-60 flex-col gap-1 text-sm">
                 <strong className="text-ink-900">{item.name}</strong>
@@ -278,11 +314,11 @@ export default function MapPage() {
             data={housing.data}
             color={HOUSING_COLOR}
             radius={10}
+            interactive={tool === null}
             renderPopup={(item) => (
               <div className="flex max-w-60 flex-col gap-1 text-sm">
                 <strong className="text-ink-900">{item.name}</strong>
                 <span>{formatInteger(Number(item.units))} căn · {HOUSING_STATUS_LABELS[String(item.status)] ?? item.status}</span>
-                <span className="text-xs text-ink-500">Vị trí gần đúng</span>
               </div>
             )}
           />
@@ -354,7 +390,7 @@ export default function MapPage() {
                 Khu công nghiệp
               </label>
             </div>
-            {filled && (
+            {on('population') && !fill && (
               <div role="radiogroup" aria-label="Tô màu xã, phường" className="flex flex-col gap-1">
                 <p className="text-xs font-medium text-ink-600">Tô màu theo</p>
                 {MODES.map((item) => (
@@ -369,6 +405,15 @@ export default function MapPage() {
                     {item.label}
                   </label>
                 ))}
+                {mode === 'market' && (
+                  <div className="my-1 flex flex-col gap-1.5 rounded-lg bg-ink-50 p-2">
+                    <TargetGroupSelect value={targetGroup} onChange={(value) => update((next) => next.set('group', value))} />
+                    {market.loading && <p className="text-xs text-ink-500">Đang tính...</p>}
+                    <button type="button" onClick={() => setTool('gap')} className="text-left text-xs font-medium text-brand-600 hover:underline">
+                      Đổi trọng số, xem xếp hạng
+                    </button>
+                  </div>
+                )}
                 <label className="mt-1 flex cursor-pointer items-center gap-2">
                   <input type="checkbox" checked={extruded} onChange={() => setExtruded((value) => !value)} className="accent-brand-600" />
                   Cột 3D
@@ -404,7 +449,7 @@ export default function MapPage() {
               <input type="checkbox" checked={multi} onChange={() => setMulti((value) => !value)} className="accent-brand-600" />
               Chọn nhiều xã, phường để so sánh
             </label>
-            {filled && <ChoroplethLegend title={modeInfo.legend} breaks={breaks} hasNoData={hasNoData} ramp="teal" format={formatInteger} />}
+            {on('population') && !fill && <ChoroplethLegend title={modeInfo.legend} breaks={breaks} hasNoData={hasNoData} ramp="teal" format={mode === 'market' ? (value) => formatDecimal(Math.round(value * 10) / 10) : formatInteger} />}
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={resetFilters} className="rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-medium text-ink-700 hover:bg-ink-50">
                 Đặt lại bộ lọc
@@ -416,6 +461,25 @@ export default function MapPage() {
           </div>
         )}
       </section>
+
+      <MapToolbar tool={tool} onTool={setTool} />
+
+      {tool === 'measure' && (
+        <section aria-label="Đo khoảng cách" className="absolute bottom-10 left-1/2 z-[1000] flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-sm shadow-lg">
+          <span role="status" className="font-medium text-ink-900">
+            {measure.length < 2 ? 'Bấm lên bản đồ để đặt các điểm đo' : `${formatDistance(measured * 1000)} đường thẳng, ${measure.length} điểm`}
+          </span>
+          <button type="button" disabled={measure.length === 0} onClick={() => setMeasure(measure.slice(0, -1))} className="rounded-md border border-ink-200 px-2 py-1 text-xs text-ink-700 hover:bg-ink-50 disabled:opacity-50">
+            Bỏ điểm cuối
+          </button>
+          <button type="button" disabled={measure.length === 0} onClick={() => setMeasure([])} className="rounded-md border border-ink-200 px-2 py-1 text-xs text-ink-700 hover:bg-ink-50 disabled:opacity-50">
+            Đặt lại
+          </button>
+          <button type="button" onClick={() => setTool(null)} className="rounded-md border border-ink-200 px-2 py-1 text-xs text-ink-700 hover:bg-ink-50">
+            Đóng
+          </button>
+        </section>
+      )}
 
       {picked.length > 0 && (
         <section aria-label="Xã, phường đã chọn" className="absolute bottom-3 left-3 z-[1000] flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs shadow-lg md:left-[calc(18rem+1.5rem)] md:max-w-[40%]">
@@ -434,7 +498,7 @@ export default function MapPage() {
         </section>
       )}
 
-      {selection && <MapDetails selection={selection} onClose={() => select(null)} onPlace={setPlace} picked={picked} onPick={togglePicked} />}
+      {selection && (tool === null || tool === 'measure') && <MapDetails selection={selection} onClose={() => select(null)} onPlace={setPlace} picked={picked} onPick={togglePicked} onTool={setTool} />}
     </div>
   )
 }

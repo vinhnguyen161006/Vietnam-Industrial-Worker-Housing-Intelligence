@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useAsync } from '../../hooks/useAsync'
 import { fetchCompany, fetchPoi, fetchRoad } from '../../services/marketService'
 import { fetchCommuneStats } from '../../services/platformService'
+import type { CommuneProfile } from '../../types/platform'
 import { formatArea, formatDecimal, formatInteger } from '../../utils/format'
 import {
   INDUSTRY_LABELS,
@@ -14,6 +15,7 @@ import {
   UNIT_TYPE_LABELS,
 } from '../../utils/labels'
 import StatusPanel from '../common/StatusPanel'
+import type { OpenTool } from './ToolShell'
 import type { PlacePoint } from './PlaceMarker'
 
 export type Selection = { kind: 'commune' | 'poi' | 'company' | 'road'; id: string }
@@ -24,9 +26,25 @@ interface MapDetailsProps {
   onPlace: (place: PlacePoint | null) => void
   picked: string[]
   onPick: (code: string) => void
+  onTool: OpenTool
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+const ACTION_CLASS = 'rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-medium text-ink-700 hover:bg-ink-50'
+
+function PointActions({ lat, lng, onTool }: { lat: number; lng: number; onTool: OpenTool }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button type="button" onClick={() => onTool('route', { lat, lng })} className={ACTION_CLASS}>
+        Chỉ đường đến đây
+      </button>
+      <button type="button" onClick={() => onTool('reach', { lat, lng })} className={ACTION_CLASS}>
+        Xem quanh đây
+      </button>
+    </div>
+  )
+}
+
+export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-ink-100 py-1.5 text-sm last:border-b-0">
       <dt className="shrink-0 text-ink-500">{label}</dt>
@@ -35,21 +53,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function SourceRow({ name, url }: { name: string; url: string }) {
-  return (
-    <Row label="Nguồn">
-      {url.startsWith('http') ? (
-        <a href={url} target="_blank" rel="noreferrer" className="text-brand-600 underline">
-          {name}
-        </a>
-      ) : (
-        name
-      )}
-    </Row>
-  )
-}
-
-function CountList({ counts, labels }: { counts: Record<string, number>; labels: Record<string, string> }) {
+export function CountList({ counts, labels }: { counts: Record<string, number>; labels: Record<string, string> }) {
   const entries = Object.entries(counts).sort((a, b) => b[1] - a[1])
   if (entries.length === 0) return <p className="py-2 text-sm text-ink-500">Chưa có dữ liệu</p>
   return (
@@ -68,9 +72,41 @@ const TABS = [
   { key: 'population', label: 'Dân số' },
   { key: 'poi', label: 'Điểm quan tâm' },
   { key: 'business', label: 'Doanh nghiệp' },
+  { key: 'median', label: 'So với tỉnh' },
 ] as const
 
-function CommuneDetails({ code, picked, onPick }: { code: string; picked: string[]; onPick: (code: string) => void }) {
+function MedianComparison({ item }: { item: CommuneProfile }) {
+  const perKm2 = (value: number) => (item.area_km2 > 0 ? value / item.area_km2 : null)
+  const rows: [string, number | null, number | undefined, (value: number | null) => string][] = [
+    ['Dân số', item.population, item.medians.population, formatInteger],
+    ['Mật độ (≈ người/km²)', item.density, item.medians.density, formatInteger],
+    ['Điểm quan tâm/km²', perKm2(item.poi_total), item.medians.pois_per_km2, formatDecimal],
+    ['Doanh nghiệp/km²', item.companies_per_km2, item.medians.companies_per_km2, formatDecimal],
+    ['Đường (km/km²)', perKm2(item.road_km_total), item.medians.road_km_per_km2, formatDecimal],
+  ]
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-xs text-ink-500">
+        <tr>
+          <th scope="col" className="py-1 text-left font-medium">Chỉ tiêu</th>
+          <th scope="col" className="py-1 text-right font-medium">Nơi này</th>
+          <th scope="col" className="py-1 text-right font-medium">Trung vị 95 xã, phường</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-ink-100">
+        {rows.map(([label, value, middle, format]) => (
+          <tr key={label}>
+            <th scope="row" className="py-1.5 text-left font-normal text-ink-500">{label}</th>
+            <td className="py-1.5 text-right font-medium tabular-nums text-ink-900">{format(value)}</td>
+            <td className="py-1.5 text-right tabular-nums text-ink-700">{format(middle ?? null)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function CommuneDetails({ code, picked, onPick, onTool }: { code: string; picked: string[]; onPick: (code: string) => void; onTool: OpenTool }) {
   const stats = useAsync(() => fetchCommuneStats(code), [code], true)
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('overview')
   if (stats.loading && !stats.data) return <StatusPanel compact>Đang tải...</StatusPanel>
@@ -122,9 +158,9 @@ function CommuneDetails({ code, picked, onPick }: { code: string; picked: string
             <Row label="Dân số">{item.population === null ? '—' : formatInteger(item.population)}</Row>
             <Row label="Năm">{item.population_year ?? '—'}</Row>
             <Row label="Mật độ">{item.density === null ? '—' : `≈${formatInteger(item.density)} người/km²`}</Row>
-            <Row label="Nguồn">Bộ Nội vụ, Công văn 2896/BNV-CQĐP</Row>
           </dl>
         )}
+        {tab === 'median' && <MedianComparison item={item} />}
         {tab === 'poi' && <CountList counts={item.poi_counts} labels={POI_GROUP_LABELS} />}
         {tab === 'business' && (
           <>
@@ -142,6 +178,9 @@ function CommuneDetails({ code, picked, onPick }: { code: string; picked: string
         >
           {isPicked ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh'}
         </button>
+        <button type="button" onClick={() => onTool('suggest')} className={ACTION_CLASS}>
+          Gợi ý địa điểm
+        </button>
         <Link to={`/compare?communes=${code}`} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700">
           Xem phân tích đầy đủ
         </Link>
@@ -150,7 +189,7 @@ function CommuneDetails({ code, picked, onPick }: { code: string; picked: string
   )
 }
 
-function PoiDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps['onPlace'] }) {
+function PoiDetails({ id, onPlace, onTool }: { id: number; onPlace: MapDetailsProps['onPlace']; onTool: OpenTool }) {
   const poi = useAsync(
     async () => {
       const result = await fetchPoi(id)
@@ -173,13 +212,13 @@ function PoiDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps['onP
         <Row label="Tọa độ">
           {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
         </Row>
-        <SourceRow name={item.source_name} url={item.source_url} />
       </dl>
+      <PointActions lat={item.latitude} lng={item.longitude} onTool={onTool} />
     </div>
   )
 }
 
-function CompanyDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps['onPlace'] }) {
+function CompanyDetails({ id, onPlace, onTool }: { id: number; onPlace: MapDetailsProps['onPlace']; onTool: OpenTool }) {
   const company = useAsync(
     async () => {
       const result = await fetchCompany(id)
@@ -204,13 +243,13 @@ function CompanyDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps[
         <Row label="Độ chính xác vị trí">{PRECISION_LABELS[item.location_precision]}</Row>
         <Row label="Xã, phường">{item.commune_name ?? '—'}</Row>
         <Row label="Khu công nghiệp">{item.park_code ?? '—'}</Row>
-        <SourceRow name={item.source_name} url={item.source_url} />
       </dl>
+      <PointActions lat={item.latitude} lng={item.longitude} onTool={onTool} />
     </div>
   )
 }
 
-function RoadDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps['onPlace'] }) {
+function RoadDetails({ id, onPlace, onTool }: { id: number; onPlace: MapDetailsProps['onPlace']; onTool: OpenTool }) {
   const road = useAsync(
     async () => {
       const result = await fetchRoad(id)
@@ -231,13 +270,13 @@ function RoadDetails({ id, onPlace }: { id: number; onPlace: MapDetailsProps['on
         <Row label="Số hiệu">{item.ref ?? '—'}</Row>
         <Row label="Chiều dài đoạn">{item.length_m === null ? '—' : `${formatInteger(item.length_m)} m`}</Row>
         <Row label="Đi qua">{item.communes.length === 0 ? '—' : item.communes.join(', ')}</Row>
-        <SourceRow name={item.source_name} url={item.source_url} />
       </dl>
+      <PointActions lat={item.centroid.lat} lng={item.centroid.lng} onTool={onTool} />
     </div>
   )
 }
 
-export default function MapDetails({ selection, onClose, onPlace, picked, onPick }: MapDetailsProps) {
+export default function MapDetails({ selection, onClose, onPlace, picked, onPick, onTool }: MapDetailsProps) {
   return (
     <aside
       aria-label="Thông tin chi tiết"
@@ -246,10 +285,10 @@ export default function MapDetails({ selection, onClose, onPlace, picked, onPick
       <button type="button" onClick={onClose} aria-label="Đóng chi tiết" className="absolute right-2 top-2 rounded-md px-2 py-1 text-ink-500 hover:bg-ink-50">
         ✕
       </button>
-      {selection.kind === 'commune' && <CommuneDetails code={selection.id} picked={picked} onPick={onPick} />}
-      {selection.kind === 'poi' && <PoiDetails id={Number(selection.id)} onPlace={onPlace} />}
-      {selection.kind === 'company' && <CompanyDetails id={Number(selection.id)} onPlace={onPlace} />}
-      {selection.kind === 'road' && <RoadDetails id={Number(selection.id)} onPlace={onPlace} />}
+      {selection.kind === 'commune' && <CommuneDetails code={selection.id} picked={picked} onPick={onPick} onTool={onTool} />}
+      {selection.kind === 'poi' && <PoiDetails id={Number(selection.id)} onPlace={onPlace} onTool={onTool} />}
+      {selection.kind === 'company' && <CompanyDetails id={Number(selection.id)} onPlace={onPlace} onTool={onTool} />}
+      {selection.kind === 'road' && <RoadDetails id={Number(selection.id)} onPlace={onPlace} onTool={onTool} />}
     </aside>
   )
 }

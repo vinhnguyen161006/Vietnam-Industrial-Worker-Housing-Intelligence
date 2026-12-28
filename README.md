@@ -9,10 +9,11 @@ Live site: https://viwhi.vercel.app (Vietnamese interface, no sign-in).
 | Page | Path |
 |---|---|
 | Overview | `/dashboard` |
-| Map | `/map` |
+| Map, with directions, surroundings of a point, distance and place suggestions | `/map` |
 | Population, points of interest, companies | `/analytics/population`, `/analytics/poi`, `/analytics/business` |
 | Compare two to four communes | `/compare` |
-| Buffer, density and market gap | `/spatial-analysis` |
+| Spatial analysis: buffer, density, market gap, place suggestions, site comparison, travel time, directions, 250 m grid (pilot), field checklist, saved plans | `/spatial-analysis` |
+| Printable site report | `/report` |
 | Data sources | `/data-sources` |
 | Worker housing and location scoring (extension) | `/extension/housing`, `/extension/scoring` |
 
@@ -46,6 +47,7 @@ Data, from `backend/`. Read "Data files are not in git" first:
 .venv/Scripts/python -m app.etl osmparks
 .venv/Scripts/python -m app.etl osmlayers
 .venv/Scripts/python -m app.etl import
+.venv/Scripts/python -m app.etl grid
 ```
 
 API (port 8010, Swagger at http://localhost:8010/docs), from `backend/`:

@@ -2,17 +2,26 @@ import type {
   BufferCenter,
   BufferResponse,
   BusinessAnalytics,
-  CommuneStats,
+  CommuneProfile,
   CompareResponse,
+  CustomerGroup,
   DatasetItem,
   DensityResponse,
+  GapValidation,
   GapWeights,
+  GridResponse,
+  IsochroneResponse,
   MarketGapResponse,
   Overview,
   PoiAnalytics,
   PopulationAnalytics,
+  RouteResponse,
   SearchItem,
+  SuggestionResponse,
+  TargetGroupItem,
+  TravelMode,
 } from '../types/platform'
+import type { LatLng } from '../types/market'
 import { api } from './api'
 
 export async function fetchOverview(): Promise<Overview> {
@@ -44,8 +53,8 @@ export async function compareCommunes(communes: string[]): Promise<CompareRespon
   return (await api.post<CompareResponse>('/analytics/compare', { communes })).data
 }
 
-export async function fetchCommuneStats(code: string): Promise<CommuneStats> {
-  return (await api.get<CommuneStats>(`/communes/${code}/statistics`)).data
+export async function fetchCommuneStats(code: string): Promise<CommuneProfile> {
+  return (await api.get<CommuneProfile>(`/communes/${code}/statistics`)).data
 }
 
 export async function searchAll(q: string, types?: string[]): Promise<SearchItem[]> {
@@ -65,6 +74,30 @@ export async function runDensity(metric: 'population' | 'poi' | 'business', grou
   return (await api.post<DensityResponse>('/spatial/density', { metric, group, industry })).data
 }
 
-export async function runMarketGap(target_subtypes: string[], weights: GapWeights): Promise<MarketGapResponse> {
-  return (await api.post<MarketGapResponse>('/spatial/market-gap', { target_subtypes, weights })).data
+export async function runMarketGap(target_groups: string[], weights: GapWeights, customer: CustomerGroup = 'resident'): Promise<MarketGapResponse> {
+  return (await api.post<MarketGapResponse>('/spatial/market-gap', { target_groups, weights, customer })).data
+}
+
+export async function fetchTargetGroups(): Promise<TargetGroupItem[]> {
+  return (await api.get<TargetGroupItem[]>('/spatial/target-groups')).data
+}
+
+export async function fetchGapValidation(): Promise<GapValidation> {
+  return (await api.get<GapValidation>('/spatial/market-gap/validation')).data
+}
+
+export async function runIsochrone(center: BufferCenter, mode: TravelMode): Promise<IsochroneResponse> {
+  return (await api.post<IsochroneResponse>('/spatial/isochrone', { center, mode }, { timeout: 30000 })).data
+}
+
+export async function runRoute(start: LatLng, end: LatLng, mode: TravelMode): Promise<RouteResponse> {
+  return (await api.post<RouteResponse>('/spatial/route', { start, end, mode }, { timeout: 30000 })).data
+}
+
+export async function fetchSuggestions(commune: string, group: string): Promise<SuggestionResponse> {
+  return (await api.get<SuggestionResponse>(`/communes/${encodeURIComponent(commune)}/suggestions`, { params: { group } })).data
+}
+
+export async function fetchGrid(commune: string, group: string): Promise<GridResponse> {
+  return (await api.get<GridResponse>(`/communes/${commune}/grid`, { params: { group } })).data
 }
