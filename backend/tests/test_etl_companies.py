@@ -2,8 +2,9 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import Point, box
 
-from app.etl.companies import locate_company, merge_companies
+from app.etl.companies import COMPANY_PARK_POINTS, locate_company, merge_companies
 from app.etl.osm_layers import company_kind
+from app.etl.osm_parks import normalise_park_name
 
 PROVINCE = box(106.0, 10.0, 108.0, 12.0)
 PARK_POINTS = {"amata": Point(106.9, 10.95)}
@@ -132,3 +133,10 @@ def test_directory_rows_use_group_as_industry_and_skip_outside_points(tmp_path):
     rows, skipped = directory_rows(path, province)
     assert [(row["name"], row["industry_code"], row["tax_code"]) for row in rows] == [("A B", "construction", None)]
     assert len(skipped) == 2
+
+
+def test_company_park_points_match_list_names_and_fall_inside_province_bounds():
+    names = ["KCN Minh Hưng - Hàn Quốc", "KCN Minh Hưng III", "KCN Chơn Thành I", "Nam Đồng Phú", "Suối Tre", "Tân Phú"]
+    assert {normalise_park_name(name) for name in names} == set(COMPANY_PARK_POINTS)
+    assert normalise_park_name("KCN Chơn Thành II") not in COMPANY_PARK_POINTS
+    assert all(106.3 < point.x < 107.7 and 10.5 < point.y < 12.4 for point in COMPANY_PARK_POINTS.values())
