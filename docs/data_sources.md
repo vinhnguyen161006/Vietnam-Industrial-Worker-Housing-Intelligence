@@ -284,11 +284,47 @@ Company directory (Task 20): `data/raw/dong_nai_companies_directory.json` holds 
 
 The brief asks for population by commune and ward. The 2025 resolution that rearranged the commune units of Đồng Nai (Nghị quyết 1662/NQ-UBTVQH15, 16/06/2025) lists the 95 units but gives no population or area per unit; the figures sit in Government project 379/ĐA-CP of 09/05/2025, which was not obtained. Since Task 21 the interface shows the letter 2896/BNV-CQĐP figures. Replacing them with the project annex or the provincial statistics office table would raise them to.
 
-## 10. Spatial analysis methods (Task 19)
+## 10. Spatial analysis methods (Tasks 19 and 28)
 
 - **Buffer.** Points inside the radius use `ST_DWithin` on `geography` (metres). The population estimate adds, for each commune that intersects the buffer, its population times the share of its area inside the buffer (`ST_Intersection` area over commune area, both on `geography`). It assumes people are spread evenly over a commune, which overstates rural land and understates built-up land, so it is an estimate.
 - **Density.** Population, points of interest or companies divided by the statistical commune area in km². Quantile breaks are computed on the API values.
-- **Market gap.** Three inputs per commune: population density (persons per km²), road access (km of national, provincial and inter-commune road per km²) and competition (target points per 10,000 people, inverted). Each input is scaled to 0 to 100 with min-max over the 95 communes (a constant input scores 0; a commune with no population has no competition value and scores 0 on it). Score = weighted sum, default weights 0.4, 0.3, 0.3, which are the team's choice and must sum to 1. It is a screening score, not a revenue forecast.
+- **Market gap.** Three inputs per commune: population density (persons per km²), road access (km of national, provincial and inter-commune road per km²) and competition (target points per 10,000 people, inverted). Each input is scaled to 0 to 100 with min-max over the ranked communes (a constant input scores 0). Score = weighted sum, default weights 0.4, 0.3, 0.3, which are the team's choice and must sum to 1. It is a screening score, not a revenue forecast.
+- **Business groups.** The two sources name the same kind of place in several ways (`tạp hóa`, `tạp hoá`, `convenience`). `TARGET_GROUPS` in `backend/app/taxonomy.py` joins them into 12 groups. General words such as `cửa hàng` belong to no group, unless the name is that of a known chain.
+- **Not enough data.** A commune with fewer than 100 points of interest (the median is 435) is not ranked: a low count there says more about the sources than about the market. The threshold is the team's choice. 8 of 95 communes are set aside: Bù Gia Mập, Đak Lua, Phú Trung, Thanh Sơn, Lộc Thạnh, Xuân Quế, Hưng Phước and Phú Lý.
+- **Customer group.** The first input can follow another group: companies per km² for workers, education points per km² for students, transport points per km² for travellers. These are counts of places, not of people. Companies in the data are mostly inside industrial parks, so the worker input favours park communes.
+- **Median comparison.** The commune panel shows each figure beside the median of the 95 communes.
+- **Rank stability.** The ranking is repeated under seven weightings: the chosen one, and each weight times 0.8 or 1.2, rescaled to sum to 1. It measures sensitivity to the weights only, not to errors in the data.
+
+### 10.1 Check against real chains
+
+`GET /spatial/market-gap/validation` asks how many stores of a chain lie in the 20 communes with the highest score. Stores closer than 100 m to each other count once, because both sources can hold the same store. The chain is left out of its own competition input. The weights are the defaults and were not tuned to the result.
+
+| Chain | Stores | Model | Model without competition | Population density | Total population | Random |
+|---|---|---|---|---|---|---|
+| Bách Hóa Xanh | 185 | 38.4% | 47.0% | 43.2% | 48.7% | 21.1% |
+| Điện Máy Xanh | 85 | 37.7% | 48.2% | 50.6% | 58.8% | 21.1% |
+| Thế Giới Di Động | 64 | 50.0% | 65.6% | 64.1% | 67.2% | 21.1% |
+| Pharmacy chains | 14 | 57.1% | 92.9% | 78.6% | 92.9% | 21.1% |
+
+The model beats chance and loses to both population baselines for all four. It shows where a kind of place may be missing; it does not predict where a chain will open. Limits: the sources cover populated communes better, which favours the baselines; existing stores are where competition is already high, which the score counts against a commune; 14 pharmacies are a small sample. The column without competition keeps the other two weights and drops the penalty: it rises for all four, so most of the loss comes from that penalty. The score keeps it, because its purpose is to find places with little supply.
+
+### 10.2 Travel time
+
+- Speeds are assumptions of the team: walking 4.5 km/h; motorbike 40, 35, 30, 20 and 10 km/h for national, provincial, inter-commune, local and alley roads. Traffic, lights and turns are not counted.
+- Motorways are closed to both modes. One-way streets bind motorbikes only. OpenStreetMap access tags are respected. Roads that cross without a shared node (a bridge) are not joined.
+- The site is attached to the nearest usable road within 300 m; the way to it counts at walking speed. The zone is the reached road plus 100 m on each side.
+- Roads outside the province are not in the data, so zones near the border are too small. The road graph has two large parts that do not connect inside the province (63% and 36% of the nodes); a zone never crosses from one to the other.
+- Distance check against 33 WeMap routes stored in `road_calibration` and its cache: median absolute deviation 8.1%, median signed deviation +6.3%, 28 of 33 within 20%. The largest gaps are Chơn Thành (+51%), Tân Khai (-46%) and Long Thành (+40%). Eight other pairs could not be compared (no road within 300 m, or no path). The WeMap profile is for cars and may use motorways, so part of the gap is expected.
+
+Directions use the same graph, speeds and rules. Edge shapes are simplified to 0.00001 degrees; lengths are measured before that. The former Đồng Nai and Bình Phước networks do not connect inside the province, so a route between them (for example Biên Hòa to Đồng Xoài) is reported as not found.
+
+### 10.3 250 m grid (pilot: Trấn Biên)
+
+WorldPop R2025A pixels (about 100 m) are split into 5 by 5 points, summed into 250 m cells (EPSG:32648) and scaled so that the cells add up to the population of letter 2896/BNV-CQĐP. The distribution inside the ward is modelled, not surveyed. The score uses the residents of the cell, the distance to the nearest inter-commune or larger road, and the points of the chosen group within 500 m of the cell centre. It uses residents and not density, because a sliver of a cell at the ward border can have a high density with few people. Cells with fewer than 10 residents are not ranked.
+
+### 10.4 Places suggested inside a commune
+
+Candidates are points every 150 m along the roads of the commune, without alleys and motorways. Three inputs within 400 m, with the default weights 0.4, 0.3 and 0.3 (the team's choice): places that draw people (education, health, transport, finance and public service points, plus companies with their own location), distance to the nearest inter-commune or larger road, and existing points of the chosen group (inverted). Companies placed at the centre of their park are left out, because many share one point. A candidate with fewer than 10 points of interest within 400 m is not compared, and a commune with fewer than 100 is not scored. The five best places are at least 400 m apart. No rent, land or planning data is used: the list says where to look first, not where to open.
 
 ## 11. Data quality formulas (Task 19)
 

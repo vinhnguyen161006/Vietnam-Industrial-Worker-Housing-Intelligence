@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.etl.industry import classify_osm_company
 from app.etl.osm_parks import fold, is_park_name
-from app.taxonomy import POI_GROUP_CODES
+from app.taxonomy import POI_GROUP_CODES, ROUTING_MARGIN_DEGREES
 from app.models import Poi, Road
 from app.etl.paths import BOUNDARY_OUTPUT_PATH, OSM_LAYERS_PATH, OSM_PBF_PATH
 
 INSERT_CHUNK = 5000
+NETWORK_LAYER = "road_network"
 ROADS_SOURCE = {
     "source_name": "OpenStreetMap Vietnam extract (Geofabrik), street network",
     "publisher": "OpenStreetMap contributors via Geofabrik",
@@ -66,6 +67,9 @@ HIGHWAY_CLASSES = {
     "footway": "alley",
     "pedestrian": "alley",
 }
+CONNECTING_ROADS = ("motorway", "trunk", "primary", "secondary", "tertiary")
+MOTORWAY = {"motorway"}
+WALK_ONLY = {"footway", "pedestrian"}
 REF_CLASSES = (("QL", "national"), ("CT", "national"), ("AH", "national"), ("ĐT", "provincial"), ("DT", "provincial"), ("TL", "provincial"))
 
 
@@ -85,6 +89,21 @@ def road_class(highway: str, ref: str | None = None) -> str | None:
             if first.startswith(prefix):
                 return level
     return base
+
+
+def travel_rules(highway: str, tags: dict[str, str]) -> tuple[int, bool, bool]:
+    base = highway.removesuffix("_link")
+    oneway = tags.get("oneway")
+    if oneway in ("-1", "reverse"):
+        direction = -1
+    elif oneway in ("yes", "true", "1") or (oneway is None and (base == "motorway" or tags.get("junction") == "roundabout")):
+        direction = 1
+    else:
+        direction = 0
+    closed = tags.get("access") == "no"
+    motorbike = not closed and base not in WALK_ONLY | MOTORWAY and tags.get("motorcycle", tags.get("motor_vehicle")) != "no"
+    walk = not closed and base not in MOTORWAY and tags.get("foot") != "no"
+    return direction, motorbike, walk
 
 
 def poi_category(tags: dict[str, str]) -> tuple[str, str] | None:
@@ -141,18 +160,22 @@ def clip_lines(frame: gpd.GeoDataFrame, area: BaseGeometry) -> gpd.GeoDataFrame:
     return clipped.reset_index(drop=True)
 
 
-def extract_roads(pbf: Path, area: BaseGeometry) -> gpd.GeoDataFrame:
-    lines = pyogrio.read_dataframe(
-        pbf,
-        layer="lines",
-        where="highway IS NOT NULL",
-        mask=area,
-        columns=["osm_id", "name", "highway", "other_tags"],
-    )
+def read_roads(pbf: Path, where: str, **region) -> gpd.GeoDataFrame:
+    lines = pyogrio.read_dataframe(pbf, layer="lines", where=where, columns=["osm_id", "name", "highway", "other_tags"], **region)
     lines["ref"] = lines["other_tags"].map(lambda value: parse_other_tags(value).get("ref")).astype(object)
     lines["road_class"] = [road_class(highway, ref) for highway, ref in zip(lines["highway"], lines["ref"])]
-    lines = lines[lines["road_class"].notna()].drop(columns="other_tags")
-    return clip_lines(lines, area)
+    rules = [travel_rules(highway, parse_other_tags(tags)) for highway, tags in zip(lines["highway"], lines["other_tags"])]
+    lines[["oneway", "motorbike", "walk"]] = pd.DataFrame(rules, index=lines.index)
+    return lines[lines["road_class"].notna()].drop(columns="other_tags")
+
+
+def extract_road_network(pbf: Path, area: BaseGeometry) -> gpd.GeoDataFrame:
+    inside = read_roads(pbf, "highway IS NOT NULL", mask=area)
+    west, south, east, north = area.bounds
+    region = (west - ROUTING_MARGIN_DEGREES, south - ROUTING_MARGIN_DEGREES, east + ROUTING_MARGIN_DEGREES, north + ROUTING_MARGIN_DEGREES)
+    kinds = ", ".join(f"'{kind}{suffix}'" for kind in CONNECTING_ROADS for suffix in ("", "_link"))
+    around = read_roads(pbf, f"highway IN ({kinds})", bbox=region)
+    return pd.concat([inside, around[~around["osm_id"].isin(inside["osm_id"])]], ignore_index=True)
 
 
 def merged_tags(row, columns: list[str]) -> dict[str, str]:
@@ -243,12 +266,15 @@ def extract_osm_companies(pbf: Path, area: BaseGeometry) -> gpd.GeoDataFrame:
 
 def run() -> None:
     area = province_polygon(get_settings().focus_province)
-    roads = extract_roads(OSM_PBF_PATH, area)
+    network = extract_road_network(OSM_PBF_PATH, area)
+    roads = clip_lines(network[network.geometry.intersects(area)], area)
     OSM_LAYERS_PATH.parent.mkdir(parents=True, exist_ok=True)
     if OSM_LAYERS_PATH.exists():
         OSM_LAYERS_PATH.unlink()
     pyogrio.write_dataframe(roads, OSM_LAYERS_PATH, layer="roads", driver="GPKG")
     print(f"wrote {len(roads)} roads to {OSM_LAYERS_PATH}: {roads['road_class'].value_counts().to_dict()}")
+    pyogrio.write_dataframe(network, OSM_LAYERS_PATH, layer=NETWORK_LAYER, driver="GPKG", append=True)
+    print(f"wrote {len(network)} roads of the routing network, main roads outside the province included")
     pois = extract_pois(OSM_PBF_PATH, area)
     pyogrio.write_dataframe(pois, OSM_LAYERS_PATH, layer="pois", driver="GPKG", append=True)
     print(f"wrote {len(pois)} points of interest: {pois['category'].value_counts().to_dict()}")

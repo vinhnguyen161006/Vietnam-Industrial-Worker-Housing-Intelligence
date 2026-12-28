@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import { useMapInstance } from './MapContext'
-import { setCursor } from './mapLayerUtils'
+import { setContainerAttribute } from './mapLayerUtils'
 
 interface MapClickPickerProps {
   enabled: boolean
@@ -22,10 +22,10 @@ export default function MapClickPicker({ enabled, onPick }: MapClickPickerProps)
       pickRef.current({ lat: event.lngLat.lat, lng: event.lngLat.lng })
     }
     map.on('click', handle)
-    setCursor(map, 'crosshair')
+    setContainerAttribute(map, 'data-picking', 'true')
     return () => {
       map.off('click', handle)
-      setCursor(map, '')
+      setContainerAttribute(map, 'data-picking', 'false')
     }
   }, [map, enabled])
 

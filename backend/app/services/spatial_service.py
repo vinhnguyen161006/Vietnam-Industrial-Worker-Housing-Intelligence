@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.schemas.analytics import CommuneStats
 from app.schemas.common import LatLng
 from app.schemas.platform import (
     BufferCommune,
@@ -14,12 +15,17 @@ from app.schemas.platform import (
     DensityRequest,
     DensityResponse,
     DensityRow,
+    GapWeights,
+    InsufficientCommune,
+    IsochroneRequest,
     MarketGapRequest,
     MarketGapResponse,
     MarketGapRow,
+    TargetGroupItem,
 )
-from app.services.market_gap import gap_scores
+from app.services.market_gap import MIN_POIS, gap_scores, is_insufficient, rank_stability
 from app.services.stats_service import commune_stats
+from app.taxonomy import CHAINS, TARGET_GROUPS
 
 CENTER_SQL = {
     "poi_id": "SELECT ST_Y(geometry) AS lat, ST_X(geometry) AS lng FROM pois WHERE id = :value",
@@ -29,6 +35,13 @@ CENTER_SQL = {
 BUFFER_POLYGON_SQL = text(
     "SELECT ST_AsGeoJSON(ST_Buffer(ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)::geometry, 6) AS polygon, "
     "ST_Contains((SELECT geometry FROM provinces WHERE province_code = :province), ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)) AS inside"
+)
+CENTER_COMMUNE_SQL = text(
+    "SELECT commune_code FROM communes WHERE province_code = :province AND ST_Intersects(geometry, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)) ORDER BY commune_code LIMIT 1"
+)
+NEAR_ROAD_SQL = text(
+    "SELECT name FROM roads WHERE name IS NOT NULL AND ST_DWithin(geometry, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), 0.003) "
+    "ORDER BY geometry <-> ST_SetSRID(ST_MakePoint(:lng, :lat), 4326) LIMIT 1"
 )
 BUFFER_POIS_SQL = text(
     "SELECT id, name, category AS grp, ST_Y(geometry) AS lat, ST_X(geometry) AS lng, "
@@ -47,11 +60,13 @@ BUFFER_COMMUNES_SQL = text(
     "FROM communes c, buffer WHERE c.province_code = :province AND ST_Intersects(c.geometry, buffer.geom) ORDER BY share DESC"
 )
 POI_LIST_LIMIT = 1000
-SUBTYPE_COUNTS_SQL = text(
-    "SELECT commune_code, count(*) AS total FROM pois WHERE commune_code IS NOT NULL AND subtype = ANY(:subtypes) GROUP BY commune_code"
+TARGET_CONDITION = "(subtype = ANY(:subtypes) OR lower(name) ~ ANY(CAST(:patterns AS text[])))"
+TARGET_COUNTS_SQL = text(
+    f"SELECT commune_code, count(*) AS total FROM pois WHERE commune_code IS NOT NULL AND {TARGET_CONDITION} "
+    "AND (CAST(:exclude AS text) IS NULL OR name IS NULL OR lower(name) !~ CAST(:exclude AS text)) GROUP BY commune_code"
 )
 MARKET_GAP_METHOD = (
-    "Each input is min-max scaled to 0-100 across the communes. Population is the density per km2, accessibility is the km of national, "
+    "Each input is min-max scaled to 0-100 across the communes with enough data (a population and at least 100 points of interest). The customer input is the population density per km2, or the companies, education points or transport points per km2 for workers, students and travellers. Accessibility is the km of national, "
     "provincial and inter-commune road per km2, competition is the number of existing target points of interest per 10,000 people and is inverted. "
     "The score is the weighted sum. A screening score, not a revenue forecast."
 )
@@ -66,7 +81,7 @@ class OutsideProvince(ValueError):
     pass
 
 
-def resolve_center(db: Session, request: BufferRequest) -> tuple[float, float]:
+def resolve_center(db: Session, request: BufferRequest | IsochroneRequest) -> tuple[float, float]:
     center = request.center
     if center.point is not None:
         return center.point.lat, center.point.lng
@@ -110,6 +125,8 @@ def buffer_analysis(db: Session, request: BufferRequest) -> BufferResponse:
 
     return BufferResponse(
         center=LatLng(lat=lat, lng=lng),
+        center_commune=db.execute(CENTER_COMMUNE_SQL, params).scalar(),
+        near_road=db.execute(NEAR_ROAD_SQL, params).scalar(),
         radius_km=request.radius_km,
         polygon=json.loads(polygon_row.polygon),
         poi_total=len(pois),
@@ -158,38 +175,89 @@ def density_analysis(db: Session, request: DensityRequest) -> DensityResponse:
     )
 
 
+def target_params(groups: list[str], exclude: str | None = None) -> dict:
+    return {
+        "subtypes": [subtype for code, _, subtypes in TARGET_GROUPS if code in groups for subtype in subtypes],
+        "patterns": [pattern for _, _, pattern, group in CHAINS if group in groups],
+        "exclude": exclude,
+    }
+
+
+def target_counts(db: Session, groups: list[str], exclude: str | None = None) -> dict[str, int]:
+    return {row.commune_code: row.total for row in db.execute(TARGET_COUNTS_SQL, target_params(groups, exclude))}
+
+
+def list_target_groups(db: Session) -> list[TargetGroupItem]:
+    return [TargetGroupItem(code=code, label=label, count=sum(target_counts(db, [code]).values())) for code, label, _ in TARGET_GROUPS]
+
+
+def main_road_density(item: CommuneStats) -> float:
+    road_km = sum(item.road_km.get(name, 0.0) for name in ("national", "provincial", "inter_commune"))
+    return road_km / item.area_km2 if item.area_km2 > 0 else 0.0
+
+
+def customer_value(item: CommuneStats, customer: str) -> float | None:
+    if customer == "resident":
+        return item.density
+    counts = {"worker": item.company_total, "student": item.poi_counts.get("education", 0), "traveller": item.poi_counts.get("transportation", 0)}
+    return round(counts[customer] / item.area_km2, 3) if item.area_km2 > 0 else 0.0
+
+
+def rank_communes(items: list[CommuneStats], existing: dict[str, int], weights: GapWeights, customer: str = "resident") -> list[MarketGapRow]:
+    ranked = [item for item in items if not is_insufficient(item.population, item.poi_total)]
+    codes = [item.commune_code for item in ranked]
+    accessibility = [main_road_density(item) for item in ranked]
+    customers = [customer_value(item, customer) for item in ranked]
+    per_10k = [existing.get(item.commune_code, 0) / item.population * 10000 if item.population else None for item in ranked]
+    triple = (weights.population, weights.accessibility, weights.competition)
+    scored = gap_scores(customers, accessibility, per_10k, triple)
+    stability = rank_stability([(p, a, c) for _, p, a, c in scored], triple, codes)
+    order = sorted(range(len(ranked)), key=lambda index: (-scored[index][0], codes[index]))
+    rows = []
+    for rank, index in enumerate(order, 1):
+        item, (score, population, access, competition), steady = ranked[index], scored[index], stability[index]
+        ratio = per_10k[index]
+        rows.append(
+            MarketGapRow(
+                rank=rank,
+                commune_code=item.commune_code,
+                commune_name=item.commune_name,
+                score=score,
+                population_density=item.density,
+                customer_value=customers[index],
+                road_km_per_km2=round(accessibility[index], 3),
+                existing_per_10k=round(ratio, 3) if ratio is not None else None,
+                existing=existing.get(item.commune_code, 0),
+                population_score=population,
+                accessibility_score=access,
+                competition_score=competition,
+                top5_count=steady.top_count,
+                scenarios=steady.scenarios,
+                best_rank=steady.best_rank,
+                worst_rank=steady.worst_rank,
+            )
+        )
+    return rows
+
+
 def market_gap(db: Session, request: MarketGapRequest) -> MarketGapResponse:
     items = commune_stats(db)
-    existing = {row.commune_code: row.total for row in db.execute(SUBTYPE_COUNTS_SQL, {"subtypes": request.target_subtypes})}
-    accessibility = []
-    per_10k: list[float | None] = []
-    for item in items:
-        road_km = sum(item.road_km.get(name, 0.0) for name in ("national", "provincial", "inter_commune"))
-        accessibility.append(road_km / item.area_km2 if item.area_km2 > 0 else 0.0)
-        per_10k.append(existing.get(item.commune_code, 0) / item.population * 10000 if item.population else None)
-    weights = request.weights
-    scored = gap_scores([item.density for item in items], accessibility, per_10k, (weights.population, weights.accessibility, weights.competition))
-    rows = sorted(
-        (
-            (score, item, access, ratio, parts)
-            for (score, *parts), item, access, ratio in zip(scored, items, accessibility, per_10k, strict=True)
-        ),
-        key=lambda entry: (-entry[0], entry[1].commune_code),
-    )
-    result = [
-        MarketGapRow(
-            rank=position + 1,
+    insufficient = [
+        InsufficientCommune(
             commune_code=item.commune_code,
             commune_name=item.commune_name,
-            score=score,
-            population_density=item.density,
-            road_km_per_km2=round(access, 3),
-            existing_per_10k=round(ratio, 3) if ratio is not None else None,
-            existing=existing.get(item.commune_code, 0),
-            population_score=parts[0],
-            accessibility_score=parts[1],
-            competition_score=parts[2],
+            poi_total=item.poi_total,
+            reason="no_population" if item.population is None else "few_pois",
         )
-        for position, (score, item, access, ratio, parts) in enumerate(rows)
+        for item in items
+        if is_insufficient(item.population, item.poi_total)
     ]
-    return MarketGapResponse(target_subtypes=request.target_subtypes, weights=weights, rows=result, method=MARKET_GAP_METHOD)
+    return MarketGapResponse(
+        target_groups=request.target_groups,
+        customer=request.customer,
+        weights=request.weights,
+        rows=rank_communes(items, target_counts(db, request.target_groups), request.weights, request.customer),
+        insufficient=insufficient,
+        min_pois=MIN_POIS,
+        method=MARKET_GAP_METHOD,
+    )

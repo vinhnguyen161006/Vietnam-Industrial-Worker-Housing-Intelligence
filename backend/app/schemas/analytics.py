@@ -39,6 +39,10 @@ class CommuneStats(BaseModel):
     parks: int
 
 
+class CommuneProfile(CommuneStats):
+    medians: dict[str, float]
+
+
 class RankedCommune(BaseModel):
     commune_code: str
     commune_name: str

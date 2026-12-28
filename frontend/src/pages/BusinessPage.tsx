@@ -66,9 +66,6 @@ export default function BusinessPage() {
   return (
     <div>
       <PageHeader title="Doanh nghiệp" />
-      <p role="note" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-        Dữ liệu chủ yếu gồm doanh nghiệp trong khu công nghiệp, chưa phải toàn bộ doanh nghiệp của Đồng Nai. Xã, phường không có số liệu không có nghĩa là không có doanh nghiệp.
-      </p>
       <FilterBar onReset={filters.reset}>
         <FilterSelect label="Ngành" value={filters.get('industry')} options={INDUSTRIES.map((value) => ({ value, label: INDUSTRY_LABELS[value] }))} onChange={(value) => filters.set('industry', value)} />
         <FilterSelect label="Xã, phường" value={filters.get('commune')} options={communes.options} onChange={(value) => filters.set('commune', value)} />

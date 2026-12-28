@@ -43,7 +43,10 @@ The system covers one province, Đồng Nai (`province_code` 75, 95 communes and
 | GET | `/analytics/overview` | Dashboard figures |
 | GET | `/analytics/population`, `/analytics/poi`, `/analytics/business` | Analysis pages |
 | POST | `/analytics/compare` | Compare 2 to 5 communes |
-| POST | `/spatial/buffer`, `/spatial/density`, `/spatial/market-gap` | Spatial analysis |
+| POST | `/spatial/buffer`, `/spatial/density`, `/spatial/market-gap`, `/spatial/isochrone`, `/spatial/route` | Spatial analysis |
+| GET | `/spatial/target-groups`, `/spatial/market-gap/validation` | Business groups of the gap score, check against real chains |
+| GET | `/communes/{commune_code}/grid` | 250 m grid (pilot commune) |
+| GET | `/communes/{commune_code}/suggestions` | Up to five places to visit first inside one commune |
 | GET | `/datasets`, `/datasets/{id}/quality`, `/datasets/{id}/history` | Catalog, quality, import history |
 | GET | `/quality` | Import data quality checks |
 | GET | `/data-sources` | Every registered data source with provenance |
@@ -76,7 +79,7 @@ One item per dataset (`boundaries`, `roads`, `pois`, `population`, `companies`, 
 
 `GET /communes` lists the 95 communes and wards (`q`, `sort` = `code`, `name`, `density`, `page`, `page_size` up to 500). `GET /communes/{commune_code}` returns one with its sources. Population is a WorldPop estimate.
 
-`GET /communes/{commune_code}/statistics` returns the figures the map panel and the comparison use: `population`, `population_year`, `area_km2`, `density`, `poi_counts` (by group), `poi_total`, `company_counts` (by industry), `company_total`, `companies_per_km2`, `companies_per_1000_people` (null without population), `road_km` (by class), `road_km_total` and `parks`. An unknown commune returns 404.
+`GET /communes/{commune_code}/statistics` returns the figures the map panel and the comparison use: `population`, `population_year`, `area_km2`, `density`, `poi_counts` (by group), `poi_total`, `company_counts` (by industry), `company_total`, `companies_per_km2`, `companies_per_1000_people` (null without population), `road_km` (by class), `road_km_total`, `parks` and `medians` (the median of the 95 communes for `population`, `density`, `pois_per_km2`, `companies_per_km2` and `road_km_per_km2`). An unknown commune returns 404.
 
 ```bash
 curl -s http://localhost:8010/api/v1/communes/26020/statistics
@@ -143,7 +146,7 @@ curl -s -X POST http://localhost:8010/api/v1/analytics/compare \
 
 ### POST /spatial/buffer
 
-Body: `center` (exactly one of `point` `{lat,lng}`, `poi_id`, `company_id`, `park_code`) and `radius_km` (1, 3, 5 or 10). The centre must lie inside Đồng Nai (422 otherwise). Distances are straight-line (PostGIS geography). The response has the buffer `polygon`, the points of interest and companies inside it (counts by group and the nearest 1,000 of each), the intersecting communes with `area_share`, and `estimated_population`. `population_method` is `area_weighted`: each commune's population times the share of its area inside the buffer, which assumes people are spread evenly. The figure is an estimate and the interface shows it with "≈".
+Body: `center` (exactly one of `point` `{lat,lng}`, `poi_id`, `company_id`, `park_code`) and `radius_km` (1, 3, 5 or 10). The centre must lie inside Đồng Nai (422 otherwise). Distances are straight-line (PostGIS geography). The response has the buffer `polygon`, the points of interest and companies inside it (counts by group and the nearest 1,000 of each), the intersecting communes with `area_share`, `center_commune` (the commune that contains the centre, or null), `near_road` (the nearest named road, or null), and `estimated_population`. `population_method` is `area_weighted`: each commune's population times the share of its area inside the buffer, which assumes people are spread evenly. The figure is an estimate and the interface shows it with "≈".
 
 ```bash
 curl -s -X POST http://localhost:8010/api/v1/spatial/buffer \
@@ -156,7 +159,47 @@ Body `{"metric": "population" | "poi" | "business", "group"?, "industry"?}`. Ret
 
 ### POST /spatial/market-gap
 
-Body `{"target_subtypes": ["cafe"], "weights": {"population": 0.4, "accessibility": 0.3, "competition": 0.3}}`. The weights default to those values and must sum to 1, otherwise 422. Each commune gets three inputs: population density, kilometres of national, provincial and inter-commune road per km², and existing target points per 10,000 people (inverted). Each input is min-max scaled to 0 to 100 across the communes (a constant input scales to 0, a missing competition value scores 0). The score is the weighted sum. The response lists `rows` ranked, the inputs, and a `method` text. A screening score, not a revenue forecast.
+Body `{"target_groups": ["cafe"], "weights": {"population": 0.4, "accessibility": 0.3, "competition": 0.3}}`. The groups come from `GET /spatial/target-groups`; an unknown code returns 422. The weights default to those values and must sum to 1, otherwise 422. Each commune gets three inputs: population density, kilometres of national, provincial and inter-commune road per km², and existing target points per 10,000 people (inverted). Each input is min-max scaled to 0 to 100 across the ranked communes. The score is the weighted sum. A screening score, not a revenue forecast.
+
+Optional `customer` (`resident`, `worker`, `student`, `traveller`; default `resident`) replaces population density with companies, education points or transport points per km². Each row carries the input in `customer_value`; `population_score` is always the score of the chosen input.
+
+Communes without a population figure or with fewer than 100 points of interest are not ranked and do not affect the scaling. They are listed in `insufficient` with `poi_total` and `reason` (`no_population` or `few_pois`).
+
+Each row also has `top5_count`, `scenarios`, `best_rank` and `worst_rank`: the score is ranked again under seven weightings (the chosen one, and each weight times 0.8 or 1.2, rescaled to sum to 1).
+
+### GET /spatial/target-groups
+
+The 12 business groups with `code`, `label` and `count`. A group joins every spelling of one kind of place in the two sources (for example `tạp hóa`, `tạp hoá`, `convenience`, `supermarket`).
+
+### GET /spatial/market-gap/validation
+
+Compares the score with the location of real chain stores. For each chain: `stores`, the number of communes with a store, and the share of stores inside the top 10 and top 20 communes ranked by the model, by population density, by total population, by the model without the competition input (`no_competition`), and expected at random. The stores of the chain itself are left out of the competition input. Method and results are in `docs/data_sources.md`, section 10.
+
+### POST /spatial/isochrone
+
+Body: `center` (as for the buffer) and `mode` (`walk` or `motorbike`). Returns three bands (5, 10 and 15 minutes), each with `polygon`, area, `estimated_population` (area-weighted) and the counts of points of interest and companies. Returns 422 when the centre is outside Đồng Nai or has no usable road within 300 m. Speeds are assumptions, see `docs/data_sources.md`, section 10.
+
+```bash
+curl -s -X POST http://localhost:8010/api/v1/spatial/isochrone \
+  -H "Content-Type: application/json" -d '{"center":{"point":{"lat":10.95,"lng":106.85}},"mode":"motorbike"}'
+```
+
+### POST /spatial/route
+
+Body: `start` and `end` (each `lat`, `lng`) and `mode` (`walk` or `motorbike`). Returns the fastest way on the OpenStreetMap roads of the province: `distance_m`, `straight_m`, `access_m` (the way from both places to their nearest road, at walking speed), `minutes`, `line` (GeoJSON LineString) and `steps` (`name` or null, `road_class`, `distance_m`). Returns 422 when a place is outside Đồng Nai, has no usable road within 300 m, or when no road joins the two places inside the province.
+
+```bash
+curl -s -X POST http://localhost:8010/api/v1/spatial/route \
+  -H "Content-Type: application/json" -d '{"start":{"lat":10.95,"lng":106.85},"end":{"lat":10.93,"lng":107.24},"mode":"motorbike"}'
+```
+
+### GET /communes/{commune_code}/suggestions
+
+Query `group` (a target group code). Returns up to five `sites` at least 400 m apart, each with `rank`, `point`, `road_name`, `road_class`, `score`, the three input scores, `attractors`, `companies`, `existing`, `poi_total` and `road_m`, plus `candidates` (places compared) and `insufficient` (true when the commune has fewer than 100 points of interest; `sites` is then empty). Scores compare places inside one commune only. An unknown commune returns 404, an unknown group 422. The method is in `docs/data_sources.md`, section 10.
+
+### GET /communes/{commune_code}/grid
+
+Query `group` (a target group code). Returns the 250 m cells of a pilot commune (only Trấn Biên, `26041`; other communes return 404): `polygon`, `centre`, estimated `population`, `poi_total`, `existing_500m` (points of the group within 500 m of the cell centre), `road_m` (distance to the nearest inter-commune or larger road), `school_m` (distance to the nearest education point), `score` and `rank`. Cells with fewer than 10 residents have no score.
 
 ## Datasets
 

@@ -373,7 +373,6 @@ export default function ScoringPage() {
       {view === 'ranking' && rankingView}
       {view === 'breakdown' && items.length > 0 && breakdownView}
       {view === 'scenario' && scenarioView}
-      <p className="text-xs text-ink-500">Điểm sàng lọc sơ bộ, không phải thẩm định đầu tư.</p>
     </div>
   )
 }

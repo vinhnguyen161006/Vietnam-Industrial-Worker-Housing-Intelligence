@@ -22,6 +22,7 @@ interface CommuneValueMapProps {
   colors?: Record<string, string>
   onSelect?: (code: string) => void
   compact?: boolean
+  printable?: boolean
   height?: string
   children?: ReactNode
   showLegend?: boolean
@@ -41,6 +42,7 @@ export default function CommuneValueMap({
   colors,
   onSelect,
   compact = false,
+  printable = false,
   height = 'h-96',
   children,
   showLegend = true,
@@ -102,6 +104,7 @@ export default function CommuneValueMap({
       <Suspense fallback={<StatusPanel compact>Đang tải bản đồ...</StatusPanel>}>
         <CommuneMap
           compact={compact}
+          printable={printable}
           data={communes.data}
           selectedCode={selected}
           onSelect={onSelect ?? (() => undefined)}

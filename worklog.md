@@ -572,3 +572,29 @@ Open
 - [x] The Companies page has a note on its scope.
 - [ ] 75 list rows still have no reliable location. Full coverage needs a business register extract from the province.
 - [x] Production updated and deployed (2026-12-28). The production database is the one behind `NEWDB_DATABASE_URL` of the `viwhi-api` project; the one in `backend/.env.local` is no longer reachable. The previous rows are in `data/backup/companies_production_2026-12-28.json` (not in git).
+
+## Task 28: site decision tools (2026-12-29)
+
+Branch `feature/site-decision-tools`. Ideas came from another group's report; no code, text or data was taken from it.
+
+- [x] Market gap: 12 business groups instead of raw subtypes, communes with too little data listed apart, rank stability over seven weightings, a "Vì sao?" explanation.
+- [x] Check against real chains, shown on the page (user decision). The model loses to the population baselines for all four chains. The weights were not tuned.
+- [x] Site comparison, field checklist (kept in the browser), travel time zones, 250 m grid for Trấn Biên (user decision), printable report at `/report`.
+- [x] New tables `road_edges` and `grid_cells` (migrations `0020`, `0021`), new steps `roadgraph` and `grid`. `osmlayers` must run again before `roadgraph` on an older `dong_nai_osm.gpkg`.
+- [x] The grid score first used density, which put a sliver with 71 residents in second place. It now uses the residents of the cell.
+- [x] A site in the middle of a long road without junctions got a zone of only 100 m, because no node was reached in time. The nearest road is now split at the site.
+- [x] Tests: backend 379 passed. Playwright desktop and mobile: 112 passed, 1 skipped, 12 failed while three processes shared one API; 11 of the 12 passed when run again alone, and `map.spec.ts` CSV export failed once more, then passed 6 of 6 (it loads 57,726 points against a 5 s limit).
+- [x] Second round, same branch: directions between two sites, place suggestions inside a commune, customer group in the market gap, commune against the province median, plans saved in the browser, distance measuring, blank map when WeMap is down, sites found by name with the nearest road, grid filters, validation without the competition input.
+- [x] `road_edges` now stores the road shape (339,611 rows, 66 MB). `roadgraph` was run again.
+- [x] Swapping A and B wrote the URL twice in one tick and lost one side; it is now one write.
+- [x] Checks of the second round: backend 400 passed. Playwright desktop and mobile with two workers: 131 passed, 1 skipped, 8 failed on 5 s time limits under load; all 8 passed when run again alone. Real basemap and printed PDF checked by eye.
+- [x] Map page: toolbar with directions, surroundings of a point (radius or travel time) and measuring; suggestions from the commune panel; communes coloured by the market gap; "Chỉ đường đến đây" and "Xem quanh đây" on point, company and road details. The spatial analysis page keeps all ten tools.
+- Not taken: accounts, payment and server-side projects (sign-in was removed), a confidence score and a 60 point threshold (arbitrary), cross-source confirmation (WeMap and OpenStreetMap points are not independent), surveys and drink prices (no sourced data), a national map (out of scope), Overture Maps data.
+
+Open
+- [ ] Production has neither the migrations nor the two tables. The API must be deployed before the frontend, because `target_subtypes` became `target_groups`.
+- [ ] The WeMap routing API answered 401 with the token in `backend/.env`. `roadcal` cannot run until the token is checked.
+- [ ] `road_edges` needs about 66 MB on production; the free space there was not checked.
+- [ ] No route is found between the former Đồng Nai and Bình Phước networks, because they do not connect inside the province.
+- [ ] Travel speeds are assumptions and were not measured on the road.
+- [ ] A motorbike zone in the centre of Biên Hòa takes 2.7 to 4.2 s on the development machine, depending on its load (target 3 s). Not measured on Vercel.

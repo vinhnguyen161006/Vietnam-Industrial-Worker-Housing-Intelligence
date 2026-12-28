@@ -35,8 +35,8 @@ interface ViewSwitcherProps<T extends string> {
 
 export default function ViewSwitcher<T extends string>({ views, value, onChange, label = 'Góc nhìn' }: ViewSwitcherProps<T>) {
   return (
-    <div className="mb-5 overflow-x-auto">
-      <div role="tablist" aria-label={label} className="inline-flex gap-1 rounded-lg bg-ink-100/70 p-1">
+    <div className="mb-5">
+      <div role="tablist" aria-label={label} className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-ink-100/70 p-1">
         {views.map((item) => (
           <button
             key={item.key}

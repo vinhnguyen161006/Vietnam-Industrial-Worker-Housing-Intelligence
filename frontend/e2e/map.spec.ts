@@ -11,11 +11,13 @@ test('the map canvas becomes ready and shows all communes', async ({ page, reque
   await expect(page.getByTestId('map')).toHaveAttribute('data-communes-features', String(overview.kpis.communes))
 })
 
-test('an invalid basemap token shows a Vietnamese error panel', async ({ page, watch }) => {
+test('an invalid basemap token falls back to a blank background with a notice', async ({ page, watch }) => {
   watch.allowed.push(/apis\.wemap\.asia/)
   await page.route('**/apis.wemap.asia/**', (route) => fulfillJson(route, {}, 401))
   await page.goto('/map')
-  await expect(page.getByText('Không tải được bản đồ nền')).toBeVisible()
+  await expect(page.getByText(/Không tải được nền WeMap/)).toBeVisible()
+  await waitForMap(page)
+  await expect(page.getByTestId('map')).toHaveAttribute('data-communes-features', /^[1-9]/)
 })
 
 test('no point of interest or company shows until a filter is chosen', async ({ page, watch }) => {
@@ -85,7 +87,7 @@ test('the search finds each kind of feature and opens its details', async ({ pag
   await search.fill(poi.name)
   await page.getByRole('option', { name: new RegExp(poi.name.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click()
   await expect(page).toHaveURL(/poi=\d+/)
-  await expect(details.getByText('Nguồn', { exact: true })).toBeVisible()
+  await expect(details.getByText('Tọa độ', { exact: true })).toBeVisible()
 
   const company = (await getJson<SearchResponse>(request, '/search?q=công ty&types=company')).items[0]
   await search.fill(company.name)

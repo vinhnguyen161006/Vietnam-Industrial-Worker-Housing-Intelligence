@@ -25,7 +25,7 @@ async function score(request: APIRequestContext, body: object): Promise<Scored[]
 }
 
 const DEFAULT = { top_n: 20, scenario: { r: 0.6, T: 30, k: null, persons_per_unit: 2.5 } }
-const VISUALS = ['Chỗ ở hiện có của công nhân', 'Điểm nổi bật', 'Dự án nhà ở xã hội', 'Giá thuê tham chiếu', 'Giả định của mô hình']
+const VISUALS = ['Chỗ ở hiện có của công nhân', 'Điểm nổi bật', 'Dự án nhà ở xã hội', 'Giá thuê tham chiếu']
 const KPIS = ['Lao động khu công nghiệp', 'Cần chỗ thuê', 'Đã có nhà ở xã hội', 'Chưa có nhà ở xã hội', 'Đang ở trọ tư nhân', 'Chưa có nơi ở', 'Dự án nhà ở xã hội']
 
 test('the housing page shows every card and chart with API figures', async ({ page, request, watch }) => {

@@ -208,6 +208,14 @@ Rebuilt by `import` (delete, then insert) for every commune and park of the same
 Population, point of interest, company and road statistics, buffers, density and the market gap score are computed from the tables above on every request. Nothing is stored for them. The quality figures of `/datasets/{id}/quality` are also computed live.
 
 
+### road_edges (migration `0020_road_edges`)
+
+Road graph for travel times and directions, built by `python -m app.etl roadgraph` from the same OpenStreetMap roads as `roads`. `source_node` and `target_node` (node numbers, valid within one load only), `length_m` (along the road), `road_class`, `oneway` (edges are stored in the travel direction), `motorbike` and `walk` (who may use the edge), `geometry` LineString 4326 (GiST; the road shape, simplified to 0.00001 degrees), `source_id`. Connected parts with fewer than 50 nodes are dropped. About 340,000 rows, 66 MB.
+
+### grid_cells (migration `0021_grid_cells`)
+
+250 m cells of the pilot communes, built by `python -m app.etl grid`: `commune_code`, `population` (estimate), `geometry` MultiPolygon 4326 clipped to the commune, `source_id`. The cells of a commune add up to its official population.
+
 ## Relationships
 
 ```
@@ -233,7 +241,7 @@ communes     1 --- * roads, pois, companies  (commune_code, set with spatial que
 - `backend/alembic/versions/0002_unaccent_extension.py` enables `unaccent`, so province search ignores Vietnamese diacritics on the server (`ha noi` matches `Hà Nội`).
 - `backend/alembic/versions/0003_communes.py` adds `communes`, `administrative_history`, `data_quality`.
 - `backend/alembic/versions/0004_parks_housing.py` adds `industrial_parks`, `housing_projects`, `rental_prices`, `province_workers` and `etl_runs`. Offline SQL: `backend/sql/004_parks_housing.sql`.
-- `0005_commune_access` adds the Gold distance table, `0006_users` the sign-in table, `0007_road_calibration` the tortuosity table, `0008_roads`, `0009_pois` and `0010_companies` the three Đồng Nai market layers. Task 19: `0011_drop_housing` drops `commune_access`, `road_calibration`, `housing_projects`, `rental_prices` and `province_workers` (the downgrade recreates them empty), `0012_categories` adds the two category tables and the point of interest audit columns, `0013_company_fields` the company industry, location type, tax code and audit columns, `0014_road_classes` the road `ref`, the five road classes and the `etl_runs` import columns, `0015_wemap_pois` the `wemap_pois` comparison table. Task 20: `0016_housing_extension` recreates the five housing model tables (the data comes back from `python -m app.etl housing`).
+- `0005_commune_access` adds the Gold distance table, `0006_users` the sign-in table, `0007_road_calibration` the tortuosity table, `0008_roads`, `0009_pois` and `0010_companies` the three Đồng Nai market layers. Task 19: `0011_drop_housing` drops `commune_access`, `road_calibration`, `housing_projects`, `rental_prices` and `province_workers` (the downgrade recreates them empty), `0012_categories` adds the two category tables and the point of interest audit columns, `0013_company_fields` the company industry, location type, tax code and audit columns, `0014_road_classes` the road `ref`, the five road classes and the `etl_runs` import columns, `0015_wemap_pois` the `wemap_pois` comparison table. Task 20: `0016_housing_extension` recreates the five housing model tables (the data comes back from `python -m app.etl housing`). Task 28: `0020_road_edges` and `0021_grid_cells` add the road graph and the 250 m grid.
 - `backend/sql/001_initial_schema.sql` is an offline SQL script of the initial schema.
 - `alembic check` reports no drift between the models and the migrations.
 - `alembic/env.py` ignores reflected tables that are not in the models (PostGIS and Tiger system tables). Without this filter, autogenerate tries to drop them.

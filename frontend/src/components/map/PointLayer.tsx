@@ -13,6 +13,7 @@ interface PointLayerProps {
   data: PointFeatureCollection
   color: string
   radius: number
+  interactive?: boolean
   renderPopup: (properties: PointProperties) => ReactNode
 }
 
@@ -25,10 +26,11 @@ function keyOf(properties: PointProperties, index: number): string {
   return String(properties.park_code ?? properties.project_code ?? index)
 }
 
-export default function PointLayer({ layerId, data, color, radius, renderPopup }: PointLayerProps) {
+export default function PointLayer({ layerId, data, color, radius, interactive = true, renderPopup }: PointLayerProps) {
   const map = useMapInstance()
   const styleVersion = useStyleVersion()
   const [open, setOpen] = useState<OpenPopup | null>(null)
+  const interactiveRef = useRef(interactive)
   const propertiesByKey = useRef(new Map<string, PointProperties>())
 
   const keyed = useMemo(
@@ -45,6 +47,7 @@ export default function PointLayer({ layerId, data, color, radius, renderPopup }
 
   useEffect(() => {
     keyedRef.current = keyed
+    interactiveRef.current = interactive
     propertiesByKey.current = new Map(data.features.map((feature, index) => [keyOf(feature.properties, index), feature.properties]))
   })
 
@@ -67,7 +70,7 @@ export default function PointLayer({ layerId, data, color, radius, renderPopup }
     function handleClick(event: LayerEvent) {
       const key = event.features?.[0]?.properties?._key
       const properties = typeof key === 'string' ? propertiesByKey.current.get(key) : undefined
-      if (!properties) return
+      if (!properties || !interactiveRef.current) return
       popup?.remove()
       const element = document.createElement('div')
       popup = new wemapgl.Popup({ closeButton: true, offset: 8 }).setLngLat(event.lngLat).setDOMContent(element).addTo(map)

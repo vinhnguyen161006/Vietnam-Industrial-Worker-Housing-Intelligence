@@ -39,7 +39,7 @@ flowchart LR
 | Layer | Package | Responsibility |
 |---|---|---|
 | Routes | `api/v1/` | HTTP parameters, status codes, `response_model`. No SQL |
-| Services | `services/` | Business logic and SQL: `commune_service`, `stats_service`, `analytics_service`, `spatial_service` (buffer, density, market gap), `market_gap` (pure scoring functions), `search_service`, `poi_service`, `company_service`, `road_service`, `park_service`, `tile_service`, `dataset_service` (catalog and quality) |
+| Services | `services/` | Business logic and SQL: `commune_service`, `stats_service`, `analytics_service`, `spatial_service` (buffer, density, market gap), `market_gap` (pure scoring functions), `gap_validation`, `isochrone`, `directions`, `suggestion_service`, `grid_service`, `search_service`, `poi_service`, `company_service`, `road_service`, `park_service`, `tile_service`, `dataset_service` (catalog and quality) |
 | Schemas | `schemas/` | Pydantic request and response models. The shared `Page` and `ErrorResponse` live in `schemas/common.py` |
 | Models | `models/` | SQLAlchemy 2.0 ORM tables |
 | GIS | `gis/` | Builds GeoJSON from PostGIS inside the database |
@@ -66,10 +66,11 @@ Errors raised anywhere in the service layer map to one response shape through ha
 
 | Folder | Contents |
 |---|---|
-| `pages/` | One component per route: `DashboardPage`, `MapPage`, `PopulationPage`, `PoiPage`, `BusinessPage`, `ComparePage`, `SpatialPage`, `DataSourcesPage` and `NotFoundPage` |
+| `pages/` | One component per route: `DashboardPage`, `MapPage`, `PopulationPage`, `PoiPage`, `BusinessPage`, `ComparePage`, `SpatialPage`, `ReportPage`, `DataSourcesPage` and `NotFoundPage` |
 | `layouts/` | `AppLayout`: dark green sidebar always collapsed to icons (drawer with labels on mobile), header with `GlobalSearch` |
 | `components/common/` | `StatusPanel` (loading, error with retry, empty), `PageHeader`, `FilterBar`, `GlobalSearch` |
 | `components/charts/` | ECharts wrappers: `BarList`, `Donut`, `GroupedBars`, histograms. `ChartFrame` adds the title and the table view. `echarts.ts` registers only the chart types used |
+| `components/spatial/` | One component per tool of `SpatialPage`: buffer, density, market gap (with explanation and validation), site comparison, place suggestions, travel time, directions, grid, field checklist and saved plans |
 | `components/tables/` | `DataTable` (sort, search, paging, CSV export through a Blob) and `MatrixTable` |
 | `components/map/` | WeMap GL map (`ProvinceMap`, `compact` for dashboards), boundary, commune, point, cluster, heat, road tile and buffer layers, `MapDetails` (commune, point of interest, company and road details) and `MapClickPicker` |
 | `services/` | Axios client and one module per API area. `api.ts` turns error bodies into `ApiError` with `status` |
@@ -81,11 +82,21 @@ Pages are loaded with `React.lazy`, so each route is its own chunk. Data flows o
 
 State lives in the URL wherever a user would want to share or return to it: map selection, layers and filters, analytics filters and the compared communes.
 
-The interface is in Vietnamese. The API keeps English keys and labels, and `utils/labels.ts` maps them. The map carries one attribution line. Point of interest and company details and the Data Sources page show the source and its date, and estimated figures are prefixed with "≈".
+The interface is in Vietnamese. The API keeps English keys and labels, and `utils/labels.ts` maps them. The map carries one attribution line. When the WeMap style cannot be loaded, `ProvinceMap` falls back to a blank background with a notice and keeps the layers of the platform. Point of interest and company details and the Data Sources page show the source and its date, and estimated figures are prefixed with "≈".
 
 ## Spatial analysis
 
-`spatial_service` runs on PostGIS `geography`. A buffer uses `ST_DWithin` around a point, a point of interest, a company or a park and returns the points inside, the intersecting communes and an area-weighted population estimate (people assumed evenly spread, shown with "≈"). Density divides a count or the population by the commune area. The market gap score (`market_gap.py`, pure functions with unit tests) scales population density, road access and competition to 0 to 100 with min-max and applies user weights that sum to 1. It is a screening score, not a forecast. The worker-housing model of Tasks 9 to 18 (demand, gap, scoring, road calibration) was removed in Task 19.
+`spatial_service` runs on PostGIS `geography`. A buffer uses `ST_DWithin` around a point, a point of interest, a company or a park and returns the points inside, the intersecting communes and an area-weighted population estimate (people assumed evenly spread, shown with "≈"). Density divides a count or the population by the commune area. The market gap score (`market_gap.py`, pure functions with unit tests) scales population density, road access and competition to 0 to 100 with min-max and applies user weights that sum to 1. It is a screening score, not a forecast. Communes with too little data are listed apart, and each rank carries its range over seven weightings.
+
+`isochrone.py` answers travel time without pgRouting: it reads the edges of `road_edges` around the site, runs Dijkstra with `heapq`, cuts the edges at each time limit and buffers the reached road by 100 m with shapely. `grid_service.py` scores the 250 m cells of the pilot commune with the same functions as the market gap.
+
+The Map page has a toolbar (`components/map/MapTools.tsx`) with directions, surroundings of a point and distance measuring, plus place suggestions opened from a commune. They share the code of `components/spatial/` and the same endpoints. One tool runs at a time and takes the clicks of the map. The state is in the URL (`tool`, `a`, `b`, `r`, `by`, `t`, `travel`, `group`); the travel mode is `travel` here because `mode` is the colour of the communes. The communes can also be coloured by the market gap score with the default weights (`mode=market`).
+
+`directions.py` runs Dijkstra on the same graph between two sites and joins the edge shapes into one line. For far places it first tries the larger roads plus the local roads near both ends, then every road. `suggestion_service.py` compares points every 150 m along the roads of one commune.
+
+Sites are kept in the URL (`a=lat,lng&b=lat,lng`), so a comparison and its report can be shared as a link. The checklist and the saved plans are the exception: they stay in the browser's `localStorage`. A plan stores the link parameters, not the results. `/report` gathers the results of the tools for one or two sites on one printable page; the PDF comes from the print dialog of the browser, not from the server.
+
+The worker-housing model of Tasks 9 to 18 (demand, gap, scoring, road calibration) was removed in Task 19.
 
 ## Worker housing extension (Task 20)
 

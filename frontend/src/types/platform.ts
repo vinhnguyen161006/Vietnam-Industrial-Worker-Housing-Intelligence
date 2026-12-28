@@ -1,4 +1,4 @@
-import type { LatLng } from './market'
+import type { LatLng, RoadClass } from './market'
 
 export interface CommuneStats {
   commune_code: string
@@ -17,6 +17,10 @@ export interface CommuneStats {
   road_km: Record<string, number>
   road_km_total: number
   parks: number
+}
+
+export interface CommuneProfile extends CommuneStats {
+  medians: Record<'population' | 'density' | 'pois_per_km2' | 'companies_per_km2' | 'road_km_per_km2', number>
 }
 
 export interface RankedCommune {
@@ -146,6 +150,8 @@ export interface BufferPoint {
 
 export interface BufferResponse {
   center: LatLng
+  center_commune: string | null
+  near_road: string | null
   radius_km: number
   polygon: GeoJSON.Polygon
   poi_total: number
@@ -157,6 +163,70 @@ export interface BufferResponse {
   communes: { commune_code: string; commune_name: string; area_share: number; estimated_population: number | null }[]
   estimated_population: number | null
   population_method: 'area_weighted'
+  notes: string[]
+}
+
+export type TravelMode = 'walk' | 'motorbike'
+
+export interface IsochroneBand {
+  minutes: number
+  polygon: GeoJSON.Polygon | GeoJSON.MultiPolygon
+  area_km2: number
+  estimated_population: number | null
+  poi_total: number
+  poi_groups: Record<string, number>
+  company_total: number
+  company_industries: Record<string, number>
+}
+
+export interface IsochroneResponse {
+  center: LatLng
+  mode: TravelMode
+  speeds_kmh: Record<string, number>
+  bands: IsochroneBand[]
+  notes: string[]
+}
+
+export interface RouteResponse {
+  mode: TravelMode
+  distance_m: number
+  straight_m: number
+  access_m: number
+  minutes: number
+  line: GeoJSON.LineString
+  steps: { name: string | null; road_class: RoadClass; distance_m: number }[]
+  start: LatLng
+  end: LatLng
+  notes: string[]
+}
+
+export type CustomerGroup = 'resident' | 'worker' | 'student' | 'traveller'
+
+export interface SuggestedSite {
+  rank: number
+  point: LatLng
+  road_name: string | null
+  road_class: RoadClass
+  score: number
+  demand_score: number
+  accessibility_score: number
+  competition_score: number
+  attractors: number
+  companies: number
+  existing: number
+  poi_total: number
+  road_m: number
+}
+
+export interface SuggestionResponse {
+  commune_code: string
+  commune_name: string
+  group: string
+  reach_m: number
+  weights: GapWeights
+  candidates: number
+  insufficient: boolean
+  sites: SuggestedSite[]
   notes: string[]
 }
 
@@ -179,17 +249,75 @@ export interface MarketGapRow {
   commune_name: string
   score: number
   population_density: number | null
+  customer_value: number | null
   road_km_per_km2: number
   existing_per_10k: number | null
   existing: number
   population_score: number
   accessibility_score: number
   competition_score: number
+  top5_count: number
+  scenarios: number
+  best_rank: number
+  worst_rank: number
+}
+
+export interface TargetGroupItem {
+  code: string
+  label: string
+  count: number
+}
+
+export interface InsufficientCommune {
+  commune_code: string
+  commune_name: string
+  poi_total: number
+  reason: 'no_population' | 'few_pois'
+}
+
+export interface TopShares {
+  model: number | null
+  no_competition: number | null
+  density: number | null
+  population: number | null
+  random: number
+}
+
+export interface GapValidation {
+  weights: GapWeights
+  chains: { code: string; label: string; target_group: string; stores: number; communes: number; top10: TopShares; top20: TopShares }[]
+  notes: string[]
 }
 
 export interface MarketGapResponse {
-  target_subtypes: string[]
+  target_groups: string[]
+  customer: CustomerGroup
   weights: GapWeights
   rows: MarketGapRow[]
+  insufficient: InsufficientCommune[]
+  min_pois: number
   method: string
+}
+
+export interface GridCell {
+  id: number
+  polygon: GeoJSON.Polygon | GeoJSON.MultiPolygon
+  centre: LatLng
+  population: number
+  poi_total: number
+  existing_500m: number
+  road_m: number
+  school_m: number
+  score: number | null
+  rank: number | null
+}
+
+export interface GridResponse {
+  commune_code: string
+  commune_name: string
+  group: string
+  cell_m: number
+  population: number | null
+  cells: GridCell[]
+  notes: string[]
 }

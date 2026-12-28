@@ -6,7 +6,7 @@ import pandas as pd
 
 from app.core.config import get_settings
 from app.database.session import SessionLocal
-from app.etl import companies as company_etl, company_lists, download, geocode, housing, osm_layers, osm_parks, road_calibration, wemap_pois, worldpop
+from app.etl import companies as company_etl, company_lists, download, geocode, grid, housing, osm_layers, osm_parks, road_calibration, road_graph, wemap_pois, worldpop
 from app.etl.boundaries import build_boundaries, gis_area_series, write_boundaries
 from app.etl.communes import build_communes, load_commune_population, merge_commune_population, write_communes
 from app.etl.import_data import import_all, keep_province, log_etl_run, purge_unused_sources
@@ -98,6 +98,7 @@ def load_into_database() -> None:
     with SessionLocal() as session:
         layer_started = datetime.now(timezone.utc)
         loaded = osm_layers.load_roads(session)
+        loaded_edges = road_graph.load_road_graph(session)
         log_etl_run(session, "roads", layer_started, loaded, dataset="roads")
         layer_started = datetime.now(timezone.utc)
         loaded_pois = osm_layers.load_pois(session)
@@ -109,7 +110,7 @@ def load_into_database() -> None:
         removed_sources = purge_unused_sources(session)
         session.commit()
     print(f"removed {removed_sources} unused data sources")
-    print(f"imported {loaded} roads, {loaded_pois} points of interest and {loaded_companies} companies")
+    print(f"imported {loaded} roads, {loaded_edges} road graph edges, {loaded_pois} points of interest and {loaded_companies} companies")
     print(f"imported {len(boundaries)} province, {len(communes)} communes and {len(population)} population rows")
     print(f"imported {counts['parks']} parks")
     print("imported " + ", ".join(f"{count} {name}" for name, count in extension.items()))
@@ -122,7 +123,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.etl")
     parser.add_argument(
         "step",
-        choices=["download", "transform", "import", "all", "worldpop", "geocode", "osmparks", "osmlayers", "companylists", "roadcal", "housing", "wemappois", "wemapcompare"],
+        choices=["download", "transform", "import", "all", "worldpop", "geocode", "osmparks", "osmlayers", "companylists", "roadcal", "housing", "wemappois", "wemapcompare", "roadgraph", "grid"],
     )
     arguments = parser.parse_args()
     if arguments.step == "wemappois":
@@ -146,6 +147,10 @@ def main() -> None:
         osm_layers.run()
     elif arguments.step == "housing":
         housing.run()
+    elif arguments.step == "roadgraph":
+        road_graph.run()
+    elif arguments.step == "grid":
+        grid.run()
     elif arguments.step == "roadcal":
         road_calibration.run()
     elif arguments.step == "download":

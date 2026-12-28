@@ -12,7 +12,7 @@ import { DEFAULT_DEMAND_PARAMS, fetchDemand, fetchHousingProjects, fetchHousingS
 import { fetchScores } from '../services/scoringService'
 import { FOCUS_NAME, FOCUS_PROVINCE } from '../utils/focus'
 import { formatDecimal, formatInteger } from '../utils/format'
-import { CRITERION_ORDER, CRITERION_SHORT, HOUSING_STATUS_LABELS, HOUSING_STOCK_LABELS, HOUSING_STOCK_UNITS, DEMAND_ASSUMPTION_LABELS } from '../utils/labels'
+import { CRITERION_ORDER, CRITERION_SHORT, HOUSING_STATUS_LABELS, HOUSING_STOCK_LABELS, HOUSING_STOCK_UNITS } from '../utils/labels'
 
 const TOP_COMMUNES = 10
 const TABLE_ROWS = 15
@@ -106,17 +106,17 @@ export default function HousingPage() {
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <KpiCard label="Lao động khu công nghiệp" value={demandData?.workers_total ? approx(demandData.workers_total) : '—'} detail="Theo báo Nhân Dân" />
+        <KpiCard label="Lao động khu công nghiệp" value={demandData?.workers_total ? approx(demandData.workers_total) : '—'} detail="người" />
         <KpiCard label="Cần chỗ thuê" value={demandData ? approx(demandData.total_demand) : '—'} detail="người" />
         <KpiCard
           label="Đã có nhà ở xã hội"
           value={socialRow ? approx(socialRow.value) : '—'}
-          detail={socialRow ? `Năm ${socialRow.year}, ${socialRow.source.publisher}` : 'Chưa có số liệu'}
+          detail={socialRow ? `Năm ${socialRow.year}` : 'Chưa có số liệu'}
         />
         <KpiCard
           label="Chưa có nhà ở xã hội"
           value={unmetRow ? approx(unmetRow.value) : demandData ? approx(demandData.total_gap) : '—'}
-          detail={unmetRow ? `Công nhân thuê trọ cần nhà ở xã hội, năm ${unmetRow.year}` : 'Ước tính của mô hình'}
+          detail={unmetRow ? `Công nhân thuê trọ cần nhà ở xã hội, năm ${unmetRow.year}` : 'người'}
         />
         <KpiCard
           label="Đang ở trọ tư nhân"
@@ -216,7 +216,6 @@ export default function HousingPage() {
                       <th scope="col" className="py-1.5 pr-3 font-medium">Dự án</th>
                       <th scope="col" className="py-1.5 pr-3 font-medium">Tình trạng</th>
                       <th scope="col" className="py-1.5 pr-3 text-right font-medium">Số căn</th>
-                      <th scope="col" className="py-1.5 pr-3 font-medium">Nguồn</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -225,12 +224,6 @@ export default function HousingPage() {
                         <td className="py-2 pr-3 font-medium text-ink-900">{item.name}</td>
                         <td className="py-2 pr-3 text-ink-700">{HOUSING_STATUS_LABELS[item.status] ?? item.status}</td>
                         <td className="py-2 pr-3 text-right tabular-nums">{formatInteger(item.units)}</td>
-                        <td className="py-2 pr-3 text-xs">
-                          <a href={item.source.source_url} target="_blank" rel="noreferrer" className="text-brand-700 underline">
-                            {item.source.publisher}
-                          </a>
-                          <span className="block text-ink-500">Vị trí gần đúng</span>
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -254,10 +247,7 @@ export default function HousingPage() {
                         <span className="shrink-0 tabular-nums text-ink-900">{stockValue(item.value, item.unit)}</span>
                       </span>
                       <span className="block text-xs text-ink-500">
-                        Năm {item.year} ·{' '}
-                        <a href={item.source.source_url} target="_blank" rel="noreferrer" className="text-brand-700 underline">
-                          {item.source.publisher}
-                        </a>
+                        Năm {item.year}
                       </span>
                     </li>
                   ))}
@@ -275,29 +265,11 @@ export default function HousingPage() {
                   {rentItems.map((item) => (
                     <li key={`${item.unit_type}-${item.effective_date}`} className="border-l-2 border-brand-500 pl-3">
                       Nhà ở xã hội 30 m²: {item.min_vnd === item.max_vnd ? money(item.min_vnd) : `${money(item.min_vnd)} đến ${money(item.max_vnd)}`} mỗi tháng
-                      <span className="block text-xs text-ink-500">
-                        <a href={item.source.source_url} target="_blank" rel="noreferrer" className="text-brand-700 underline">
-                          {item.source.publisher}
-                        </a>
-                      </span>
                     </li>
                   ))}
                 </ul>
               )}
             </Pending>
-          </section>
-          <section aria-label="Giả định của mô hình" className="flex flex-col gap-2 rounded-xl border border-ink-100 bg-white p-4 shadow-card">
-            <h2 className="card-head text-base font-semibold text-ink-900">Giả định của mô hình</h2>
-            <ul className="flex flex-col gap-1.5 text-sm text-ink-700">
-              {(demandData?.assumptions ?? []).map((item) => (
-                <li key={item.name} className="flex justify-between gap-3">
-                  <span>{DEMAND_ASSUMPTION_LABELS[item.name] ?? item.label}</span>
-                  <span className="shrink-0 tabular-nums text-ink-900">
-                    {formatDecimal(item.value)}
-                  </span>
-                </li>
-              ))}
-            </ul>
           </section>
         </div>
       </div>

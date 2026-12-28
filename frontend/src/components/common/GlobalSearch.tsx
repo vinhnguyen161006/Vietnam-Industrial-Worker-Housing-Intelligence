@@ -14,7 +14,13 @@ const TYPE_LABELS: Record<SearchItem['type'], string> = {
 const TYPE_ORDER: SearchItem['type'][] = ['commune', 'poi', 'company', 'road']
 const PARAM_BY_TYPE: Record<SearchItem['type'], string> = { commune: 'commune', poi: 'poi', company: 'company', road: 'road' }
 
-export default function GlobalSearch() {
+interface GlobalSearchProps {
+  label?: string
+  placeholder?: string
+  onChoose?: (item: SearchItem) => void
+}
+
+export default function GlobalSearch({ label = 'Tìm kiếm', placeholder = 'Tìm xã, phường, điểm, doanh nghiệp, đường', onChoose }: GlobalSearchProps) {
   const navigate = useNavigate()
   const listId = useId()
   const [query, setQuery] = useState('')
@@ -59,7 +65,8 @@ export default function GlobalSearch() {
     setOpen(false)
     setQuery('')
     setItems([])
-    navigate(`/map?${PARAM_BY_TYPE[item.type]}=${encodeURIComponent(item.id)}`)
+    if (onChoose) onChoose(item)
+    else navigate(`/map?${PARAM_BY_TYPE[item.type]}=${encodeURIComponent(item.id)}`)
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -86,10 +93,10 @@ export default function GlobalSearch() {
         role="combobox"
         aria-expanded={showList}
         aria-controls={listId}
-        aria-label="Tìm kiếm"
+        aria-label={label}
         aria-autocomplete="list"
         value={query}
-        placeholder="Tìm xã, phường, điểm, doanh nghiệp, đường"
+        placeholder={placeholder}
         onChange={(event) => {
           setQuery(event.target.value)
           setOpen(true)
