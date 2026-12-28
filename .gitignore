@@ -35,3 +35,5 @@ data/raw/worldpop/
 data/**
 !data/README.md
 !data/**/.gitkeep
+
+CLAUDE.md
