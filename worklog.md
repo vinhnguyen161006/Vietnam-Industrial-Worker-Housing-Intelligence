@@ -564,3 +564,11 @@ Open
 - [x] `frontend/index.html` preloads the overview and the commune boundaries, so the API requests start with the scripts and not after them. The two URLs must stay identical to the ones the services request.
 - [x] `frontend/vercel.json` caches `/assets/*` for one year (the file names carry a hash). A missing asset now returns 404 and not `index.html`.
 - Measured on the dashboard with a production build, 10 Mbps, 100 ms latency and a 4x slower CPU (median of 3): content 3.15 s to 2.30 s, map 5.57 s to 4.79 s. On a fast connection: content 0.91 s to 0.87 s, map 0.1 to 0.2 s later (about 1.9 s).
+
+## Task 27: company coverage (2026-12-28)
+
+- [x] Checked against outside figures: the data holds about 6% of the 49,182 active companies of the province, good inside industrial parks and thin outside (48 of 95 communes have none). Sources and limits in `docs/data_sources.md` section 9.3.
+- [x] Added 221 companies of the official lists that had been skipped: six park points used for companies only (`COMPANY_PARK_POINTS`) and five spelling aliases. Two OpenStreetMap duplicates merged. Total 2,971 to 3,190. `industrial_parks` and the housing model are unchanged.
+- [x] The Companies page has a note on its scope.
+- [ ] 75 list rows still have no reliable location. Full coverage needs a business register extract from the province.
+- [x] Production updated and deployed (2026-12-28). The production database is the one behind `NEWDB_DATABASE_URL` of the `viwhi-api` project; the one in `backend/.env.local` is no longer reachable. The previous rows are in `data/backup/companies_production_2026-12-28.json` (not in git).

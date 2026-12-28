@@ -23,6 +23,11 @@ PARK_ALIASES = {
     "KCN Becamex - Bình Phước": "Becamex Bình Phước",
     "KCN Bắc Đồng Phú": "Bắc Đồng Phú",
     "KCN Nam Đồng Phú": "Nam Đồng Phú",
+    "Nhơn Trạch III - giai đoạn 1": "Nhơn Trạch III",
+    "Nhơn Trạch III - Giai đoạn 2": "Nhơn Trạch III",
+    "Nhơn Trạch III-giai đoạn 2": "Nhơn Trạch III",
+    "Hố Nai - giai đoạn 2": "Hố Nai",
+    "Bào Xéo": "Bàu Xéo",
 }
 PARK_CODE = re.compile(r"^KCN\s*\d+$")
 

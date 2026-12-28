@@ -28,6 +28,14 @@ PRECISIONS = {"exact", "address", "park"}
 MATCH_DISTANCE_M = 300.0
 SNAP_TO_COMMUNE_M = 100.0
 METRIC_CRS = "EPSG:3405"
+COMPANY_PARK_POINTS = {
+    "minh hung han quoc": Point(106.615327, 11.488252),
+    "minh hung 3": Point(106.605153, 11.482467),
+    "chon thanh 1": Point(106.604073, 11.391844),
+    "nam dong phu": Point(106.829221, 11.383236),
+    "suoi tre": Point(107.233885, 10.956009),
+    "tan phu": Point(107.428572, 11.274631),
+}
 
 SearchFunction = Callable[[str, tuple[float, float, float, float]], list[dict]]
 
@@ -222,6 +230,7 @@ def manual_frame(session: Session, path: Path) -> tuple[gpd.GeoDataFrame, list[s
     table = load_manual_companies(path)
     province = province_polygon(get_settings().focus_province)
     park_points, park_codes = park_lookup(session, get_settings().focus_province)
+    park_points = {**COMPANY_PARK_POINTS, **park_points}
     rows, skipped = [], []
     for row in table.to_dict("records"):
         located = locate_company(row, province, park_points, no_search)
