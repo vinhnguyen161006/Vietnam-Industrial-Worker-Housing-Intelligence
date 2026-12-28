@@ -40,19 +40,7 @@ Get-ChildItem (Join-Path $stage "app") -Recurse -Directory -Filter "__pycache__"
 Remove-Item (Join-Path $stage "app/etl") -Recurse -Force
 
 
-$requirements = @(
-    "fastapi>=0.115",
-    "sqlalchemy>=2.0",
-    "geoalchemy2>=0.15",
-    "psycopg[binary]>=3.2",
-    "pydantic>=2.8",
-    "pydantic-settings>=2.4",
-    "numpy>=1.26",
-    "google-auth>=2.30",
-    "requests>=2.32",
-    "PyJWT>=2.9"
-)
-[System.IO.File]::WriteAllText((Join-Path $stage "requirements.txt"), (($requirements -join "`n") + "`n"))
+Copy-Item (Join-Path $backend "requirements.txt") (Join-Path $stage "requirements.txt")
 
 $vercelJson = '{"regions":["sin1"]}'
 [System.IO.File]::WriteAllText((Join-Path $stage "vercel.json"), $vercelJson)
